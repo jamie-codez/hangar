@@ -260,6 +260,11 @@ pub enum Msg<'a> {
     TrimDisk,
     /// Guest → host: bytes discarded by `FITRIM`, plus updated `statvfs` usage.
     DiskTrimmed { trimmed: u64, in_use: u64, capacity: u64 },
+    /// Host → guest: a link of a virtual network (a VLAN or VXLAN device),
+    /// joined to a bridge when `master` names one. Answered by `Ack`.
+    LabLink(LabLink<'a>),
+    /// Host → guest: removes a link made by `LabLink`. Answered by `Ack`.
+    LabLinkRemove { name: &'a str },
     /// Success, for requests with nothing else to say.
     Ack,
 }
@@ -424,8 +429,29 @@ pub struct ExecSpec<'a> {
     pub opts: StrList<'a>,
 }
 
-/// Live guest resource use.
+/// A link of a virtual network, made inside the guest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LabLink<'a> {
+    /// The new interface's name.
+    pub name: &'a str,
+    /// The bridge it joins; empty for none.
+    pub master: &'a str,
+    pub kind: LabKind<'a>,
+}
+
+/// What a `LabLink` carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LabKind<'a> {
+    /// An 802.1Q sub-interface of `parent` tagged `id` (1 to 4094).
+    Vlan { parent: &'a str, id: u16 },
+    /// A VXLAN device for network identifier `vni`, sent from `local` (0.0.0.0
+    /// for any address) to `remote` (0.0.0.0 for a multicast group, which
+    /// the kernel picks), over UDP `port`.
+    Vxlan { vni: u32, local: [u8; 4], remote: [u8; 4], port: u16 },
+}
+
+/// Live guest resource use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Stats {
     /// CLOCK_BOOTTIME when sampled, in nanoseconds.
     pub uptime_ns: u64,
@@ -450,6 +476,20 @@ pub struct Stats {
     /// `VM_ACCOUNT` mappings, excluding `MAP_NORESERVE` virtual arenas), in
     /// KiB. None from an older agent or kernel that does not report it.
     pub mem_committed_kib: Option<u64>,
+    /// VM-wide CPU time since boot, in clock ticks (USER_HZ), as /proc/stat
+    /// counts it: the busy share (everything but idle and iowait) and the
+    /// total. 0 from an agent that predates them.
+    pub cpu_busy_ticks: u64,
+    pub cpu_total_ticks: u64,
+    /// CPUs the guest has (the cpuN lines of /proc/stat). 0 from an older agent.
+    pub cpus: u64,
+    /// Bytes the guest's whole disks have read and written since boot (/proc/diskstats).
+    pub disk_read_bytes: u64,
+    pub disk_write_bytes: u64,
+    /// Bytes the guest's hardware network devices have received and sent since
+    /// boot (/proc/net/dev; virtual bridges, veths and loopback left out).
+    pub net_rx_bytes: u64,
+    pub net_tx_bytes: u64,
 }
 
 /// What the guest knows about its own boot, in nanoseconds of CLOCK_BOOTTIME.
@@ -901,6 +941,8 @@ mod kind {
     pub const DISK_USAGE: u16 = 86;
     pub const TRIM_DISK: u16 = 87;
     pub const DISK_TRIMMED: u16 = 88;
+    pub const LAB_LINK: u16 = 89;
+    pub const LAB_LINK_REMOVE: u16 = 90;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1124,6 +1166,10 @@ impl Msg<'_> {
                 // future trailing fields stay at fixed offsets.
                 put_u64(o, st.mem_balloon_kib.unwrap_or(u64::MAX));
                 put_u64(o, st.mem_committed_kib.unwrap_or(u64::MAX));
+                // The Activity Monitor's words, after those: an agent from before them ends here.
+                for v in [st.cpu_busy_ticks, st.cpu_total_ticks, st.cpus, st.disk_read_bytes, st.disk_write_bytes, st.net_rx_bytes, st.net_tx_bytes] {
+                    put_u64(o, v);
+                }
             }),
             Msg::LayerQuery(d) => frame(out, kind::LAYER_QUERY, |o| put_str(o, d)),
             Msg::LayerStatus(have) => frame(out, kind::LAYER_STATUS, |o| o.push(have as u8)),
@@ -1307,6 +1353,25 @@ impl Msg<'_> {
                 put_u64(o, capacity);
             }),
             Msg::TrimDisk => frame(out, kind::TRIM_DISK, |_| {}),
+            Msg::LabLink(l) => frame(out, kind::LAB_LINK, |o| {
+                put_str(o, l.name);
+                put_str(o, l.master);
+                match l.kind {
+                    LabKind::Vlan { parent, id } => {
+                        o.push(1);
+                        put_str(o, parent);
+                        o.extend_from_slice(&id.to_le_bytes());
+                    }
+                    LabKind::Vxlan { vni, local, remote, port } => {
+                        o.push(2);
+                        put_u32(o, vni);
+                        o.extend_from_slice(&local);
+                        o.extend_from_slice(&remote);
+                        o.extend_from_slice(&port.to_le_bytes());
+                    }
+                }
+            }),
+            Msg::LabLinkRemove { name } => frame(out, kind::LAB_LINK_REMOVE, |o| put_str(o, name)),
             Msg::DiskTrimmed { trimmed, in_use, capacity } => frame(out, kind::DISK_TRIMMED, |o| {
                 put_u64(o, trimmed);
                 put_u64(o, in_use);
@@ -1484,6 +1549,13 @@ pub fn decode(frame: &[u8]) -> Result<Msg<'_>, DecodeError> {
             } else {
                 None
             },
+            cpu_busy_ticks: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            cpu_total_ticks: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            cpus: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            disk_read_bytes: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            disk_write_bytes: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            net_rx_bytes: if r.remaining() >= 8 { r.u64()? } else { 0 },
+            net_tx_bytes: if r.remaining() >= 8 { r.u64()? } else { 0 },
         }),
         kind::LAYER_QUERY => Msg::LayerQuery(r.str()?),
         kind::LAYER_STATUS => Msg::LayerStatus(r.u8()? != 0),
@@ -1633,6 +1705,22 @@ pub fn decode(frame: &[u8]) -> Result<Msg<'_>, DecodeError> {
         kind::DISK_USAGE => Msg::DiskUsage { in_use: r.u64()?, capacity: r.u64()? },
         kind::TRIM_DISK => Msg::TrimDisk,
         kind::DISK_TRIMMED => Msg::DiskTrimmed { trimmed: r.u64()?, in_use: r.u64()?, capacity: r.u64()? },
+        kind::LAB_LINK => {
+            let name = r.str()?;
+            let master = r.str()?;
+            let kind = match r.u8()? {
+                1 => LabKind::Vlan { parent: r.str()?, id: r.u16()? },
+                2 => LabKind::Vxlan {
+                    vni: r.u32()?,
+                    local: r.take(4)?.try_into().map_err(|_| DecodeError::Truncated)?,
+                    remote: r.take(4)?.try_into().map_err(|_| DecodeError::Truncated)?,
+                    port: r.u16()?,
+                },
+                _ => return Err(DecodeError::UnknownKind(kind::LAB_LINK)),
+            };
+            Msg::LabLink(LabLink { name, master, kind })
+        }
+        kind::LAB_LINK_REMOVE => Msg::LabLinkRemove { name: r.str()? },
         kind::NET_ATTACH => Msg::NetAttach {
             id: r.str()?,
             ifname: r.str()?,
@@ -1718,7 +1806,24 @@ mod tests {
         round(Msg::Shutdown);
         round(Msg::Error("boom"));
         round(Msg::StatsRequest);
-        let full = Stats { uptime_ns: 5, mem_total_kib: 6, mem_available_kib: 7, agent_rss_kib: 8, mem_used_kib: 9, mem_stall: 9173, oom_kills: 2, mem_balloon_kib: Some(4096), mem_committed_kib: Some(2_097_152) };
+        let full = Stats {
+            uptime_ns: 5,
+            mem_total_kib: 6,
+            mem_available_kib: 7,
+            agent_rss_kib: 8,
+            mem_used_kib: 9,
+            mem_stall: 9173,
+            oom_kills: 2,
+            mem_balloon_kib: Some(4096),
+            mem_committed_kib: Some(2_097_152),
+            cpu_busy_ticks: 11,
+            cpu_total_ticks: 12,
+            cpus: 4,
+            disk_read_bytes: 13,
+            disk_write_bytes: 14,
+            net_rx_bytes: 15,
+            net_tx_bytes: 16,
+        };
         round(Msg::Stats(full));
         round(Msg::Stats(Stats { mem_balloon_kib: Some(0), mem_committed_kib: Some(0), ..full }));
         round(Msg::Stats(Stats { mem_balloon_kib: None, ..full }));
@@ -1728,16 +1833,23 @@ mod tests {
         round(Msg::DiskUsage { in_use: 17_300_000_000, capacity: 68_719_476_736 });
         round(Msg::TrimDisk);
         round(Msg::DiskTrimmed { trimmed: 12_100_000_000, in_use: 17_300_000_000, capacity: 68_719_476_736 });
-        // Older agents' Stats, without the later words, still decode.
+        round(Msg::LabLink(LabLink { name: "eth0.100", master: "br-lab", kind: LabKind::Vlan { parent: "eth0", id: 100 } }));
+        round(Msg::LabLink(LabLink { name: "vx42", master: "", kind: LabKind::Vxlan { vni: 42, local: [10, 0, 0, 5], remote: [10, 0, 0, 9], port: 4789 } }));
+        round(Msg::LabLinkRemove { name: "vx42" });
+        // Older agents' Stats, without the later words, still decode. The seven
+        // Activity Monitor words come last: a frame without them reads them as 0.
         let mut buf = Vec::new();
         Msg::Stats(full).encode(&mut buf);
-        let no_committed = Stats { mem_committed_kib: None, ..full };
-        assert_eq!(decode(&buf[..buf.len() - 8]).unwrap(), Msg::Stats(no_committed));
+        let bare = Stats { cpu_busy_ticks: 0, cpu_total_ticks: 0, cpus: 0, disk_read_bytes: 0, disk_write_bytes: 0, net_rx_bytes: 0, net_tx_bytes: 0, ..full };
+        assert_eq!(decode(&buf[..buf.len() - 8]).unwrap(), Msg::Stats(Stats { net_tx_bytes: 0, ..full }));
+        assert_eq!(decode(&buf[..buf.len() - 56]).unwrap(), Msg::Stats(bare));
+        let no_committed = Stats { mem_committed_kib: None, ..bare };
+        assert_eq!(decode(&buf[..buf.len() - 64]).unwrap(), Msg::Stats(no_committed));
         let no_balloon = Stats { mem_balloon_kib: None, ..no_committed };
-        assert_eq!(decode(&buf[..buf.len() - 16]).unwrap(), Msg::Stats(no_balloon));
+        assert_eq!(decode(&buf[..buf.len() - 72]).unwrap(), Msg::Stats(no_balloon));
         let no_memory_words = Stats { mem_stall: 0, oom_kills: 0, ..no_balloon };
-        assert_eq!(decode(&buf[..buf.len() - 32]).unwrap(), Msg::Stats(no_memory_words));
-        assert_eq!(decode(&buf[..buf.len() - 40]).unwrap(), Msg::Stats(Stats { mem_used_kib: 0, ..no_memory_words }));
+        assert_eq!(decode(&buf[..buf.len() - 88]).unwrap(), Msg::Stats(no_memory_words));
+        assert_eq!(decode(&buf[..buf.len() - 96]).unwrap(), Msg::Stats(Stats { mem_used_kib: 0, ..no_memory_words }));
         round(Msg::LayerQuery("sha256:ab"));
         round(Msg::LayerStatus(true));
         round(Msg::LayerBegin(LayerBegin { digest: "sha256:ab", media_type: "x+gzip", size: 9 }));
@@ -1777,7 +1889,7 @@ mod tests {
 
     #[test]
     fn stats_none_balloon_keeps_wire_offset() {
-        let base = Stats { uptime_ns: 5, mem_total_kib: 6, mem_available_kib: 7, agent_rss_kib: 8, mem_used_kib: 9, mem_stall: 10, oom_kills: 1, mem_balloon_kib: Some(4096), mem_committed_kib: Some(8192) };
+        let base = Stats { uptime_ns: 5, mem_total_kib: 6, mem_available_kib: 7, agent_rss_kib: 8, mem_used_kib: 9, mem_stall: 10, oom_kills: 1, mem_balloon_kib: Some(4096), mem_committed_kib: Some(8192), ..Default::default() };
         let no_balloon_with_commit = Stats { mem_balloon_kib: None, ..base };
         round(Msg::Stats(no_balloon_with_commit));
         let absent = Stats { mem_balloon_kib: None, mem_committed_kib: None, ..base };
@@ -1786,19 +1898,19 @@ mod tests {
         Msg::Stats(base).encode(&mut with_optional);
         Msg::Stats(absent).encode(&mut without_optional);
         assert_eq!(without_optional.len(), with_optional.len());
-        // Appending a future 10th word must not be decoded into mem_balloon_kib or mem_committed_kib.
+        // A word past the last known one must not be decoded into any field.
         let mut extended = without_optional.clone();
         extended.extend_from_slice(&42u64.to_le_bytes());
         let len = (extended.len() - 4) as u32;
         extended[..4].copy_from_slice(&len.to_le_bytes());
         assert_eq!(decode(&extended).unwrap(), Msg::Stats(absent));
-        // An older 8-word agent omitting mem_committed_kib decodes it as None while preserving mem_balloon_kib.
-        let mut eight_word = with_optional[..with_optional.len() - 8].to_vec();
+        // An older 8-word agent omitting mem_committed_kib (and the seven later words) decodes it as None while preserving mem_balloon_kib.
+        let mut eight_word = with_optional[..with_optional.len() - 64].to_vec();
         let len = (eight_word.len() - 4) as u32;
         eight_word[..4].copy_from_slice(&len.to_le_bytes());
         assert_eq!(decode(&eight_word).unwrap(), Msg::Stats(Stats { mem_committed_kib: None, ..base }));
-        // An older 7-word agent omitting both optional words still decodes both as None.
-        let mut old = without_optional[..without_optional.len() - 16].to_vec();
+        // An older 7-word agent omitting both optional words (and the seven later ones) still decodes both as None.
+        let mut old = without_optional[..without_optional.len() - 72].to_vec();
         let len = (old.len() - 4) as u32;
         old[..4].copy_from_slice(&len.to_le_bytes());
         assert_eq!(decode(&old).unwrap(), Msg::Stats(absent));

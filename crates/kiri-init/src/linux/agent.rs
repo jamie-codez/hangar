@@ -483,6 +483,7 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                     let (mem_total_kib, mem_available_kib, mem_balloon_kib, mem_committed_kib) = meminfo_full();
                     let agent_rss_kib = self_rss_kib();
                     let (mem_stall, oom_kills) = super::cgroup::memory_trouble();
+                    let io = super::metrics::read();
                     Msg::Stats(Stats {
                         uptime_ns: sys::boottime_ns(),
                         mem_total_kib,
@@ -493,6 +494,13 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                         oom_kills,
                         mem_balloon_kib,
                         mem_committed_kib,
+                        cpu_busy_ticks: io.cpu_busy_ticks,
+                        cpu_total_ticks: io.cpu_total_ticks,
+                        cpus: io.cpus,
+                        disk_read_bytes: io.disk_read_bytes,
+                        disk_write_bytes: io.disk_write_bytes,
+                        net_rx_bytes: io.net_rx_bytes,
+                        net_tx_bytes: io.net_tx_bytes,
                     })
                     .encode(&mut out)
                 }
@@ -736,6 +744,20 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                     }
                     continue;
                 }
+                Ok(Msg::LabLink(l)) => {
+                    let (parent, kind) = match l.kind {
+                        kiri_proto::LabKind::Vlan { parent, id } => (parent, super::netlink::LabLinkKind::Vlan { id }),
+                        kiri_proto::LabKind::Vxlan { vni, local, remote, port } => ("", super::netlink::LabLinkKind::Vxlan { vni, local, remote, port }),
+                    };
+                    match super::net::lab_link(l.name, l.master, parent, kind) {
+                        Ok(()) => Msg::Ack.encode(&mut out),
+                        Err(e) => Msg::Error(&format!("link {}: {e}", l.name)).encode(&mut out),
+                    }
+                }
+                Ok(Msg::LabLinkRemove { name }) => match super::net::lab_link_remove(name) {
+                    Ok(()) => Msg::Ack.encode(&mut out),
+                    Err(e) => Msg::Error(&format!("unlink {name}: {e}")).encode(&mut out),
+                },
                 Ok(Msg::Update { id, limits }) => match live_pid(procs, id) {
                     Some(_) => match super::cgroup::apply_limits(&paths.cgroup.join(id), &limits) {
                         Ok(()) => Msg::Ack.encode(&mut out),

@@ -11,6 +11,7 @@ mod fsview;
 mod hostopts;
 mod inroot;
 mod layers;
+mod metrics;
 mod localtime;
 mod net;
 mod netlink;

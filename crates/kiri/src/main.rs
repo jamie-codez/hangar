@@ -73,6 +73,8 @@ mod hostaccess;
 mod import;
 #[cfg(unix)]
 mod k8s;
+mod kube_api;
+mod lab;
 // kubectl's own file, which `kiri k8s` puts its context in.
 #[cfg(unix)]
 mod kubeconfig;
@@ -252,6 +254,7 @@ enum Command<'a> {
     K8s(&'a [String]),
     #[cfg(unix)]
     Machine(&'a [String]),
+    Network(&'a [String]),
     #[cfg(unix)]
     Usb(&'a [String]),
     #[cfg(any(target_os = "macos", windows))]
@@ -326,6 +329,8 @@ impl<'a> Command<'a> {
             Some("k8s") => Some(Command::K8s(&args[1..])),
             #[cfg(unix)]
             Some("machine") => Some(Command::Machine(&args[1..])),
+            #[cfg(unix)]
+            Some("network") => Some(Command::Network(&args[1..])),
             #[cfg(unix)]
             Some("usb") => Some(Command::Usb(&args[1..])),
             #[cfg(any(target_os = "macos", windows))]
@@ -481,6 +486,7 @@ fn main() -> ExitCode {
         Some(Command::K8s(rest)) => k8s::run(rest),
         #[cfg(unix)]
         Some(Command::Machine(rest)) => machine::run(rest),
+        Some(Command::Network(rest)) => lab::run(rest),
         #[cfg(unix)]
         Some(Command::Usb(rest)) => usb::run(rest),
         #[cfg(any(target_os = "macos", windows))]

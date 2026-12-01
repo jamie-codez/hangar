@@ -46,12 +46,16 @@ mod recheck;
 mod detail;
 mod hub;
 mod k8s;
+mod kres;
+mod lab;
+mod workspace;
 mod lastlogs;
 mod logins;
 mod weblogin;
 mod needs;
 mod sharing;
 mod usage;
+mod activity;
 
 use crate::client;
 use crate::diag;
@@ -331,7 +335,7 @@ fn engine(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
             Ok(Cmd::Container { action, id }) => {
                 let (method, path) = match action.as_str() {
                     "remove" => ("DELETE", format!("/containers/{id}?force=1&v=1")),
-                    a @ ("start" | "stop" | "restart" | "pause" | "unpause") => ("POST", format!("/containers/{id}/{a}")),
+                    a @ ("start" | "stop" | "restart" | "kill" | "pause" | "unpause") => ("POST", format!("/containers/{id}/{a}")),
                     _ => continue,
                 };
                 spawn_op(move || {
@@ -657,7 +661,7 @@ fn page_gone() {
 }
 
 fn set_pref(name: &str, value: serde_json::Value) {
-    if !matches!(name, "font" | "mono" | "scale" | "termH" | "termFs" | "termFont" | "domainsAsked" | "theme" | "accent" | "importSeen" | "updateAuto" | "updateSkip" | "updateSnoozeUntil" | "columnWidths" | "crashReports" | "ctxSnooze" | "ctxBack" | "logSize" | "starAsked" | "setupSkip" | "lang" | "langAsked" | "closeButton" | "startAtLogin" | "stopOnQuit") {
+    if !matches!(name, "font" | "mono" | "scale" | "termH" | "termFs" | "termFont" | "domainsAsked" | "theme" | "accent" | "importSeen" | "updateAuto" | "updateSkip" | "updateSnoozeUntil" | "columnWidths" | "crashReports" | "ctxSnooze" | "ctxBack" | "logSize" | "starAsked" | "setupSkip" | "lang" | "langAsked" | "closeButton" | "startAtLogin" | "stopOnQuit" | "navCollapsed" | "vmMini") {
         return;
     }
     let Some(path) = prefs_path() else { return };
@@ -1991,9 +1995,12 @@ mod tests {
         super::set_pref("scale", 1.1.into());
         super::set_pref("script", "x".into());
         super::set_pref("starAsked", true.into());
+        // The sidebar's collapsed groups are kept across launches, as a list of group ids.
+        super::set_pref("navCollapsed", serde_json::json!(["kubernetes/workloads", "docker"]));
         let p = super::prefs();
         assert_eq!((p["font"].as_str(), p["scale"].as_f64(), p.get("script")), (Some("Georgia"), Some(1.1), None));
         assert_eq!(p["starAsked"], true);
+        assert_eq!(p["navCollapsed"], serde_json::json!(["kubernetes/workloads", "docker"]));
         // Check for updates automatically stays off across launches.
         super::set_pref("updateAuto", false.into());
         assert_eq!(super::prefs()["updateAuto"], false);
@@ -2392,6 +2399,16 @@ fn handle(text: &str, tx: &Sender<Cmd>, autostart: bool, view: Option<&str>) {
         }
         // The account's live tunnels from every computer, and closing one this window didn't open.
         // What the window costs, for the status bar.
+        // The Activity Monitor's sample, asked for every couple of seconds while it is open.
+        "activity" => {
+            std::thread::spawn(|| emit(activity::event()));
+            Ok(())
+        }
+        // The pods' CPU and memory, for the Activity Monitor (metrics-server, in the node).
+        "k8stop" => {
+            std::thread::spawn(|| emit(k8s::top_event()));
+            Ok(())
+        }
         "usage" => {
             std::thread::spawn(|| emit(usage::event()));
             Ok(())
@@ -2750,6 +2767,31 @@ fn handle(text: &str, tx: &Sender<Cmd>, autostart: bool, view: Option<&str>) {
         // The Kubernetes section: Pods, Services, a pod's logs, Start.
         "k8s" => {
             k8s::handle(&msg.action, &msg.value);
+            Ok(())
+        }
+        // The Workspace: the Dockerfiles, Compose files, manifests and Terraform files the page edits.
+        "workspace" => {
+            workspace::handle(&msg.action, &msg.value);
+            Ok(())
+        }
+        // Virtual networks and devices: the lab's actions, run off the window's thread.
+        "lab" => {
+            let (action, value) = (msg.action.clone(), msg.value.clone());
+            std::thread::spawn(move || emit(lab::event(&action, &value)));
+            Ok(())
+        }
+        // A new Linux machine from the form: created off the window's thread, then said.
+        "machine" => {
+            let form = msg.value.clone();
+            std::thread::spawn(move || match crate::machine::create_from_form(&form) {
+                Ok(image) => emit(notice("ok", &format!("machine {} ({image}) is running", form["name"].as_str().unwrap_or("")))),
+                Err(e) => emit(notice("error", &e.to_string())),
+            });
+            Ok(())
+        }
+        // The Kubernetes lists and objects (kube-rs), for the views the sidebar names.
+        "kres" => {
+            kres::handle(&msg.action, &msg.value);
             Ok(())
         }
         // A container's page.

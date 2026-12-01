@@ -260,7 +260,7 @@ fn read_lists() -> Value {
     v
 }
 
-fn read_state() -> Value {
+pub(super) fn read_state() -> Value {
     let starting = current_op() == Some("start");
     let (state, port) = match node_state() {
         Ok(s) => s,
@@ -502,5 +502,87 @@ mod tests {
         }
         let (code, out) = super::kubectl(&["version", "--client"]).unwrap();
         assert!(code == 0 && out.contains("Client Version"), "{out}");
+    }
+}
+
+// --- the Activity Monitor's pods -----------------------------------------------------
+
+/// The pods' CPU and memory now, from metrics-server (`kubectl top pods -A`,
+/// which k3s runs): `{"type":"k8stop","ok":true,"pods":[…]}`, or why there is
+/// none. Each pod is `{ns, name, cpu_m, mem}`: CPU in millicores, memory in bytes.
+pub fn top_event() -> String {
+    let state = read_state()["state"].as_str().unwrap_or("").to_owned();
+    if state != "running" {
+        return json!({"type": "k8stop", "ok": false, "error": super::tr("Kubernetes isn't running")}).to_string();
+    }
+    let event = match kubectl(&["top", "pods", "--all-namespaces", "--no-headers", "--request-timeout=10s"]) {
+        Ok((0, out)) => json!({"type": "k8stop", "ok": true, "pods": parse_top(&out)}),
+        Ok((_, out)) => json!({"type": "k8stop", "ok": false, "error": out.trim().lines().last().unwrap_or("kubectl top failed")}),
+        Err(e) => json!({"type": "k8stop", "ok": false, "error": e.to_string()}),
+    };
+    event.to_string()
+}
+
+/// `kubectl top pods --no-headers` lines: `NAMESPACE NAME CPU MEMORY`. A line
+/// that isn't one (a warning mixed into the output) is skipped.
+pub fn parse_top(out: &str) -> Vec<Value> {
+    out.lines()
+        .filter_map(|line| {
+            let f: Vec<&str> = line.split_whitespace().collect();
+            let [ns, name, cpu, mem] = f[..] else { return None };
+            Some(json!({"ns": ns, "name": name, "cpu_m": cpu_millicores(cpu)?, "mem": mem_bytes(mem)?}))
+        })
+        .collect()
+}
+
+/// `250m` is 250 millicores; a bare number is cores (`1` is 1000).
+fn cpu_millicores(s: &str) -> Option<u64> {
+    match s.strip_suffix('m') {
+        Some(m) => m.parse().ok(),
+        None => s.parse::<f64>().ok().map(|c| (c * 1000.0).round() as u64),
+    }
+}
+
+/// Memory as Kubernetes writes it: binary suffixes (`Ki`, `Mi`, `Gi`…) or
+/// decimal (`K`, `M`, `G`…), or a plain byte count.
+fn mem_bytes(s: &str) -> Option<u64> {
+    const UNITS: [(&str, f64); 8] = [("Ki", 1024.0), ("Mi", 1024.0 * 1024.0), ("Gi", 1024.0 * 1024.0 * 1024.0), ("Ti", 1024.0 * 1024.0 * 1024.0 * 1024.0),
+        ("K", 1e3), ("M", 1e6), ("G", 1e9), ("T", 1e12)];
+    for (suffix, factor) in UNITS {
+        if let Some(n) = s.strip_suffix(suffix) {
+            return n.parse::<f64>().ok().map(|v| (v * factor).round() as u64);
+        }
+    }
+    s.parse().ok()
+}
+
+#[cfg(test)]
+mod top_tests {
+    use super::*;
+
+    #[test]
+    fn kubectl_top_lines_become_pods() {
+        let out = "default   web-1   12m   40Mi\nkube-system coredns-7f9 3  1Gi\n";
+        let pods = parse_top(out);
+        assert_eq!(pods.len(), 2);
+        assert_eq!((pods[0]["ns"].as_str(), pods[0]["name"].as_str()), (Some("default"), Some("web-1")));
+        assert_eq!((pods[0]["cpu_m"].as_u64(), pods[0]["mem"].as_u64()), (Some(12), Some(40 * 1024 * 1024)));
+        assert_eq!((pods[1]["cpu_m"].as_u64(), pods[1]["mem"].as_u64()), (Some(3000), Some(1024 * 1024 * 1024)));
+    }
+
+    #[test]
+    fn units_convert_both_ways() {
+        assert_eq!(cpu_millicores("250m"), Some(250));
+        assert_eq!(cpu_millicores("0.5"), Some(500));
+        assert_eq!(mem_bytes("512Ki"), Some(512 * 1024));
+        assert_eq!(mem_bytes("100M"), Some(100_000_000));
+        assert_eq!(mem_bytes("4096"), Some(4096));
+        assert_eq!(mem_bytes("lots"), None);
+    }
+
+    #[test]
+    fn a_warning_line_is_skipped_not_mistaken_for_a_pod() {
+        let out = "W0101 metrics are stale\ndefault web-1 1m 2Mi\n";
+        assert_eq!(parse_top(out).len(), 1);
     }
 }

@@ -393,10 +393,15 @@ fn checked_options(options: serde_json::Value) -> Result<serde_json::Value, Stri
 /// bridge's own (kept by a Kiri that did not refuse it) is left out.
 pub fn shown_options(n: &Network) -> serde_json::Value {
     let mut o = if n.options.is_object() { n.options.clone() } else { serde_json::json!({}) };
-    if let Some(map) = o.as_object_mut()
-        && map.get(BRIDGE_NAME_OPT).is_some_and(|v| v.as_str() != Some(n.bridge.as_str()))
-    {
-        map.remove(BRIDGE_NAME_OPT);
+    if let Some(map) = o.as_object_mut() {
+        if map.get(BRIDGE_NAME_OPT).is_some_and(|v| v.as_str() != Some(n.bridge.as_str())) {
+            map.remove(BRIDGE_NAME_OPT);
+        }
+        // Docker's inspect names a bridge network's bridge here; Kiri's own
+        // name is the one a virtual network's guest link joins (kiri network).
+        if !n.bridge.is_empty() {
+            map.insert(BRIDGE_NAME_OPT.to_owned(), serde_json::Value::String(n.bridge.clone()));
+        }
     }
     o
 }
@@ -1371,9 +1376,12 @@ mod tests {
         assert!(n.find("isolated").is_none(), "nothing made");
         let made = n.create("isolated", opts("")).unwrap();
         assert_eq!(made.options, serde_json::json!({"com.docker.network.bridge.enable_ip_masquerade": "false"}));
+        // Inspect always names the bridge Kiri made, and never the user's name.
+        let mut shown = made.options.clone();
+        shown[BRIDGE_NAME_OPT] = made.bridge.clone().into();
         let mut old = made.clone();
         old.options[BRIDGE_NAME_OPT] = "cp-isolated".into();
-        assert_eq!(shown_options(&old), made.options);
+        assert_eq!(shown_options(&old), shown);
         old.options[BRIDGE_NAME_OPT] = old.bridge.clone().into();
         assert_eq!(shown_options(&old)[BRIDGE_NAME_OPT], old.bridge.as_str(), "its own name is true");
         let _ = std::fs::remove_dir_all(dir);

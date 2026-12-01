@@ -824,6 +824,17 @@ impl VmLink {
         self.send(|o| Msg::RemoveVolume { name }.encode(o))
     }
 
+    /// Makes a link of a virtual network in the guest (a VLAN or VXLAN
+    /// device, joined to its bridge). Errors when the guest can't make it.
+    pub fn lab_link(&self, link: kiri_proto::LabLink<'_>) -> io::Result<()> {
+        self.ack(|o| Msg::LabLink(link).encode(o))
+    }
+
+    /// Removes a link made by `lab_link`.
+    pub fn lab_link_remove(&self, name: &str) -> io::Result<()> {
+        self.ack(|o| Msg::LabLinkRemove { name }.encode(o))
+    }
+
     /// A removed network's bridge goes, with its addresses, routes and DNS
     /// server (and the IPv6 NAT table with the last IPv6 network).
     pub fn remove_bridge(&self, bridge: &str) -> io::Result<()> {

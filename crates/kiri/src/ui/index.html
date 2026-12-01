@@ -138,6 +138,9 @@ body.rail aside { padding-inline-start: 10px; padding-inline-end: 10px; }
 body.rail .navlabel { height: 0; padding: 0; margin: 9px 6px; overflow: hidden; border-top: 1px solid var(--line); }
 body.rail .navlabel > * { display: none; }
 body.rail nav button { justify-content: center; padding: 0; }
+/* Folded, every icon shows whatever the tree's groups say: the headings go, the lists stay. */
+body.rail .gtog.sub { display: none; }
+body.rail .gbody[hidden] { display: block !important; }
 body.rail nav .lbl, body.rail nav .count, body.rail nav .beta { display: none; }
 /* A feature still new: a quiet outline tag beside its name. */
 .beta { display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: var(--fs-small); font-weight: 600; line-height: 1.5; vertical-align: 2px; letter-spacing: .02em; }
@@ -175,6 +178,11 @@ nav button > .beta, nav .count { flex: none; }
 nav button > .beta.gone { display: none; }
 nav .count { margin-inline-start: auto; font-size: var(--fs); color: var(--faint); font-variant-numeric: tabular-nums; }
 
+/* Minimized: the VM card is its one line (dot, name, state) and a button that opens it again. */
+body.vm-mini .vm { padding: 6px 10px; gap: 0; }
+body.vm-mini .vm dl, body.vm-mini .vm #vm-toggle, body.vm-mini .vm .vm-sub, body.vm-mini .vm .kside { display: none !important; }
+body.vm-mini .vm-mini svg { transform: rotate(180deg); }
+.vm-head .vm-mini { margin-inline-start: auto; }
 .vm { margin-top: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px;
       grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .vm-head { display: flex; align-items: center; gap: 7px; font-weight: 600; }
@@ -713,6 +721,19 @@ tr.warnrow .name > div:last-child { min-width: 0; } tr.warnrow :is(.wtitle, .sub
 .ed .k { color: var(--blue-light); } .ed .s { color: var(--moss); } .ed .c { color: var(--faint); font-style: italic; } .ed .top { color: var(--blue-light); font-weight: 600; }
 .ed .chl { background: color-mix(in srgb, var(--sun) 9%, transparent); box-shadow: inset 2px 0 0 var(--sun); display: inline-block; width: 100%; }
 .ed .chl.bad { background: color-mix(in srgb, var(--red) 12%, transparent); box-shadow: inset 2px 0 0 var(--red); }
+/* Tokens: keys, strings, numbers, booleans, variables, instructions, flags, unknown words. */
+.ed .n { color: var(--sun-text); } .ed .b { color: var(--red-text); } .ed .v { color: var(--blue-light); }
+.ed .kw { color: var(--blue-light); font-weight: 600; } .ed .t { color: var(--text); font-weight: 600; }
+.ed .err { text-decoration: underline wavy var(--red); text-decoration-skip-ink: none; }
+.ws .ed { min-height: 360px; }
+#kdrawer .ed { height: 340px; }
+/* The completions: a list under the caret, the chosen one marked; Enter takes it. */
+.ed-pop { position: absolute; z-index: 20; min-width: 160px; max-width: 280px; max-height: 220px; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); font: var(--fs-mono)/1.5 var(--mono-font); color: var(--text); }
+.ed-pop[hidden] { display: none; }
+.ed-item { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.ed-item[aria-selected="true"] { background: color-mix(in srgb, var(--blue) 22%, transparent); }
+.ed-item i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.ed-item.k i { background: var(--sun-text); } .ed-item.kw i { background: var(--blue-light); } .ed-item.v i { background: var(--moss); }
 .plan { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
 .plan h4 { font-size: var(--fs-head); padding: 12px 14px 4px; margin: 0; }
 .plan .lede { color: var(--muted); padding: 0 14px 10px; margin: 0; }
@@ -1009,6 +1030,9 @@ tr[data-rowopen] .sel, .sel { cursor: text; -webkit-user-select: text; user-sele
 
 .empty { display: grid; place-items: center; text-align: center; height: 100%; min-height: 300px; }
 .empty .art { width: 64px; height: 64px; margin: 0 auto 14px; color: var(--faint); }
+.kres-gone-detail { margin-top: 12px; color: var(--faint); font-size: var(--fs-small); }
+.kres-gone-detail summary { cursor: pointer; }
+.kres-gone-detail code { display: block; margin-top: 6px; white-space: pre-wrap; text-align: left; font: var(--fs-mono) var(--mono-font); }
 .empty h3 { font-size: var(--fs-head); margin-bottom: 6px; }
 .empty p { color: var(--muted); max-width: 340px; margin: 0 auto 16px; }
 .empty code { white-space: nowrap; font: var(--fs-mono) var(--mono-font); background: var(--raised); border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; color: var(--text); }
@@ -1832,6 +1856,142 @@ body.sway .is-art .load { animation: sway 1.2s ease-in-out; }
 /* A longer word (Başlatılıyor, Đang khởi động) gives way at the sidebar's edge. */
 .navlabel .kside { min-width: 0; }
 .navlabel .kside span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The sidebar's tree: each group's heading folds its list (navCollapsed in ui.json). The
+   groups scroll as one column, so a short window still reaches every view; the engine's card stays put. */
+.navscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; margin-inline: -4px; padding-inline: 4px; }
+.navgrp { display: flex; flex-direction: column; gap: 2px; }
+.gtog { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: none;
+        color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: start; cursor: pointer; }
+.gtog:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.gtog .chev { flex: none; width: 9px; height: 9px; transition: transform .15s; }
+.gtog[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.navlabel > .gtog { flex: 0 1 auto; }
+/* A group inside Kubernetes: a smaller heading, its list indented. */
+.gtog.sub { display: flex; width: 100%; height: 25px; margin-top: 4px; padding: 0 8px; color: var(--faint); font-size: var(--fs-small); font-weight: 600; letter-spacing: .02em; }
+.navgrp.sub > .gbody > nav { padding-inline-start: 10px; }
+/* The Activity Monitor: the guest's figures as cards, each with a trace of the last minute, then what runs in it. */
+.actmon { display: flex; flex-direction: column; gap: 14px; }
+.actmon-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.actmon-card { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.actmon-card .k { color: var(--faint); font-size: var(--fs-small); }
+.actmon-card .v { font-size: var(--fs-title); font-weight: 600; font-variant-numeric: tabular-nums; }
+.actmon-card .sub { color: var(--faint); font-size: var(--fs-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actmon-spark { display: block; width: 100%; height: 34px; margin: 4px 0; }
+.actmon-spark polyline { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.actmon-err, .actmon-note { color: var(--faint); margin: 0; }
+/* The Kubernetes lists: a namespace filter over the table, a state dot, and the drawer of one object. */
+.kres-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: var(--fs-small); }
+.kres-bar select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.kstate { display: inline-flex; align-items: center; gap: 6px; }
+.kstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.kstate.ok i { background: var(--moss); }
+.kstate.warn i { background: var(--sun); }
+.kstate.bad i { background: var(--red); }
+tr[data-kopen] { cursor: pointer; }
+.kdrawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: min(560px, 92%); z-index: 6; display: flex; flex-direction: column;
+  background: var(--panel); border-inline-start: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / 18%); }
+.kd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px 8px; }
+.kd-kind { color: var(--faint); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .06em; }
+.kd-head h3 { margin: 2px 0 0; font-size: var(--fs-head); word-break: break-all; }
+.ktabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.ktab { border: 0; border-bottom: 2px solid transparent; background: none; padding: 8px 8px 7px; color: var(--muted); font: inherit; cursor: pointer; }
+.ktab.on { color: var(--text); border-bottom-color: var(--blue); }
+.kd-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; }
+.kd-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: var(--fs); }
+.kd-facts dt { color: var(--faint); }
+.kd-facts dd { margin: 0; word-break: break-word; }
+.kd-sub { display: flex; align-items: center; justify-content: space-between; color: var(--faint); font-size: var(--fs-small); }
+.kd-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.kd-scale { display: inline-flex; align-items: center; gap: 6px; }
+.kd-scale input { width: 64px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+.kd-h { margin: 4px 0 -4px; font-size: var(--fs-small); color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.kd-events { width: 100%; border-collapse: collapse; font-size: var(--fs); }
+.kd-events td, .kd-events th { text-align: start; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.kd-events td.warn { color: var(--sun-text); }
+.kd-yaml { width: 100%; min-height: 320px; font-family: var(--mono-font); font-size: var(--fs-mono); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; box-sizing: border-box; resize: vertical; }
+.kd-note, .kd-err { font-size: var(--fs-small); color: var(--faint); margin: 0; }
+.kd-err { color: var(--red); }
+/* Overview: the cards of what Kiri runs, a bar where a count has a whole, a trace of the VM's CPU. */
+.ov { display: flex; flex-direction: column; gap: 16px; }
+.ov-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 760px) { .ov-grid { grid-template-columns: 1fr; } }
+.ov-list { list-style: none; margin: 0; padding: 0; }
+.ov-crow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 6px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ov-crow:hover { background: var(--row-hover); }
+.ov-cname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.ov-dot.ok { background: var(--moss); }
+.ov-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ov-card { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.ov-h { display: flex; align-items: center; justify-content: space-between; color: var(--faint); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .05em; }
+.ov-go { border: 0; background: none; color: var(--blue); font: inherit; font-size: var(--fs-small); cursor: pointer; padding: 0; }
+.ov-v { font-size: var(--fs-title); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ov-of { color: var(--faint); font-weight: 500; font-size: var(--fs); }
+.ov-s { color: var(--faint); font-size: var(--fs-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-row { display: flex; justify-content: space-between; font-size: var(--fs-small); color: var(--muted); }
+.ov-bar { height: 6px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.ov-bar i { display: block; height: 100%; background: var(--moss); border-radius: 99px; }
+.ov-spark { height: 34px; }
+.ov-spark .actmon-spark { height: 34px; }
+.ov-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-quick .btn svg { width: 14px; height: 14px; margin-inline-end: 6px; }
+/* A network's page: its facts, then the containers and devices on it, each with its add and remove. */
+.vnet-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vnet-name { font-size: var(--fs-head); font-weight: 600; }
+.vnet-facts { margin-bottom: 14px; }
+.vnet-top .btn svg { width: 14px; height: 14px; margin-inline-end: 6px; }
+.vnet-detail-h { margin-top: 18px; }
+.vnet-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
+.vnet-add select, .vnet-add input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 180px; }
+tr[data-vnet-open] { cursor: pointer; }
+/* A container's Networks tab. */
+.cnets { display: flex; flex-direction: column; gap: 6px; }
+.cnets .vnet-add { margin: 4px 0 0; }
+/* The Workspace: files on the left, the one open on the right, its actions and output under it. */
+.ws { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; min-height: 0; }
+.ws-list { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ws-file { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; min-width: 0; }
+.ws-file span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-file small { color: var(--faint); font-size: var(--fs-small); }
+.ws-file:hover { background: var(--row-hover); }
+.ws-file.on { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.ws-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ws-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ws-bar .spacer { flex: 1; }
+.ws-text { min-height: 360px; }
+.ws-out { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono-font); font-size: var(--fs-mono); white-space: pre-wrap; max-height: 260px; overflow: auto; }
+/* The sidebar's brand: a mark and the app's name, above the groups (shadcn's sidebar header). */
+.side-brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px 10px; }
+.side-mark { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; background: var(--blue); color: #fff; font-size: var(--fs-head); }
+.side-brand b { font-weight: 600; }
+/* The topology: networks in a column, what is on them either side, the links between. */
+.topo-svg { display: block; width: 100%; max-height: 62vh; }
+.topo-svg line { stroke: var(--faint); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.topo-svg line.up { stroke: var(--moss); stroke-dasharray: none; }
+.topo-svg circle { fill: var(--panel); stroke: var(--faint); stroke-width: 1.5; }
+.topo-svg circle.up { stroke: var(--moss); }
+.topo-svg text { fill: var(--text); font-size: var(--fs); font-family: var(--ui-font); }
+.topo-svg .topo-net rect { fill: var(--raised); stroke: var(--blue); stroke-width: 1.2; }
+.topo-svg .topo-net .sub { fill: var(--faint); font-size: var(--fs-small); }
+.topo-svg .topo-node { cursor: pointer; }
+.topo-svg .topo-node:focus-visible circle { stroke: var(--blue); stroke-width: 2.5; }
+/* The Linux machines' form: a dialog over the page, with its fields stacked. */
+.mwiz-scrim { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgb(0 0 0 / 40%); }
+.mwiz { width: min(520px, 92vw); max-height: 86vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 48px rgb(0 0 0 / 30%); margin: 0; }
+.mwiz h3 { margin: 0; font-size: var(--fs-head); }
+.mwiz label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--faint); }
+.mwiz input[type=text], .mwiz input:not([type]), .mwiz select, .mwiz textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.mwiz textarea { font-family: var(--mono-font); font-size: var(--fs-mono); resize: vertical; }
+.mwiz-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mwiz-check { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; font-size: var(--fs) !important; }
+.mwiz-hint { color: var(--faint); font-size: var(--fs-small); }
+.mwiz-nets { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+.mwiz-nets legend { color: var(--faint); font-size: var(--fs-small); padding: 0 4px; }
+.mwiz-acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+.actmon-err { color: var(--red); }
+.actmon-h { margin: 6px 0 -4px; font-size: var(--fs); font-weight: 600; color: var(--faint); }
 .kwrench { margin-block: -3px; margin-inline: auto 0; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--faint); cursor: pointer; }
 .kwrench svg.i { width: 13px; height: 13px; }
 .kwrench:hover, .kwrench:focus-visible { color: var(--text); background: color-mix(in srgb, currentColor 10%, transparent); }
@@ -2576,34 +2736,110 @@ tr.usb-more > td { padding: 0; background: var(--panel); }
   <span class="drag"></span>
   <label class="gfind" id="gfind"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.6 10.6L14 14"/></svg>
     <input id="gq" placeholder="Search containers, images…" data-i18n-ph="Search containers, images…" spellcheck="false" autocomplete="off" role="combobox" aria-controls="pal" aria-expanded="false" aria-label="Search Kiri" data-i18n-label="Search Kiri"><kbd id="gkbd">⌘K</kbd></label>
+  <button class="sb" id="theme-toggle" title="Switch theme" aria-label="Switch theme"><svg viewBox="0 0 256 256"></svg></button>
   <button class="sb" id="strip-settings" title="Settings" data-i18n-title="Settings" aria-label="Settings" data-i18n-label="Settings"><svg viewBox="0 0 256 256" data-ph="gear"></svg></button>
 </header>
 
 <aside>
+  <div class="side-brand"><span class="side-mark">K</span><b>Kiri</b></div>
+  <div class="navscroll">
 
-  <div class="navlabel" id="docker-label">Docker<button class="kwrench" id="theme-toggle"><svg class="i" viewBox="0 0 256 256"></svg></button></div>
-  <nav>
-    <button data-view="containers"><svg class="i" viewBox="0 0 256 256" data-ph="cube"></svg><span class="lbl" data-i18n="Containers">Containers</span><span class="count" id="n-containers">0</span></button>
-    <button data-view="compose"><svg class="i" viewBox="0 0 256 256" data-ph="stack"></svg><span class="lbl">Compose</span><span class="beta" data-i18n="Beta">Beta</span><span class="count" id="n-compose"></span></button>
-    <button data-view="images"><svg class="i" viewBox="0 0 256 256" data-ph="stack"></svg><span class="lbl" data-i18n="Images">Images</span><span class="count" id="n-images">0</span></button>
-    <button data-view="volumes"><svg class="i" viewBox="0 0 256 256" data-ph="database"></svg><span class="lbl" data-i18n="Volumes">Volumes</span><span class="count" id="n-volumes">0</span></button>
-    <button data-view="networks"><svg class="i" viewBox="0 0 256 256" data-ph="network"></svg><span class="lbl" data-i18n="Networks">Networks</span><span class="count" id="n-networks">0</span></button>
-    <button data-view="builds"><svg class="i" viewBox="0 0 256 256" data-ph="hammer"></svg><span class="lbl" data-i18n="Builds">Builds</span><span class="count" id="n-builds"></span></button>
-  </nav>
-  <div class="navlabel" id="k8s-label">Kubernetes<button class="kwrench" id="k8s-settings" aria-label="Kubernetes settings" data-i18n-label="Kubernetes settings" title="Kubernetes settings" data-i18n-title="Kubernetes settings"><svg class="i" viewBox="0 0 256 256" data-ph="wrench"></svg></button><span class="kside" id="k8s-side"></span></div>
-  <nav id="k8s-nav">
-    <button data-view="pods"><svg class="i" viewBox="0 0 256 256" data-ph="pods"></svg><span class="lbl" data-i18n="Pods">Pods</span><span class="count" id="n-pods"></span></button>
-    <button data-view="services"><svg class="i" viewBox="0 0 256 256" data-ph="services"></svg><span class="lbl" data-i18n="Services">Services</span><span class="count" id="n-services"></span></button>
-  </nav>
-  <div class="navlabel">Kiri</div>
-  <nav>
-    <button data-view="usb"><svg class="i" viewBox="0 0 256 256" data-ph="usb"></svg><span class="lbl" data-i18n="USB">USB</span><span class="beta" data-i18n-title="USB passthrough is new: tell us how it works with your devices" title="USB passthrough is new: tell us how it works with your devices" data-i18n="Beta">Beta</span><span class="count" id="n-usb"></span></button>
-    <button data-view="share" class="shareonly"><svg class="i" viewBox="0 0 256 256" data-ph="globe"></svg><span class="lbl" data-i18n="Share">Share</span></button>
-    <button data-view="settings"><svg class="i" viewBox="0 0 256 256" data-ph="gear"></svg><span class="lbl" data-i18n="Settings">Settings</span></button>
-  </nav>
+  <section class="navgrp" data-navgrp="kiri">
+    <div class="navlabel" id="kiri-label"><button class="gtog" data-group="kiri" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span>Kiri</span></button></div>
+    <div class="gbody">
+      <nav>
+        <button data-view="overview"><svg class="i" viewBox="0 0 256 256" data-ph="sparkle"></svg><span class="lbl" data-i18n="Overview">Overview</span></button>
+        <button data-view="workspace"><svg class="i" viewBox="0 0 256 256" data-ph="sliders"></svg><span class="lbl" data-i18n="Workspace">Workspace</span></button>
+        <button data-view="activity"><svg class="i" viewBox="0 0 256 256" data-ph="trendup"></svg><span class="lbl" data-i18n="Activity Monitor">Activity Monitor</span></button>
+        <button data-view="settings"><svg class="i" viewBox="0 0 256 256" data-ph="gear"></svg><span class="lbl" data-i18n="Settings & Diagnostics">Settings & Diagnostics</span></button>
+        <button data-view="usb"><svg class="i" viewBox="0 0 256 256" data-ph="usb"></svg><span class="lbl" data-i18n="USB">USB</span><span class="count" id="n-usb"></span></button>
+        <button data-view="share" class="shareonly"><svg class="i" viewBox="0 0 256 256" data-ph="globe"></svg><span class="lbl" data-i18n="Share">Share</span></button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="navgrp" data-navgrp="docker">
+    <div class="navlabel" id="docker-label"><button class="gtog" data-group="docker" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span>Docker</span></button></div>
+    <div class="gbody">
+      <nav>
+        <button data-view="containers"><svg class="i" viewBox="0 0 256 256" data-ph="cube"></svg><span class="lbl" data-i18n="Containers">Containers</span><span class="count" id="n-containers">0</span></button>
+        <button data-view="compose"><svg class="i" viewBox="0 0 256 256" data-ph="stack"></svg><span class="lbl">Compose</span><span class="count" id="n-compose"></span></button>
+        <button data-view="images"><svg class="i" viewBox="0 0 256 256" data-ph="stack"></svg><span class="lbl" data-i18n="Images">Images</span><span class="count" id="n-images">0</span></button>
+        <button data-view="volumes"><svg class="i" viewBox="0 0 256 256" data-ph="database"></svg><span class="lbl" data-i18n="Volumes">Volumes</span><span class="count" id="n-volumes">0</span></button>
+        <button data-view="networks"><svg class="i" viewBox="0 0 256 256" data-ph="network"></svg><span class="lbl" data-i18n="Networks">Networks</span><span class="count" id="n-networks">0</span></button>
+        <button data-view="builds"><svg class="i" viewBox="0 0 256 256" data-ph="hammer"></svg><span class="lbl" data-i18n="Builds">Builds</span><span class="count" id="n-builds"></span></button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="navgrp" data-navgrp="kubernetes">
+    <div class="navlabel" id="k8s-label"><button class="gtog" data-group="kubernetes" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span>Kubernetes</span></button><button class="kwrench" id="k8s-settings" aria-label="Kubernetes settings" data-i18n-label="Kubernetes settings" title="Kubernetes settings" data-i18n-title="Kubernetes settings"><svg class="i" viewBox="0 0 256 256" data-ph="wrench"></svg></button><span class="kside" id="k8s-side"></span></div>
+    <div class="gbody">
+      <nav>
+        <button data-view="cluster"><svg class="i" viewBox="0 0 256 256" data-ph="circuitry"></svg><span class="lbl" data-i18n="Cluster Overview">Cluster Overview</span></button>
+        <button data-view="namespaces"><svg class="i" viewBox="0 0 256 256" data-ph="folder"></svg><span class="lbl" data-i18n="Namespaces">Namespaces</span></button>
+      </nav>
+      <section class="navgrp sub" data-navgrp="kubernetes/workloads">
+        <button class="gtog sub" data-group="kubernetes/workloads" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span data-i18n="Workloads">Workloads</span></button>
+        <div class="gbody">
+          <nav>
+            <button data-view="pods"><svg class="i" viewBox="0 0 256 256" data-ph="pods"></svg><span class="lbl" data-i18n="Pods">Pods</span><span class="count" id="n-pods"></span></button>
+            <button data-view="deployments"><svg class="i" viewBox="0 0 256 256" data-ph="pods"></svg><span class="lbl" data-i18n="Deployments">Deployments</span></button>
+            <button data-view="statefulsets"><svg class="i" viewBox="0 0 256 256" data-ph="database"></svg><span class="lbl" data-i18n="StatefulSets">StatefulSets</span></button>
+            <button data-view="daemonsets"><svg class="i" viewBox="0 0 256 256" data-ph="pods"></svg><span class="lbl" data-i18n="DaemonSets">DaemonSets</span></button>
+            <button data-view="jobs"><svg class="i" viewBox="0 0 256 256" data-ph="play"></svg><span class="lbl" data-i18n="Jobs">Jobs</span></button>
+            <button data-view="cronjobs"><svg class="i" viewBox="0 0 256 256" data-ph="clock"></svg><span class="lbl" data-i18n="CronJobs">CronJobs</span></button>
+          </nav>
+        </div>
+      </section>
+      <section class="navgrp sub" data-navgrp="kubernetes/network">
+        <button class="gtog sub" data-group="kubernetes/network" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span data-i18n="Network">Network</span></button>
+        <div class="gbody">
+          <nav>
+            <button data-view="services"><svg class="i" viewBox="0 0 256 256" data-ph="services"></svg><span class="lbl" data-i18n="Services">Services</span><span class="count" id="n-services"></span></button>
+            <button data-view="ingresses"><svg class="i" viewBox="0 0 256 256" data-ph="globe"></svg><span class="lbl" data-i18n="Ingresses">Ingresses</span></button>
+            <button data-view="gatewayroutes"><svg class="i" viewBox="0 0 256 256" data-ph="link"></svg><span class="lbl" data-i18n="Gateway Routes">Gateway Routes</span></button>
+            <button data-view="networkpolicies"><svg class="i" viewBox="0 0 256 256" data-ph="shieldcheck"></svg><span class="lbl" data-i18n="Network Policies">Network Policies</span></button>
+          </nav>
+        </div>
+      </section>
+      <section class="navgrp sub" data-navgrp="kubernetes/config">
+        <button class="gtog sub" data-group="kubernetes/config" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span data-i18n="Config & Storage">Config & Storage</span></button>
+        <div class="gbody">
+          <nav>
+            <button data-view="configmaps"><svg class="i" viewBox="0 0 256 256" data-ph="sliders"></svg><span class="lbl" data-i18n="ConfigMaps">ConfigMaps</span></button>
+            <button data-view="secrets"><svg class="i" viewBox="0 0 256 256" data-ph="lock"></svg><span class="lbl" data-i18n="Secrets">Secrets</span></button>
+            <button data-view="pvcs"><svg class="i" viewBox="0 0 256 256" data-ph="harddrive"></svg><span class="lbl" data-i18n="Persistent Volume Claims">Persistent Volume Claims</span></button>
+          </nav>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="navgrp" data-navgrp="machines">
+    <div class="navlabel" id="machines-label"><button class="gtog" data-group="machines" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span data-i18n="Virtual Machines">Virtual Machines</span></button></div>
+    <div class="gbody">
+      <nav>
+        <button data-view="machines"><svg class="i" viewBox="0 0 256 256" data-ph="cube"></svg><span class="lbl" data-i18n="Linux Machines">Linux Machines</span></button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="navgrp" data-navgrp="netlab">
+    <div class="navlabel" id="netlab-label"><button class="gtog" data-group="netlab" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span data-i18n="Network Lab">Network Lab</span></button></div>
+    <div class="gbody">
+      <nav>
+        <button data-view="vnets"><svg class="i" viewBox="0 0 256 256" data-ph="network"></svg><span class="lbl" data-i18n="Virtual Networks">Virtual Networks</span></button>
+        <button data-view="devices"><svg class="i" viewBox="0 0 256 256" data-ph="ethernet"></svg><span class="lbl" data-i18n="Simulated Devices">Simulated Devices</span></button>
+        <button data-view="topology"><svg class="i" viewBox="0 0 256 256" data-ph="broadcast"></svg><span class="lbl" data-i18n="Topology">Topology</span></button>
+      </nav>
+    </div>
+  </section>
+
+  </div>
 
   <section class="vm">
-    <div class="vm-head"><div class="vm-id"><i class="dot"></i><span id="vm-name">Linux VM</span></div><span id="vm-state">Off</span></div>
+    <div class="vm-head"><div class="vm-id"><i class="dot"></i><span id="vm-name">Linux VM</span></div><span id="vm-state">Off</span><button class="kwrench vm-mini" id="vm-mini" aria-label="Minimize the Linux VM" title="Minimize the Linux VM"><svg class="i" viewBox="0 0 256 256" data-ph="collapse"></svg></button></div>
     <div class="vm-sub" id="vm-sub" hidden></div>
     <dl class="num">
       <dt data-i18n="Running">Running</dt><dd id="vm-running">—</dd>
@@ -2625,6 +2861,7 @@ tr.usb-more > td { padding: 0; background: var(--panel); }
     <div class="hright" id="hright"></div>
   </div>
   <div class="content" id="content"></div>
+  <aside class="kdrawer" id="kdrawer" hidden aria-live="polite"></aside>
   <div class="impstrip" id="impstrip" hidden></div>
 </main>
 
@@ -3016,6 +3253,20 @@ const copyBtn = (value, what) => `<button class="copy" data-copy="${esc(value)}"
 
 /* Settings: the fonts and text size, applied to the whole window. */
 const prefs = { font: "System", mono: "System Mono", scale: 1, tab: "appearance", theme: "dark", accent: "blue" };
+/* The views with a title of their own (the rest title themselves from the sidebar's
+   words). The ones in VIEW_ART are still empty: renderPlanned says so, until their
+   content lands. */
+const VIEW_TITLE = { overview: "Overview", activity: "Activity Monitor", settings: "Settings & Diagnostics", cluster: "Cluster Overview", namespaces: "Namespaces",
+  deployments: "Deployments", statefulsets: "StatefulSets", daemonsets: "DaemonSets", jobs: "Jobs", cronjobs: "CronJobs", ingresses: "Ingresses", gatewayroutes: "Gateway Routes",
+  networkpolicies: "Network Policies", configmaps: "ConfigMaps", secrets: "Secrets", pvcs: "Persistent Volume Claims", machines: "Linux Machines",
+  vnets: "Virtual Networks", devices: "Simulated Devices", topology: "Topology", usb: "USB" };
+const VIEW_ART = {};
+/* The views that list a Kubernetes kind (kube_api's key), from the node's API server. */
+const KRES = { cluster: "nodes", namespaces: "namespaces", deployments: "deployments", statefulsets: "statefulsets", daemonsets: "daemonsets", jobs: "jobs", cronjobs: "cronjobs",
+  ingresses: "ingresses", gatewayroutes: "ingressroutes", networkpolicies: "networkpolicies", configmaps: "configmaps", secrets: "secrets", pvcs: "pvcs" };
+const KRES_CLUSTER = new Set(["nodes", "namespaces"]);
+/* What each Kubernetes kind looks like, for its empty list. */
+const KRES_ICON = { nodes: "circuitry", namespaces: "folder", deployments: "stack", statefulsets: "database", daemonsets: "sparkle", jobs: "steps", cronjobs: "clock", ingresses: "globe", gatewayroutes: "link", networkpolicies: "shieldcheck", configmaps: "sliders", secrets: "lock", pvcs: "harddrive" };
 /* Accents; Kiri's own blue first. */
 const ACCENTS = [["blue", "Blue", "#0D6EFD"], ["purple", "Purple", "#8C6EF5"], ["orange", "Orange", "#F58228"], ["teal", "Teal", "#14B4A5"], ["pink", "Pink", "#EC408C"], ["green", "Green", "#28AA5A"]];
 /* i18n */ void [tr("Blue"), tr("Purple"), tr("Orange"), tr("Teal"), tr("Pink"), tr("Green")];
@@ -3558,7 +3809,7 @@ const statsEl = Object.assign(document.createElement("div"), { className: "stats
 const SERIES = { rx: "#3D8BFF", tx: "#2FA57C" };   // validated pair on the console's dark surface
 const STATS_KEEP = 60;
 const ansi = /\x1b\[[0-9;?]*[ -\/]*[@-~]/g;
-const DTABS = [["overview", "Overview"], ["logs", "Logs"], ["terminal", "Terminal"], ["files", "Files"]];
+const DTABS = [["overview", "Overview"], ["logs", "Logs"], ["terminal", "Terminal"], ["networks", "Networks"], ["files", "Files"]];
 /* i18n */ void [tr("Overview"), tr("Logs"), tr("Terminal"), tr("Files")];
 
 /* A container's page, on its Logs tab (Apply's "See its logs"). */
@@ -3917,7 +4168,8 @@ function renderDetail() {
   }
   watchStats();
   if (d.focusFix && $("fix-val")) { d.focusFix = false; $("fix-val").focus(); }
-  if (d.tab === "overview") {
+  if (d.tab === "networks") body.innerHTML = netsTab(c);
+  else if (d.tab === "overview") {
     body.innerHTML = overview(c, d.info);
     if (running) { body.prepend(statsEl); if (!statsEl.childElementCount) drawStats(); }
   }
@@ -5246,6 +5498,9 @@ function show(view) {
   if (view === "volumes") requestVolumeSizes();
   if (view === "compose") { cmp.open = null; cmp.asked = 0; cmpAsk(); }
   if (view === "usb") usbPoll();
+  if (view === "activity") { send("activity"); if (k8s.state === "running") send("k8stop"); }
+  if (KRES[view]) send("kres", { action: "view", value: { kind: KRES[view] } });
+  if (LAB_VIEWS.has(view)) labAsk();
   if (view === "share") { send("shares"); send("shareusage"); shPoll(); }
   if (view === "settings") { if (!fontLists.families.length) send("fonts"); send("about"); send("logins"); send("resources"); send("storage"); send("dockersock"); send("proxy"); send("vmnet"); send("buildersettings"); send("shellpath"); send("registryconfig"); send("routerports"); if (!ui.imp.sources) send("importsources"); if (prefs.tab === "diagnostics") diagOpen(); }
   render();
@@ -5266,6 +5521,10 @@ const empty = {
 };
 /* i18n */ void [tr("No containers yet"), tr("Containers you start with <code>docker run</code> or Compose show up here, with the <code>{context}</code> context."), tr("No images yet"), tr("Images you pull or build show up here: <code>docker pull alpine</code>, or search above."), tr("No volumes yet"), tr("Named volumes from <code>docker volume create</code> or <code>-v name:/path</code> show up here."), tr("No networks yet"), tr("Networks you create with <code>docker network create</code> show up here."), tr("No builds yet"), tr("Builds you run with <code>docker build</code> show up here, with each step's time, cache and output."), tr("Kiri is not running"), tr("Start it to run containers. It starts in a fraction of a second and sleeps when idle.")];
 
+/* A page with nothing on it yet: its picture, a title, and a line if there is one to say. */
+function emptyPage(icon, title, body = "") {
+  return `<div class="empty"><div><svg class="i art" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH[icon]}"/></svg><h3>${esc(title)}</h3>${body ? `<p>${esc(body)}</p>` : ""}</div></div>`;
+}
 function renderEmpty(view) {
   const e = empty[view];
   // Nothing here downloads anything: exploring an empty Kiri shouldn't pull an image.
@@ -5818,7 +6077,7 @@ function renderComposePage() {
 }
 function cmpTab(p) {
   const el = $("cmp-tab");
-  if (cmp.tab === "structure" && p.byname && !p.services.length) morph(el, `<div class="empty"><p>${tr("No services")}</p></div>`);
+  if (cmp.tab === "structure" && p.byname && !p.services.length) morph(el, emptyPage("stack", tr("No services")));
   else if (cmp.tab === "structure") {
     const draft = (cmpDirty() || p.fresh) && cmp.plan?.services;
     const svcs = draft ? cmp.plan.services.map((s) => ({ ...s, tech: p.services.find((x) => x.name === s.name)?.tech })) : p.services;
@@ -5967,6 +6226,333 @@ function cmpFit() {
   m.querySelectorAll("path[data-a]").forEach((w) => { const lit = on && on.has(w.dataset.a) && on.has(w.dataset.b); w.classList.toggle("dim", !!(on ? !lit : q)); w.classList.toggle("lit", !!lit); });
 }
 
+/* --- The code editor: highlighting and completions for the files Kiri edits -----------
+   One highlighter and one completer serve the Compose file, Dockerfiles, Kubernetes
+   manifests and Terraform. Completions come from the shape of each kind of file (what a
+   service, a container or a block can hold, and the values its keys take) and from the
+   words the file already uses. Enter keeps the indent, Tab indents, Ctrl+Space asks,
+   Ctrl+S saves where the file has a save. */
+const ED_LANG = { compose: "yaml", k8s: "yaml", dockerfile: "dockerfile", terraform: "hcl", text: "text" };
+const ED_DOCKER = ["ADD", "ARG", "CMD", "COPY", "ENTRYPOINT", "ENV", "EXPOSE", "FROM", "HEALTHCHECK", "LABEL", "MAINTAINER", "ONBUILD", "RUN", "SHELL", "STOPSIGNAL", "USER", "VOLUME", "WORKDIR"];
+const ED_HCL_BLOCKS = ["terraform", "provider", "resource", "data", "variable", "output", "module", "locals"];
+const ED_HCL_ATTRS = ["source", "version", "count", "for_each", "depends_on", "lifecycle", "provider", "type", "default", "description", "value", "sensitive", "required_providers", "required_version", "backend", "validation", "condition", "error_message"];
+const ED_SVC = {
+  image: null, build: { context: null, dockerfile: null, args: null, target: null }, command: null, entrypoint: null,
+  container_name: null, hostname: null, user: null, working_dir: null, environment: null, env_file: null,
+  ports: null, expose: null, volumes: null, networks: null, depends_on: null, restart: null, labels: null,
+  healthcheck: { test: null, interval: null, timeout: null, retries: null, start_period: null },
+  cap_add: null, cap_drop: null, privileged: null, read_only: null, tty: null, stdin_open: null, init: null,
+  devices: null, dns: null, extra_hosts: null, sysctls: null, ulimits: null, shm_size: null, pid: null,
+  logging: { driver: null, options: null },
+  deploy: { replicas: null, resources: { limits: { cpus: null, memory: null }, reservations: { cpus: null, memory: null } } },
+  profiles: null, platform: null, pull_policy: null, network_mode: null, mem_limit: null, cpus: null,
+  secrets: null, configs: null, stop_grace_period: null,
+};
+const ED_COMPOSE = {
+  name: null, version: null,
+  services: { "*": ED_SVC },
+  volumes: { "*": { driver: null, driver_opts: null, external: null, name: null, labels: null } },
+  networks: { "*": { driver: null, driver_opts: null, external: null, name: null, internal: null, attachable: null, labels: null, ipam: { driver: null, config: null } } },
+  configs: { "*": { file: null, external: null, content: null } },
+  secrets: { "*": { file: null, external: null, environment: null } },
+};
+const ED_K8S_CONTAINER = {
+  name: null, image: null, imagePullPolicy: null, command: null, args: null, env: null, envFrom: null, ports: null, workingDir: null,
+  resources: { limits: null, requests: null }, volumeMounts: null, securityContext: null,
+  readinessProbe: { httpGet: null, initialDelaySeconds: null, periodSeconds: null }, livenessProbe: { httpGet: null, initialDelaySeconds: null, periodSeconds: null },
+};
+const ED_K8S_POD = { containers: ED_K8S_CONTAINER, initContainers: ED_K8S_CONTAINER, volumes: null, restartPolicy: null, serviceAccountName: null, nodeSelector: null, affinity: null, tolerations: null };
+const ED_K8S = {
+  apiVersion: null, kind: null, type: null, immutable: null, data: null, stringData: null,
+  metadata: { name: null, namespace: null, labels: null, annotations: null, generateName: null },
+  spec: {
+    replicas: null, selector: { matchLabels: null, matchExpressions: null }, serviceName: null, strategy: { type: null, rollingUpdate: null },
+    template: { metadata: { labels: null, annotations: null }, spec: ED_K8S_POD },
+    ports: null, clusterIP: null, rules: null, tls: null, ingressClassName: null, podSelector: null, policyTypes: null, ingress: null, egress: null,
+    schedule: null, concurrencyPolicy: null, suspend: null, startingDeadlineSeconds: null, successfulJobsHistoryLimit: null, failedJobsHistoryLimit: null,
+    jobTemplate: { spec: { backoffLimit: null, completions: null, parallelism: null, ttlSecondsAfterFinished: null, template: { metadata: { labels: null }, spec: ED_K8S_POD } } },
+  },
+};
+/* The shape of each kind of file, and the values some keys take. "*" stands for any name (a service's, say). */
+const ED_FILES = {
+  compose: { tree: ED_COMPOSE, values: { restart: ["no", "always", "on-failure", "unless-stopped"], pull_policy: ["always", "never", "missing", "build"], network_mode: ["bridge", "host", "none"] } },
+  k8s: { tree: ED_K8S, values: {
+    kind: ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Service", "Ingress", "ConfigMap", "Secret", "PersistentVolumeClaim", "NetworkPolicy", "Namespace", "Pod"],
+    apiVersion: ["v1", "apps/v1", "batch/v1", "networking.k8s.io/v1", "traefik.io/v1alpha1"],
+    restartPolicy: ["Always", "OnFailure", "Never"], imagePullPolicy: ["Always", "IfNotPresent", "Never"],
+    type: ["ClusterIP", "NodePort", "LoadBalancer", "Opaque", "kubernetes.io/tls"] } },
+};
+
+/* --- Highlighting: one line at a time, each token a class the stylesheet colours --- */
+const ED_YAML_SCALAR = /(\s+#.*$|^#.*$)|("(?:[^"\\]|\\.)*"|'[^']*')|(\$\{[^}]*\}|\$[A-Za-z_]\w*)|(-?\b\d+(?:\.\d+)?\b)|(\b(?:true|false|null|yes|no|on|off)\b)/gi;
+const ED_HCL_SCALAR = /(\s+\/\/.*$|^\/\/.*$|\s+#.*$|^#.*$)|("(?:[^"\\]|\\.)*")|(\$\{[^}]*\}|\$[A-Za-z_]\w*)|(-?\b\d+(?:\.\d+)?\b)|(\b(?:true|false|null)\b)/g;
+const ED_DOCKER_SCALAR = /(\s+#.*$)|("(?:[^"\\]|\\.)*"|'[^']*')|(\$\{[^}]*\}|\$[A-Za-z_]\w*)|(--[\w.-]+(?:=\S*)?)|(\bAS\b)/gi;
+/* Splits the text after a key or an instruction into tokens, by one of the scalar patterns. */
+function edScalars(t, re, classes) {
+  const out = []; let last = 0, m;
+  re.lastIndex = 0;
+  while ((m = re.exec(t))) {
+    if (m.index > last) out.push([t.slice(last, m.index), ""]);
+    const i = m.slice(1).findIndex((g) => g !== undefined);
+    out.push([m[0], classes[i]]);
+    last = re.lastIndex;
+    if (!m[0].length) re.lastIndex++;
+  }
+  if (last < t.length) out.push([t.slice(last), ""]);
+  return out;
+}
+function edYamlTokens(l) {
+  const out = []; let rest = l;
+  const lead = rest.match(/^\s*(?:- )?/)[0];
+  if (lead) { out.push([lead, ""]); rest = rest.slice(lead.length); }
+  const top = /^[^\s#-]/.test(l);
+  const key = rest.match(/^("[^"]*"|'[^']*'|[^\s:#"'][^:#]*?)(\s*)(:)(?=\s|$)/);
+  if (key) { out.push([key[1], top ? "top" : "k"], [key[2], ""], [key[3], ""]); rest = rest.slice(key[0].length); }
+  return out.concat(edScalars(rest, new RegExp(ED_YAML_SCALAR.source, "gi"), ["c", "s", "v", "n", "b"]));
+}
+function edDockerTokens(l, cont) {
+  if (!cont && /^\s*#/.test(l)) return [[l, "c"]];
+  const out = []; let rest = l;
+  if (!cont) {
+    const m = l.match(/^(\s*)([A-Za-z]+)/);
+    if (m) { out.push([m[1], ""], [m[2], ED_DOCKER.includes(m[2].toUpperCase()) ? "kw" : "err"]); rest = l.slice(m[0].length); }
+  }
+  return out.concat(edScalars(rest, new RegExp(ED_DOCKER_SCALAR.source, "gi"), ["c", "s", "v", "t", "kw"]));
+}
+function edHclTokens(l) {
+  if (/^\s*(#|\/\/)/.test(l)) return [[l, "c"]];
+  const out = []; let rest = l;
+  const blk = rest.match(/^(\s*)(resource|data|variable|output|module|provider|terraform|locals)\b/);
+  if (blk) { out.push([blk[1], ""], [blk[2], "kw"]); rest = rest.slice(blk[0].length); }
+  else {
+    const at = rest.match(/^(\s*)([\w-]+)(\s*=)/);
+    if (at) { out.push([at[1], ""], [at[2], "k"], [at[3], ""]); rest = rest.slice(at[0].length); }
+  }
+  return out.concat(edScalars(rest, new RegExp(ED_HCL_SCALAR.source, "g"), ["c", "s", "v", "n", "b"]));
+}
+function edTokens(l, lang, cont) {
+  if (lang === "yaml") return edYamlTokens(l);
+  if (lang === "dockerfile") return edDockerTokens(l, cont);
+  if (lang === "hcl") return edHclTokens(l);
+  return [[l, ""]];
+}
+/* One line as HTML; `cont` says the line continues a Dockerfile instruction from the one before. */
+function edLineHtml(l, lang, cont = false) {
+  return edTokens(l, lang, cont).map(([t, c]) => (c ? `<span class="${c}">${esc(t)}</span>` : esc(t))).join("");
+}
+function edHtml(text, lang) {
+  let cont = false;
+  return text.split("\n").map((l) => {
+    const h = edLineHtml(l, lang, cont) || " ";
+    if (lang === "dockerfile") cont = /\\\s*$/.test(l) && !/^\s*#/.test(l);
+    return h;
+  }).join("\n") + "\n";
+}
+function edGut(text) {
+  return text.split("\n").map((_, i) => `<div>${i + 1}</div>`).join("");
+}
+/* A code box: the gutter, the coloured text under it, and the editable textarea on top.
+   `file` is what the text is (compose, k8s, dockerfile, terraform, text); `save` names a
+   button Ctrl+S presses. */
+function edBox(id, text, file, attrs = "", cls = "", save = "") {
+  const lang = ED_LANG[file] || "text";
+  return `<div class="ed ed-code" data-ed-lang="${lang}" data-ed-file="${file}"><div class="gut" data-ed-gut>${edGut(text)}</div><div class="body">
+    <pre data-ed-pre>${edHtml(text, lang)}</pre><textarea id="${id}" class="ed-ta ${cls}" spellcheck="false" autocomplete="off" autocapitalize="off"${save ? ` data-ed-save="${esc(save)}"` : ""} ${attrs}>${esc(text)}</textarea></div></div>`;
+}
+function edDraw(ta) {
+  const box = ta.closest(".ed");
+  if (!box?.dataset.edLang || !box.querySelector("[data-ed-pre]")) return;
+  box.querySelector("[data-ed-pre]").innerHTML = edHtml(ta.value, box.dataset.edLang);
+  box.querySelector("[data-ed-gut]").innerHTML = edGut(ta.value);
+  edSync(ta);
+}
+function edSync(ta) {
+  const box = ta.closest(".ed");
+  const pre = box?.querySelector("[data-ed-pre]"), gut = box?.querySelector("[data-ed-gut]");
+  if (pre) { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; }
+  if (gut) gut.scrollTop = ta.scrollTop;
+}
+
+/* --- Completions: what the caret's line may hold, from the file's shape ----------- */
+/* The keys above a line, outermost first: the path the line is nested in. */
+function edYamlPath(lines, col) {
+  const path = []; let cur = col;
+  for (let i = lines.length - 1; i >= 0 && cur > 0; i--) {
+    const l = lines[i];
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    const m = l.match(/^(\s*(?:- )?)([\w.\/-]+):/);
+    if (m && m[1].length < cur) { path.unshift(m[2]); cur = m[1].length; }
+    else if (!m) { const dash = l.match(/^(\s*)- /); if (dash && dash[1].length < cur) cur = dash[1].length; }
+  }
+  return path;
+}
+/* The schema node at a path; a name with no entry of its own takes the "*" entry. */
+function edNodeAt(tree, path) {
+  let node = tree;
+  for (const seg of path) {
+    if (!node || typeof node !== "object") return null;
+    node = Object.prototype.hasOwnProperty.call(node, seg) ? node[seg] : node["*"];
+  }
+  return node && typeof node === "object" ? node : null;
+}
+function edBraceDepth(text) {
+  return (text.replace(/"(?:[^"\\]|\\.)*"/g, "").replace(/(#|\/\/).*$/gm, "").match(/[{}]/g) || []).reduce((d, c) => d + (c === "{" ? 1 : -1), 0);
+}
+/* What completes at the caret: the mode, the prefix typed so far, and the items to offer. */
+function edContext(ta) {
+  const box = ta.closest(".ed"), file = box?.dataset.edFile || "text", lang = box?.dataset.edLang || "text";
+  const pos = ta.selectionStart, before = ta.value.slice(0, pos);
+  const lines = before.split("\n"), line = lines.pop();
+  let mode = "none", prefix = "", items = [];
+  const item = (label, insert, cls) => ({ label, insert, cls });
+  if (lang === "dockerfile") {
+    const m = line.match(/^\s*([A-Za-z]*)$/);
+    if (m) { mode = "key"; prefix = m[1]; items = ED_DOCKER.filter((w) => w.startsWith(prefix.toUpperCase())).map((w) => item(w, w + " ", "kw")); }
+  } else if (lang === "hcl") {
+    const m = line.match(/^\s*([\w-]*)$/);
+    if (m) {
+      mode = "key"; prefix = m[1];
+      const top = edBraceDepth(before) === 0;
+      items = (top ? ED_HCL_BLOCKS.map((w) => item(w, w + " ", "kw")) : ED_HCL_ATTRS.map((w) => item(w, w + " = ", "k"))).filter((it) => it.label.startsWith(prefix));
+    }
+  } else {
+    const v = line.match(/^\s*(?:- )?([\w.\/-]+):[ \t]+([^\s#]*)$/);
+    const k = line.match(/^(\s*(?:- )?)([\w.\/-]*)$/);
+    if (v) {
+      mode = "value"; prefix = v[2];
+      items = (ED_FILES[file]?.values?.[v[1]] || []).filter((x) => x.startsWith(prefix)).map((x) => item(x, x, "v"));
+    } else if (k) {
+      mode = "key"; prefix = k[2];
+      const col = k[1].length, node = ED_FILES[file] ? edNodeAt(ED_FILES[file].tree, edYamlPath(lines, col)) : null;
+      if (node) {
+        items = Object.keys(node).filter((x) => x !== "*" && x.toLowerCase().startsWith(prefix.toLowerCase())).map((x) => {
+          const nested = node[x] && typeof node[x] === "object";
+          return item(x, x + (nested ? ":\n" + " ".repeat(col + 2) : ": "), "k");
+        });
+      }
+    }
+  }
+  if (!items.length && prefix.length >= 2) {
+    // Nothing the schema knows: the words this file already uses.
+    const words = new Set(ta.value.match(/[A-Za-z_][\w.-]{2,}/g) || []);
+    words.delete(prefix);
+    mode = "word";
+    items = [...words].filter((w) => w.toLowerCase().startsWith(prefix.toLowerCase())).slice(0, 12).map((w) => item(w, w, "w"));
+  }
+  return { mode, prefix, items, start: pos - prefix.length, end: pos, row: lines.length, col: line.length };
+}
+function edPopOf(ta) {
+  const body = ta.closest(".body");
+  let p = body.querySelector(".ed-pop");
+  if (!p) { p = document.createElement("div"); p.className = "ed-pop"; p.setAttribute("role", "listbox"); p.hidden = true; body.append(p); }
+  return p;
+}
+function edPlace(ta, p, row, col) {
+  const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 16;
+  const cv = edPlace.canvas || (edPlace.canvas = document.createElement("canvas").getContext("2d"));
+  cv.font = `${cs.fontSize} ${cs.fontFamily}`;
+  const cw = cv.measureText("0").width, pt = parseFloat(cs.paddingTop), pl = parseFloat(cs.paddingLeft);
+  p.style.top = `${pt + (row + 1) * lh - ta.scrollTop}px`;
+  p.style.left = `${Math.max(0, Math.min(pl + col * cw - ta.scrollLeft, ta.clientWidth - 200))}px`;
+}
+function edMark(ta) {
+  const st = ta._ed, p = ta.closest(".body")?.querySelector(".ed-pop");
+  if (!st || !p) return;
+  p.querySelectorAll(".ed-item").forEach((el, i) => {
+    el.setAttribute("aria-selected", String(i === st.idx));
+    if (i === st.idx) el.scrollIntoView?.({ block: "nearest" });
+  });
+}
+function edOpen(ta, forced = false) {
+  if (ta.readOnly) return;
+  const c = edContext(ta);
+  if (!c.items.length || (!forced && !c.prefix && c.mode !== "value")) return edClose(ta);
+  const items = c.items.slice(0, 40);
+  ta._ed = { items, idx: 0, start: c.start, end: c.end };
+  const p = edPopOf(ta);
+  p.innerHTML = items.map((it, i) => `<div class="ed-item ${it.cls}" role="option" data-i="${i}" aria-selected="${i === 0}"><i></i>${esc(it.label)}</div>`).join("");
+  p.hidden = false;
+  edPlace(ta, p, c.row, c.col);
+}
+function edClose(ta) {
+  ta._ed = null;
+  const p = ta.closest(".body")?.querySelector(".ed-pop");
+  if (p) p.hidden = true;
+}
+/* Tells the page the text changed, without asking for completions (the change was ours). */
+function edInput(ta) {
+  ta._edSilent = true;
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function edAccept(ta, i) {
+  const st = ta._ed;
+  if (!st || !st.items[i]) return;
+  edClose(ta);
+  ta.setRangeText(st.items[i].insert, st.start, st.end, "end");
+  edInput(ta);
+}
+function edNewline(ta) {
+  const pos = ta.selectionStart, val = ta.value;
+  const line = val.slice(val.lastIndexOf("\n", pos - 1) + 1, pos);
+  const lang = ta.closest(".ed")?.dataset.edLang;
+  const ind = line.match(/^\s*/)[0];
+  let extra = "";
+  if (lang === "yaml" && /:\s*$/.test(line)) extra = "  ";
+  if (lang === "hcl" && /\{\s*$/.test(line)) extra = "  ";
+  if (lang === "dockerfile" && /\\\s*$/.test(line)) extra = "    ";
+  ta.setRangeText("\n" + ind + extra, pos, ta.selectionEnd, "end");
+  edInput(ta);
+}
+function edTab(ta, back) {
+  const s = ta.selectionStart, e = ta.selectionEnd, val = ta.value;
+  if (!back && s === e) { ta.setRangeText("  ", s, e, "end"); return edInput(ta); }
+  // Whole lines: indent them, or take up to two spaces off the front.
+  const ls = val.lastIndexOf("\n", s - 1) + 1, le = val.indexOf("\n", e), end = le === -1 ? val.length : le;
+  const out = val.slice(ls, end).split("\n").map((l) => (back ? l.replace(/^ {1,2}/, "") : `  ${l}`)).join("\n");
+  ta.setRangeText(out, ls, end, "preserve");
+  ta.setSelectionRange(ls, ls + out.length);
+  edInput(ta);
+}
+document.addEventListener("keydown", (ev) => {
+  const ta = ev.target;
+  if (!ta?.classList?.contains("ed-ta")) return;
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && ev.key.toLowerCase() === "s" && ta.dataset.edSave) {
+    ev.preventDefault(); document.querySelector(ta.dataset.edSave)?.click(); return;
+  }
+  if (ta.readOnly) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === " ") { ev.preventDefault(); return edOpen(ta, true); }
+  const st = ta._ed;
+  if (st) {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); st.idx = (st.idx + (ev.key === "ArrowDown" ? 1 : -1) + st.items.length) % st.items.length; return edMark(ta); }
+    if (ev.key === "Enter" || ev.key === "Tab") { ev.preventDefault(); ev.stopPropagation(); return edAccept(ta, st.idx); }
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); return edClose(ta); }
+  }
+  if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); return edNewline(ta); }
+  if (ev.key === "Tab") { ev.preventDefault(); return edTab(ta, ev.shiftKey); }
+}, true);
+document.addEventListener("input", (ev) => {
+  const ta = ev.target;
+  if (!ta?.classList?.contains("ed-ta")) return;
+  const silent = ta._edSilent;
+  ta._edSilent = false;
+  if (ta.id !== "cmp-ta") edDraw(ta);
+  if (!silent) edOpen(ta, false);
+});
+document.addEventListener("scroll", (ev) => {
+  const ta = ev.target;
+  if (!ta?.classList?.contains("ed-ta")) return;
+  edSync(ta);
+  if (ta._ed) { const c = edContext(ta); edPlace(ta, edPopOf(ta), c.row, c.col); }
+}, true);
+document.addEventListener("focusout", (ev) => { if (ev.target?.classList?.contains("ed-ta")) edClose(ev.target); });
+document.addEventListener("mousedown", (ev) => { if (ev.target?.closest?.(".ed-pop")) ev.preventDefault(); });
+document.addEventListener("click", (ev) => {
+  const it = ev.target?.closest?.(".ed-pop .ed-item");
+  if (!it) return;
+  const ta = it.closest(".body")?.querySelector("textarea.ed-ta");
+  if (ta) { ta.focus(); edAccept(ta, Number(it.dataset.i)); }
+});
+
 // ---------- The compose file: outline, editor, and what Apply does ----------
 function cmpLines(text) {
   // Each service's line, under the top-level services: key.
@@ -5980,11 +6566,7 @@ function cmpLines(text) {
 function cmpHl(text, saved, bad) {
   const was = new Set(saved.split("\n"));
   return text.split("\n").map((l, i) => {
-    let h = esc(l);
-    if (/^\s*#/.test(l)) h = `<span class="c">${h}</span>`;
-    else h = h.replace(/^(\s*)(- )?([\w.-]+)(:)(\s|$)/, (m, sp, dash, k, c, after) => `${sp}${dash || ""}<span class="${sp.length ? "k" : "top"}">${k}</span>${c}${after}`)
-      .replace(/(&quot;[^&]*&quot;|&#39;[^&]*&#39;)/g, '<span class="s">$1</span>');
-    const line = h || " ";
+    const line = edLineHtml(l, "yaml") || " ";
     return bad === i + 1 ? `<span class="chl bad">${line}</span>` : !was.has(l) ? `<span class="chl">${line}</span>` : line;
   }).join("\n");
 }
@@ -5994,13 +6576,12 @@ function cmpFileTab(p, el) {
   if (cmp.draft == null) cmp.draft = cmp.file.text;
   el.innerHTML = `<div id="cmp-conflict"></div><div class="cmp-file"><div class="outline" id="cmp-outline"></div>
     <div class="cmp-edcol"><div class="edhead">${svgOf("logs")}<span class="path" title="${esc(cmp.file.path)}">${esc(cmp.file.path)}</span><span class="state" id="cmp-edstate"></span></div>
-      <div class="ed"><div class="gut" id="cmp-gut"></div><div class="body"><pre id="cmp-pre"></pre><textarea id="cmp-ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="${tr("Compose file")}"${cmpByName() ? " readonly" : ""}></textarea></div></div></div>
+      <div class="ed" data-ed-lang="yaml" data-ed-file="compose"><div class="gut" id="cmp-gut"></div><div class="body"><pre id="cmp-pre"></pre><textarea id="cmp-ta" class="ed-ta" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="${tr("Compose file")}"${cmpByName() ? " readonly" : ""}></textarea></div></div></div>
     <div class="plan" id="cmp-plan"></div></div>`;
   const ta = $("cmp-ta");
   ta.value = cmp.draft;
   ta.addEventListener("input", () => { cmp.draft = ta.value; cmpDraw(); cmpPlanSoon(); });
   ta.addEventListener("scroll", cmpScroll);
-  ta.addEventListener("keydown", (e) => { if (e.key === "Tab" && !ta.readOnly) { e.preventDefault(); ta.setRangeText("  ", ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input")); } });
   cmpDraw();
   if (!cmp.plan) cmpPlanSoon();
   cmpJump();
@@ -6874,15 +7455,8 @@ function usbSubtitle() {
   const xs = ui.usb.items || [], n = xs.filter((d) => d.state === "kiri").length;
   return xs.length ? `${n ? `${tr("{n} in Kiri", { n })} · ` : ""}${trn(xs.length, "{n} device", "{n} devices")}` : "";
 }
-/* While USB is in beta: what works, and where to say how it went. Closed, it stays closed. */
-const usbBanner = () => prefs.usbBetaClosed ? "" : `<div class="usb-beta" role="note"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH.usb}"/></svg>
-  <span><b>${tr("USB passthrough is in beta.")}</b> ${tr("It works with serial adapters, Zigbee sticks, mice and keyboards; webcams and audio aren't supported yet.")}
-  <button class="link" data-open-site="${FEEDBACK_URL}?title=${encodeURIComponent("USB: ")}">${tr("Tell us how it goes")}</button></span>
-  <button class="x" data-usbbeta title="${tr("Close")}" aria-label="${tr("Close")}">×</button></div>`;
 function renderUsb() {
   renderUsbBody();
-  const b = usbBanner();
-  if (b) $("content").insertAdjacentHTML("afterbegin", b);
 }
 function renderUsbBody() {
   const u = ui.usb, c = $("content");
@@ -7601,6 +8175,7 @@ function navTags() {
   }
 }
 addEventListener("resize", navTags);
+/* i18n */ void [tr("CronJobs"), tr("Schedule"), tr("Last run"), tr("Active")];
 function render() {
   if (held(render)) return;
   schedulePlaceFloats();
@@ -7610,13 +8185,19 @@ function render() {
   renderStatus();
   renderImportStrip();
   navNote();
+  syncNavGroups();
+  applyVmMini();
   const v = ui.view;
   if ($("content").dataset.hold && ($("content").dataset.hold !== v || ui.detail || k8s.detail || k8s.svc)) dropHold();
   document.querySelectorAll("nav button").forEach((b) => (b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   // Always through setHTML: a title written another way leaves its cache stale, and the Beta tag lost at the next refresh.
-  setHTML($("title"), v === "usb" ? `USB<span class="beta" title="${esc(tr("USB passthrough is new: tell us how it works with your devices"))}">${tr("Beta")}</span>`
-    : v === "compose" ? `Compose<span class="beta">${tr("Beta")}</span>` : esc(tr(v[0].toUpperCase() + v.slice(1))));
+  setHTML($("title"), esc(tr(VIEW_TITLE[v] || v[0].toUpperCase() + v.slice(1))));
   /* i18n */ void [tr("docker flag"), tr("Containers"), tr("Images"), tr("Volumes"), tr("Networks"), tr("Builds"), tr("Pods"), tr("Services"), tr("Settings"), tr("Share")];
+  /* i18n */ void [tr("Ready"), tr("Images"), tr("Completions"), tr("Failed"), tr("Class"), tr("Hosts"), tr("Address"), tr("TLS"), tr("Entry points"), tr("Match"), tr("Services"), tr("Pod selector"), tr("Policy types"), tr("Keys"), tr("Type"), tr("Capacity"), tr("Storage class"), tr("Access"), tr("Roles"), tr("Version"), tr("CPU"), tr("Memory"), tr("Internal IP"), tr("Phase")]; // the kinds' column headings (kube_api/summary.rs), named for the page
+  /* i18n */ void [tr("DHCP range"), tr("VLAN ID"), tr("Uplink interface"), tr("VXLAN network ID"), tr("Remote peer"), tr("Template"), tr("Networks"), tr("Device"), tr("Interface"), tr("Delay (ms)"), tr("Jitter (ms)"), tr("Loss (%)"), tr("Rate (kbit/s)"), tr("Verdict"), tr("Source"), tr("Destination"), tr("Deny"), tr("Allow"), tr("Add rule"), tr("Apply"), tr("Create network"), tr("Create device"), tr("Firewall rules"), tr("Subnet"), tr("Gateway"), tr("NAT"), tr("Bridge"), tr("Host-only"), tr("VLAN"), tr("VXLAN"), tr("Router (FRRouting)"), tr("Switch (Open vSwitch)"), tr("Firewall and WAN emulator"), tr("Shape"), tr("Firewall"), tr("DHCP"), tr("Remove network {name}?"), tr("Its containers lose it."), tr("Remove device {name}?"), tr("Its container is removed for good."), tr("New network"), tr("New device"), tr("No networks yet"), tr("No devices yet"), tr("Name"), tr("Kind"), tr("Cancel"), tr("Nothing here yet."), tr("Simulated devices"), tr("Linux machine"), tr("Container"), tr("Done"), tr("Yes"), tr("No"), tr("Containers")]; // the lab's forms, kinds and templates, named for the page
+  /* i18n */ void [tr("Compose file"), tr("Kubernetes manifest"), tr("Terraform"), tr("Text"), tr("Dockerfile"), tr("Start project"), tr("Build image"), tr("Validate"), tr("Plan"), tr("Format"), tr("Apply"), tr("Save"), tr("Delete"), tr("Create file"), tr("File name"), tr("Rate (kbit/s)")]; // the workspace's kinds and actions, named for the page
+  /* i18n */ void [tr("Confirm restart"), tr("Namespace"), tr("Pod"), tr("Read"), tr("Write"), tr("In"), tr("Out"), tr("of"), tr("Restart"), tr("Kill"), tr("Confirm kill"), tr("Linux machine"), tr("Kubernetes node"), tr("Container"), tr("Name"), tr("Kind"), tr("CPU"), tr("Memory"), tr("Net in"), tr("Net out"), tr("Disk read"), tr("Disk write"), tr("Disk I/O"), tr("Network"), tr("CPUs"), tr("Actions"), tr("Nothing running"), tr("Reading…"), tr("Couldn't read the guest")];
+  /* i18n */ void [tr("Activity Monitor"), tr("Settings & Diagnostics"), tr("Cluster Overview"), tr("Namespaces"), tr("Deployments"), tr("StatefulSets"), tr("DaemonSets"), tr("Jobs"), tr("Ingresses"), tr("Gateway Routes"), tr("Network Policies"), tr("ConfigMaps"), tr("Secrets"), tr("Persistent Volume Claims"), tr("Linux Machines"), tr("Virtual Networks"), tr("Simulated Devices"), tr("Topology"), tr("Nothing here yet."), tr("Workloads"), tr("Network"), tr("Config & Storage"), tr("Virtual Machines"), tr("Network Lab")];
   const running = ui.containers.filter((c) => c.State === "running").length;
   const total = kept("images").reduce((a, i) => a + (i.Size || 0), 0);
   // A list's counts are its tabs; beside them, what they don't say (the images' size).
@@ -7657,7 +8238,20 @@ function render() {
   if (v === "images" && ui.imgd) return renderImageDetail();
   if (K8S_VIEWS.has(v)) return renderK8s();
   if (v === "compose") return renderCompose();
+  if (v === "activity") return renderActivity();
+  if (v === "overview") return renderOverview();
+  if (v === "workspace") return renderWorkspace();
+  if (v === "machines") return renderMachines();
+  if (LAB_VIEWS.has(v)) return v === "vnets" ? renderVnets() : v === "devices" ? renderDevices() : renderTopology();
+  if (KRES[v]) return renderKres(v);
+  if (VIEW_ART[v]) return renderPlanned(v);
   ({ containers: renderContainers, images: renderImages, volumes: renderVolumes, networks: renderNetworks, builds: renderBuilds })[v]();
+}
+
+/* A view the sidebar lists before it has content: its title, its icon and a line saying so. */
+function renderPlanned(v) {
+  $("content").innerHTML = `<div class="empty"><div><svg class="i art" viewBox="0 0 256 256"><path d="${PH[VIEW_ART[v]]}"/></svg>
+    <h3>${tr(VIEW_TITLE[v])}</h3><p>${tr("Nothing here yet.")}</p></div></div>`;
 }
 
 function setVm(state, error) {
@@ -8759,6 +9353,412 @@ function diagEvent(e) {
   }
 }
 
+/* --- Linux machines ------------------------------------------------------------------
+   A machine is a container with the dev.kiri.machine label: its actions are the
+   container's, and Open is its own page (its terminal is there). A new machine is made
+   from the form, by the host (machine::create_from_form), and said in a notice. */
+const MACH_DISTROS = [["ubuntu", "Ubuntu"], ["debian", "Debian"], ["alpine", "Alpine"], ["arch", "Arch"], ["fedora", "Fedora"], ["rocky", "Rocky Linux"], ["opensuse", "openSUSE"]];
+const machinesOf = () => ui.containers.filter((c) => c.Labels?.["dev.kiri.machine"]);
+function renderMachines() {
+  const list = machinesOf();
+  const bar = `<div class="kres-bar"><span class="muted num">${list.length}</span><span class="spacer"></span>
+      <button class="btn sm primary" id="mach-new">${esc(tr("New machine"))}</button></div>`;
+  if (!list.length) { morph($("content"), `${bar}${emptyPage("circuitry", tr("No Linux machines yet"))}`); return; }
+  const rows = list.map((c) => {
+    const name = c.Labels["dev.kiri.machine"], up = c.State === "running";
+    const nets = Object.keys(c.NetworkSettings?.Networks || {}).join(", ") || "—";
+    const act = (what, icon, label, extra = "") => ibtn(icon, esc(label), `data-mact="${esc(what)}" data-mid="${esc(c.Id)}" data-mname="${esc(name)}" ${extra}`);
+    return `<tr class="row"><td class="clip"><span class="link">${esc(name)}</span></td>
+      <td class="clip muted">${esc(c.Image || "")}</td>
+      <td class="clip"><span class="kstate ${up ? "ok" : ""}"><i></i>${esc(c.Status || c.State || "")}</span></td>
+      <td class="clip muted">${esc(nets)}</td>
+      <td class="actions"><div class="acts-row">
+        ${up ? act("stop", "stop", tr("Stop")) : act("start", "play", tr("Start"))}
+        ${act("restart", "restart", tr("Restart"))}
+        ${act("open", "open", tr("Open"))}
+        ${act("remove", "trash", tr("Remove"), 'data-danger="1"')}
+      </div></td></tr>`;
+  }).join("");
+  morph($("content"), `${bar}<table data-view="machines"><thead><tr><th>${esc(tr("Name"))}</th><th>${esc(tr("Image"))}</th><th>${esc(tr("State"))}</th><th>${esc(tr("Networks"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${rows}</tbody></table>`);
+}
+$("content").addEventListener("click", (ev) => {
+  if (ev.target.closest("#mach-new")) return machineForm(true);
+  const b = ev.target.closest("[data-mact]");
+  if (!b) return;
+  const id = b.dataset.mid, name = b.dataset.mname, what = b.dataset.mact;
+  if (what === "open") return viewContainer(id);
+  if (what === "remove") return confirmRemove(tr("Remove machine {name}?", { name: esc(name) }), tr("Its files are removed for good."), tr("Remove"), () => send("container", { action: "remove", id }));
+  send("container", { action: what, id });
+});
+/* The new machine's form, over the page. Escape or Cancel closes it. */
+function machineForm(open) {
+  let scrim = $("mwiz");
+  if (!open) { scrim?.remove(); return; }
+  if (scrim) scrim.remove();
+  const nets = (ui.networks || []).filter((n) => !["bridge", "host", "none"].includes(n.Name)).map((n) => n.Name);
+  scrim = document.createElement("div");
+  scrim.id = "mwiz"; scrim.className = "mwiz-scrim";
+  scrim.innerHTML = `<form class="mwiz" role="dialog" aria-modal="true" aria-label="${esc(tr("New machine"))}">
+    <h3>${esc(tr("New machine"))}</h3>
+    <label>${esc(tr("Name"))}<input name="name" required pattern="[A-Za-z0-9-]+" placeholder="dev" autocomplete="off"></label>
+    <label>${esc(tr("Distro"))}<select name="distro">${MACH_DISTROS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select></label>
+    <div class="mwiz-two">
+      <label>${esc(tr("CPUs"))}<input name="cpus" inputmode="decimal" placeholder="${esc(tr("No limit"))}"></label>
+      <label>${esc(tr("Memory"))}<input name="memory" placeholder="512m, 2g"></label>
+    </div>
+    <label>${esc(tr("Startup script"))}<textarea name="startup" rows="4" spellcheck="false" placeholder="apt-get install -y htop"></textarea>
+      <span class="mwiz-hint">${esc(tr("Runs as root at every start of the machine. Optional."))}</span></label>
+    <label class="mwiz-check"><input type="checkbox" name="ssh_agent"> ${esc(tr("Forward the SSH agent"))}</label>
+    ${nets.length ? `<fieldset class="mwiz-nets"><legend>${esc(tr("Extra networks"))}</legend>${nets.map((n) => `<label class="mwiz-check"><input type="checkbox" name="networks" value="${esc(n)}"> ${esc(n)}</label>`).join("")}</fieldset>` : ""}
+    <div class="mwiz-acts"><button type="button" class="btn sm" data-mwiz-cancel>${esc(tr("Cancel"))}</button>
+      <button type="submit" class="btn sm primary">${esc(tr("Create machine"))}</button></div>
+  </form>`;
+  document.body.appendChild(scrim);
+  scrim.querySelector('input[name="name"]').focus();
+}
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("mwiz")) machineForm(false); });
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-mwiz-cancel]") || ev.target.id === "mwiz") machineForm(false); });
+document.addEventListener("submit", (ev) => {
+  if (!ev.target.closest(".mwiz")) return;
+  ev.preventDefault();
+  const f = ev.target, get = (n) => f.elements[n].value;
+  const value = { name: get("name").trim(), distro: get("distro"), cpus: get("cpus"), memory: get("memory"), startup: get("startup"),
+    ssh_agent: f.elements.ssh_agent.checked, networks: [...f.querySelectorAll('input[name="networks"]:checked')].map((i) => i.value) };
+  machineForm(false);
+  send("machine", { value });
+});
+
+/* --- Virtual networks, simulated devices and the topology -----------------------------
+   The lab's lists come from the host (kiri network's functions): a lab event carries
+   the networks and devices after each action, and the page redraws from them. */
+const lab = { networks: null, devices: null, error: "", open: null };
+const LAB_KINDS = [["nat", "NAT"], ["bridge", "Bridge"], ["host-only", "Host-only"], ["vlan", "VLAN"], ["vxlan", "VXLAN"]];
+const LAB_TEMPLATES = [["router", "Router (FRRouting)"], ["switch", "Switch (Open vSwitch)"], ["firewall", "Firewall and WAN emulator"]];
+function labIn(e) {
+  if (e.networks) lab.networks = e.networks;
+  if (e.devices) lab.devices = e.devices;
+  lab.error = e.ok ? "" : e.error || "";
+  if (!e.ok) toast("error", e.error || "");
+  else if (e.action !== "list") toast("ok", tr("Done"));
+  if (LAB_VIEWS.has(ui.view)) render();
+}
+const LAB_VIEWS = new Set(["vnets", "devices", "topology"]);
+function labAsk() { send("lab", { action: "list" }); }
+/* A form over the page: fields are text, number, select or checks; Submit sends `action` with the values. */
+function labForm(title, action, fields, submitLabel, channel = "lab") {
+  document.querySelector(".labwiz")?.remove();
+  const scrim = document.createElement("div");
+  scrim.className = "mwiz-scrim labwiz";
+  const field = (f) => {
+    const id = `lf-${f.name}`;
+    if (f.type === "select") return `<label>${esc(tr(f.label))}<select name="${f.name}">${f.options.map(([v, l]) => `<option value="${esc(v)}"${v === f.value ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></label>`;
+    if (f.type === "checks") return `<fieldset class="mwiz-nets"><legend>${esc(tr(f.label))}</legend>${f.options.map(([v]) => `<label class="mwiz-check"><input type="checkbox" name="${f.name}" value="${esc(v)}"> ${esc(v)}</label>`).join("") || `<span class="mwiz-hint">${esc(tr("Nothing here yet."))}</span>`}</fieldset>`;
+    return `<label for="${id}">${esc(tr(f.label))}<input id="${id}" name="${f.name}" type="${f.type === "number" ? "number" : "text"}" step="any" value="${esc(f.value ?? "")}" placeholder="${esc(f.placeholder || "")}" autocomplete="off"></label>`;
+  };
+  scrim.innerHTML = `<form class="mwiz" role="dialog" aria-modal="true" aria-label="${esc(tr(title))}">
+    <h3>${esc(tr(title))}</h3>${fields.map(field).join("")}
+    <div class="mwiz-acts"><button type="button" class="btn sm" data-labwiz-cancel>${esc(tr("Cancel"))}</button>
+      <button type="submit" class="btn sm primary">${esc(tr(submitLabel))}</button></div></form>`;
+  scrim.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const out = {};
+    for (const f of fields) {
+      if (f.type === "checks") out[f.name] = [...ev.target.querySelectorAll(`input[name="${f.name}"]:checked`)].map((i) => i.value);
+      else out[f.name] = ev.target.elements[f.name]?.value ?? "";
+    }
+    scrim.remove();
+    send(channel, { action, value: out });
+  });
+  document.body.appendChild(scrim);
+  scrim.querySelector("input, select")?.focus();
+}
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelector(".labwiz")?.remove(); });
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-labwiz-cancel]") || ev.target.classList?.contains("labwiz")) document.querySelector(".labwiz")?.remove(); });
+const netForm = () => labForm("New network", "create_network", [
+  { name: "name", label: "Name", placeholder: "lab" },
+  { name: "kind", label: "Kind", type: "select", value: "nat", options: LAB_KINDS },
+  { name: "subnet", label: "Subnet", placeholder: "10.10.0.0/24" },
+  { name: "gateway", label: "Gateway", placeholder: "" },
+  { name: "dhcp", label: "DHCP range", placeholder: "10.10.0.20-10.10.0.99" },
+  { name: "vlan", label: "VLAN ID", type: "number", placeholder: "100" },
+  { name: "parent", label: "Uplink interface", value: "eth0" },
+  { name: "vni", label: "VXLAN network ID", type: "number", placeholder: "42" },
+  { name: "remote", label: "Remote peer", placeholder: "10.0.0.9" },
+], "Create network");
+const deviceForm = () => labForm("New device", "create_device", [
+  { name: "name", label: "Name", placeholder: "edge" },
+  { name: "template", label: "Template", type: "select", value: "router", options: LAB_TEMPLATES },
+  { name: "networks", label: "Networks", type: "checks", options: (lab.networks || []).map((n) => [n.name]) },
+], "Create device");
+const shapeForm = (device) => labForm("Shape", "shape", [
+  { name: "device", label: "Device", type: "text", value: device },
+  { name: "iface", label: "Interface", value: "eth1" },
+  { name: "delay", label: "Delay (ms)", type: "number", value: "0" },
+  { name: "jitter", label: "Jitter (ms)", type: "number", value: "0" },
+  { name: "loss", label: "Loss (%)", type: "number", value: "0" },
+  { name: "rate", label: "Rate (kbit/s)", type: "number", value: "0" },
+], "Apply");
+const firewallForm = (device) => labForm("Firewall rules", "firewall", [
+  { name: "device", label: "Device", type: "text", value: device },
+  { name: "verdict", label: "Verdict", type: "select", value: "deny", options: [["deny", "Deny"], ["allow", "Allow"]] },
+  { name: "src", label: "Source", value: "any", placeholder: "10.10.0.0/24" },
+  { name: "dst", label: "Destination", value: "any", placeholder: "192.168.0.0/16" },
+], "Add rule");
+function renderVnets() {
+  if (lab.open && (lab.networks || []).some((n) => n.name === lab.open)) return renderVnetDetail(lab.open);
+  const nets = lab.networks || [];
+  const bar = `<div class="kres-bar"><span class="muted num">${nets.length}</span><span class="spacer"></span><button class="btn sm primary" data-lab-new="net">${esc(tr("New network"))}</button></div>`;
+  if (!nets.length) { morph($("content"), `${bar}${emptyPage("network", tr("No networks yet"))}`); return; }
+  const rows = nets.map((n) => `<tr class="row" data-vnet-open="${esc(n.name)}"><td class="clip"><span class="link">${esc(n.name)}</span></td>
+    <td class="clip">${esc(tr(LAB_KINDS.find(([k]) => k === n.kind)?.[1] || n.kind))}</td>
+    <td class="clip muted">${esc(n.subnet || "—")}</td><td class="clip muted">${esc(n.gateway || "—")}</td>
+    <td class="clip">${n.dhcp ? esc(tr("Yes")) : esc(tr("No"))}</td><td class="r num">${esc(n.containers ?? 0)}</td>
+    <td class="actions"><div class="acts-row">${n.name === "bridge" || n.name === "host" || n.name === "none" ? "" : ibtn("trash", tr("Remove"), `data-lab-rm-net="${esc(n.name)}"`, "danger")}</div></td></tr>`).join("");
+  morph($("content"), `${bar}<table data-view="vnets"><thead><tr><th>${esc(tr("Name"))}</th><th>${esc(tr("Kind"))}</th><th>${esc(tr("Subnet"))}</th><th>${esc(tr("Gateway"))}</th><th>${esc(tr("DHCP"))}</th><th class="r">${esc(tr("Containers"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${rows}</tbody></table>`);
+}
+function renderDevices() {
+  const devs = lab.devices || [];
+  const bar = `<div class="kres-bar"><span class="muted num">${devs.length}</span><span class="spacer"></span><button class="btn sm primary" data-lab-new="dev">${esc(tr("New device"))}</button></div>`;
+  if (!devs.length) { morph($("content"), `${bar}${emptyPage("plug", tr("No devices yet"))}`); return; }
+  const rows = devs.map((d) => `<tr class="row"><td class="clip"><span class="link">${esc(d.name)}</span></td>
+    <td class="clip">${esc(tr((LAB_TEMPLATES.find(([k]) => k === d.template) || [d.template, d.template])[1]))}</td>
+    <td class="clip"><span class="kstate ${d.state === "running" ? "ok" : ""}"><i></i>${esc(d.status || d.state || "")}</span></td>
+    <td class="clip muted">${esc((d.networks || []).join(", ") || "—")}</td>
+    <td class="actions"><div class="acts-row">
+      ${d.template !== "router" ? ibtn("sliders", tr("Shape"), `data-lab-shape="${esc(d.name)}"`) : ""}
+      ${d.template === "firewall" ? ibtn("shieldcheck", tr("Firewall"), `data-lab-fw="${esc(d.name)}"`) : ""}
+      ${ibtn("open", tr("Open"), `data-lab-open="${esc(d.container)}"`)}
+      ${ibtn("trash", tr("Remove"), `data-lab-rm-dev="${esc(d.name)}"`, "danger")}
+    </div></td></tr>`).join("");
+  morph($("content"), `${bar}<table data-view="devices"><thead><tr><th>${esc(tr("Name"))}</th><th>${esc(tr("Template"))}</th><th>${esc(tr("State"))}</th><th>${esc(tr("Networks"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${rows}</tbody></table>`);
+}
+/* The topology: networks down the middle, what is on them at the left (machines and containers) and right (devices). */
+function renderTopology() {
+  const nets = lab.networks || [], devs = lab.devices || [];
+  const names = new Set(nets.map((n) => n.name));
+  const devNames = new Set(devs.map((d) => d.name));
+  const others = ui.containers.filter((c) => !devNames.has(c.Names?.[0]?.replace(/^\//, "")) && !c.Labels?.["dev.kiri.lab-device"] && Object.keys(c.NetworkSettings?.Networks || {}).some((n) => names.has(n)));
+  const left = others.map((c) => ({ id: c.Id, name: (c.Names?.[0] || c.Id).replace(/^\//, ""), up: c.State === "running", nets: Object.keys(c.NetworkSettings?.Networks || {}).filter((n) => names.has(n)), kind: c.Labels?.["dev.kiri.machine"] ? "machine" : "container" }));
+  const right = devs.map((d) => ({ id: d.container, name: d.name, up: d.state === "running", nets: d.networks || [], kind: "device" }));
+  const W = 800, H = Math.max(360, 70 + Math.max(nets.length, left.length, right.length) * 64), x = { l: 150, n: 400, r: 650 };
+  const at = (i, n) => (n <= 1 ? H / 2 : 50 + (i * (H - 100)) / (n - 1));
+  const netY = Object.fromEntries(nets.map((n, i) => [n.name, at(i, nets.length)]));
+  let lines = "", nodes = "";
+  const place = (list, side) => list.forEach((p, i) => {
+    const y = at(i, list.length);
+    for (const n of p.nets) if (netY[n] != null) lines += `<line x1="${x[side]}" y1="${y}" x2="${x.n}" y2="${netY[n]}" class="${p.up ? "up" : ""}"/>`;
+    nodes += `<g class="topo-node" data-open="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(p.name)}"><circle cx="${x[side]}" cy="${y}" r="16" class="${p.up ? "up" : ""}"/>
+      <text x="${x[side]}" y="${y + 32}" text-anchor="middle">${esc(p.name)}</text><title>${esc(p.name)} · ${esc(tr(p.kind === "machine" ? "Linux machine" : p.kind === "device" ? "Simulated devices" : "Container"))}</title></g>`;
+  });
+  place(left, "l"); place(right, "r");
+  const netNodes = nets.map((n) => `<g class="topo-net"><rect x="${x.n - 70}" y="${netY[n.name] - 16}" width="140" height="32" rx="8"/>
+    <text x="${x.n}" y="${netY[n.name] - 2}" text-anchor="middle">${esc(n.name)}</text>
+    <text x="${x.n}" y="${netY[n.name] + 11}" text-anchor="middle" class="sub">${esc(n.subnet || (LAB_KINDS.find(([k]) => k === n.kind)?.[1] || n.kind))}</text></g>`).join("");
+  const body = nets.length || left.length || right.length
+    ? `<svg viewBox="0 0 ${W} ${H}" class="topo-svg" role="img" aria-label="${esc(tr("Topology"))}">${lines}${netNodes}${nodes}</svg>`
+    : emptyPage("network", tr("Nothing here yet."));
+  morph($("content"), `<div class="kres-bar"><span class="muted num">${nets.length} · ${left.length + right.length}</span></div>${body}`);
+}
+$("content").addEventListener("click", (ev) => {
+  const t = (s) => ev.target.closest(s);
+  let b;
+  if ((b = t("[data-lab-new]"))) return b.dataset.labNew === "net" ? netForm() : deviceForm();
+  if ((b = t("[data-lab-rm-net]"))) return confirmRemove(tr("Remove network {name}?", { name: esc(b.dataset.labRmNet) }), tr("Its containers lose it."), tr("Remove"), () => send("lab", { action: "remove_network", value: { name: b.dataset.labRmNet } }));
+  if ((b = t("[data-lab-rm-dev]"))) return confirmRemove(tr("Remove device {name}?", { name: esc(b.dataset.labRmDev) }), tr("Its container is removed for good."), tr("Remove"), () => send("lab", { action: "remove_device", value: { name: b.dataset.labRmDev } }));
+  if ((b = t("[data-lab-shape]"))) return shapeForm(b.dataset.labShape);
+  if ((b = t("[data-lab-fw]"))) return firewallForm(b.dataset.labFw);
+  if ((b = t("[data-lab-open]"))) return viewContainer(b.dataset.labOpen);
+  if ((b = t("[data-open]"))) return viewContainer(b.dataset.open);
+});
+
+/* --- Overview -----------------------------------------------------------------------
+   Kiri at a glance: the engine and its VM, what runs on it, the Kubernetes node, and a
+   live trace of the VM's CPU and memory from the Activity Monitor's samples. */
+function ovCard(title, value, sub, go, extra = "") {
+  return `<section class="ov-card"><div class="ov-h"><span>${esc(title)}</span>${go ? `<button class="ov-go" data-goview="${esc(go)}">${esc(tr("Open"))}</button>` : ""}</div>
+    <div class="ov-v num">${value}</div><div class="ov-s">${sub}</div>${extra}</section>`;
+}
+const OV_ENGINE = { running: "Running", stopped: "Stopped", booting: "Starting", stopping: "Stopping", asleep: "Asleep", restarting: "Restarting" };
+function renderOverview() {
+  const ctrs = ui.containers, running = ctrs.filter((c) => c.State === "running").length;
+  const size = ui.images.reduce((a, i) => a + (i.Size || 0), 0);
+  const nets = (ui.networks || []).filter((n) => !["host", "none"].includes(n.Name));
+  const mach = machinesOf(), machUp = mach.filter((c) => c.State === "running").length;
+  const f = act.last, cpuNow = f && f.cpu != null ? `${f.cpu.toFixed(0)}%` : "—";
+  const memNow = f ? `${f.mem.toFixed(0)}%` : "—";
+  const bar = (n, total, cls) => `<div class="ov-bar ${cls}"><i style="width:${total ? Math.round((100 * n) / total) : 0}%"></i></div>`;
+  const projects = [...new Set(ctrs.map((c) => c.Labels?.["com.docker.compose.project"]).filter(Boolean))];
+  const projRunning = projects.filter((p) => ctrs.some((c) => c.State === "running" && c.Labels?.["com.docker.compose.project"] === p)).length;
+  const devs = (lab.devices || []).length, usbIn = (ui.usb.items || []).filter((d) => d.state === "kiri").length;
+  const listed = (k) => kres.lists[k]?.items?.length || 0;
+  const cron = listed("cronjobs"), workloads = ["deployments", "statefulsets", "daemonsets", "jobs", "cronjobs"].reduce((a, k) => a + listed(k), 0);
+  const cards = [
+    ovCard(tr("Engine"), tr(OV_ENGINE[ui.vm] || ui.vm || "Stopped"), `${esc(ui.status?.context || "kiri")} · ${esc(ui.status?.version || "")}`, "activity",
+      `<div class="ov-row"><span>${esc(tr("CPUs"))}</span><b class="num">${f ? f.cpus : "—"}</b></div>`),
+    ovCard(tr("Containers"), `${running}<span class="ov-of"> / ${ctrs.length}</span>`, esc(tr("running")), "containers", bar(running, ctrs.length, "ok")),
+    ovCard(tr("Images"), `${ui.images.length}`, `${esc(size ? size_(size) : "—")}`, "images"),
+    ovCard(tr("Volumes"), `${ui.volumes.length}`, esc(tr("named volumes")), "volumes"),
+    ovCard(tr("Networks"), `${nets.length}`, esc(tr("virtual networks")), "vnets"),
+    ovCard(tr("Linux Machines"), `${mach.length}`, `${machUp} ${esc(tr("running"))}`, "machines"),
+    ovCard(tr("Kubernetes"), tr(k8s.state === "running" ? "On" : "Off"), k8s.state === "running" ? `${esc(k8s.context || "kiri")} · :${k8s.port || ""}` : esc(tr("Kubernetes isn't running")), "cluster"),
+    ovCard(tr("Compose"), `${projRunning}<span class="ov-of"> / ${projects.length}</span>`, esc(tr("running")), "compose"),
+    ovCard(tr("Simulated devices"), `${devs}`, `${(lab.networks || []).length} ${esc(tr("virtual networks"))}`, "devices"),
+    ovCard(tr("USB"), `${usbIn}`, esc(tr("in Kiri")), "usb"),
+    ovCard(tr("Workloads"), `${workloads}`, `${esc(tr("CronJobs"))}: ${cron}`, "cronjobs"),
+    ovCard(tr("Activity"), `${cpuNow} <span class="ov-of">${esc(tr("CPU"))}</span>`, `${memNow} ${esc(tr("Memory"))}`, "activity",
+      `<div class="ov-spark">${actSpark("cpu", 100)}</div>`),
+  ].join("");
+  const quick = [["containers", "cube", tr("Containers")], ["workspace", "sliders", tr("Workspace")], ["vnets", "network", tr("Virtual Networks")], ["activity", "trendup", tr("Activity Monitor")]]
+    .map(([v, icon, label]) => `<button class="btn sm" data-goview="${v}">${svgOf(icon)}${esc(label)}</button>`).join("");
+  const recent = ctrs.slice().sort((a, b) => (b.Created || 0) - (a.Created || 0)).slice(0, 6);
+  const rows = recent.map((c) => `<li><button class="ov-crow" data-detail="${esc(c.Id)}"><i class="ov-dot${c.State === "running" ? " ok" : ""}"></i>
+      <span class="ov-cname">${esc((c.Names?.[0] || c.Id).replace(/^\//, ""))}</span><span class="muted">${esc(c.State || "")}</span></button></li>`).join("");
+  const panel = `<section class="ov-card ov-recent"><div class="ov-h"><span>${esc(tr("Containers"))}</span><button class="ov-go" data-goview="containers">${esc(tr("Open"))}</button></div>
+    ${recent.length ? `<ul class="ov-list">${rows}</ul>` : `<p class="ov-s">${esc(tr("Nothing here yet."))}</p>`}</section>`;
+  morph($("content"), `<div class="ov"><div class="ov-cards">${cards}</div><div class="ov-grid">${panel}<div class="ov-quick">${quick}</div></div></div>`);
+}
+$("content").addEventListener("click", (ev) => {
+  const g = ev.target.closest("[data-goview]");
+  if (g) { ev.preventDefault(); show(g.dataset.goview); }
+});
+/* Bytes, as the page writes them elsewhere (the storage shows them with size()). */
+const size_ = (n) => size(n);
+
+/* --- A network's page: what is on it, and adding or taking things off ----------------- */
+function renderVnetDetail(name) {
+  const net = lab.networks.find((n) => n.name === name);
+  const onNet = ui.containers.filter((c) => c.NetworkSettings?.Networks?.[name]);
+  const others = ui.containers.filter((c) => !c.NetworkSettings?.Networks?.[name] && !c.Labels?.["dev.kiri.lab-device"] && !isKiriK8s(c));
+  const devs = (lab.devices || []).filter((d) => (d.networks || []).includes(name));
+  const devOthers = (lab.devices || []).filter((d) => !(d.networks || []).includes(name));
+  const kind = LAB_KINDS.find(([k]) => k === net.kind)?.[1] || net.kind;
+  const facts = [[tr("Kind"), kind], [tr("Subnet"), net.subnet || "—"], [tr("Gateway"), net.gateway || "—"], [tr("DHCP"), net.dhcp ? tr("Yes") : tr("No")],
+    net.vlan ? [tr("VLAN ID"), net.vlan] : null, net.vni ? [tr("VXLAN network ID"), net.vni] : null, net.remote ? [tr("Remote peer"), net.remote] : null].filter(Boolean);
+  const ctrRows = onNet.map((c) => `<tr class="row"><td class="clip">${esc((c.Names?.[0] || c.Id).replace(/^\//, ""))}</td>
+      <td class="mono muted">${esc(c.NetworkSettings.Networks[name].IPAddress || "—")}</td><td class="muted">${esc(c.State || "")}</td>
+      <td class="actions"><div class="acts-row">${ibtn("trash", tr("Remove"), `data-vnet-disc="${esc(c.Id)}"`, "danger")}</div></td></tr>`).join("");
+  const devRows = devs.map((d) => `<tr class="row"><td class="clip">${esc(d.name)}</td><td class="muted">${esc(d.template)}</td>
+      <td class="actions"><div class="acts-row">${ibtn("trash", tr("Remove"), `data-vnet-disc="${esc(d.container)}"`, "danger")}</div></td></tr>`).join("");
+  const opts = (list, val) => list.map((c) => `<option value="${esc(val(c))}">${esc(val.name(c))}</option>`).join("");
+  const ctrOpt = others.map((c) => `<option value="${esc(c.Id)}">${esc((c.Names?.[0] || c.Id).replace(/^\//, ""))}</option>`).join("");
+  const devOpt = devOthers.map((d) => `<option value="${esc(d.container)}">${esc(d.name)}</option>`).join("");
+  morph($("content"), `<div class="vnet-top"><button class="btn sm" data-vnet-back>${svgOf("caret")}${esc(tr("Virtual Networks"))}</button>
+      <span class="vnet-name">${esc(name)}</span>${net.name === "bridge" ? "" : ibtn("trash", tr("Remove"), `data-lab-rm-net="${esc(name)}"`, "danger")}</div>
+    <dl class="kd-facts vnet-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    <h4 class="kd-h">${esc(tr("Containers"))} · ${onNet.length}</h4>
+    ${onNet.length ? `<table data-view="vnetc"><thead><tr><th>${esc(tr("Name"))}</th><th>${esc(tr("Address"))}</th><th>${esc(tr("State"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${ctrRows}</tbody></table>` : `<p class="muted">${esc(tr("No containers yet"))}</p>`}
+    <div class="vnet-add"><select id="vnet-add-c" ${others.length ? "" : "disabled"}>${ctrOpt || `<option value="">${esc(tr("Nothing here yet."))}</option>`}</select>
+      <input id="vnet-add-ip" placeholder="${esc(tr("Address (optional)"))}" autocomplete="off"><button class="btn sm" data-vnet-add ${others.length ? "" : "disabled"}>${esc(tr("Add container"))}</button></div>
+    <h4 class="kd-h">${esc(tr("Simulated devices"))} · ${devs.length}</h4>
+    ${devs.length ? `<table data-view="vnetd"><thead><tr><th>${esc(tr("Name"))}</th><th>${esc(tr("Template"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${devRows}</tbody></table>` : `<p class="muted">${esc(tr("No devices yet"))}</p>`}
+    <div class="vnet-add"><select id="vnet-add-d" ${devOthers.length ? "" : "disabled"}>${devOpt || `<option value="">${esc(tr("Nothing here yet."))}</option>`}</select>
+      <button class="btn sm" data-vnet-add-dev ${devOthers.length ? "" : "disabled"}>${esc(tr("Add device"))}</button></div>`);
+}
+$("content").addEventListener("click", (ev) => {
+  const t = (s) => ev.target.closest(s);
+  let b;
+  if ((b = t("[data-vnet-open]"))) { lab.open = b.dataset.vnetOpen; return render(); }
+  if (t("[data-vnet-back]")) { lab.open = null; return render(); }
+  if ((b = t("[data-vnet-disc]"))) return send("lab", { action: "disconnect", value: { net: lab.open, container: b.dataset.vnetDisc } });
+  if (t("[data-vnet-add]")) {
+    const id = $("vnet-add-c")?.value; if (!id) return;
+    return send("lab", { action: "connect", value: { net: lab.open, container: id, ip: $("vnet-add-ip")?.value.trim() || "" } });
+  }
+  if (t("[data-vnet-add-dev]")) {
+    const id = $("vnet-add-d")?.value; if (!id) return;
+    return send("lab", { action: "connect", value: { net: lab.open, container: id, ip: "" } });
+  }
+  if ((b = t("[data-cnet-rm]"))) return send("lab", { action: "disconnect", value: { net: b.dataset.cnetRm, container: b.dataset.cid } });
+  if ((b = t("[data-cnet-join]"))) {
+    const ip = b.closest("tr")?.querySelector(".cnet-ip")?.value.trim() || "";
+    return send("lab", { action: "connect", value: { net: b.dataset.cnetJoin, container: b.dataset.cid, ip } });
+  }
+});
+
+/* --- A container's Networks tab: the networks it is on, and adding it to others ------- */
+function netsTab(c) {
+  const on = Object.entries(c.NetworkSettings?.Networks || {});
+  const names = new Set(on.map(([n]) => n));
+  // Every Docker network the container isn't on yet (host and none are not for joining).
+  const free = (ui.networks || []).filter((n) => !names.has(n.Name) && !["host", "none"].includes(n.Name));
+  const rows = on.map(([name, n]) => `<tr class="row"><td class="clip"><span class="link">${esc(name)}</span></td>
+      <td class="mono muted">${esc(n.IPAddress || "—")}</td><td class="mono muted">${esc(n.Gateway || "—")}</td>
+      <td class="actions"><div class="acts-row">${ibtn("trash", tr("Remove"), `data-cnet-rm="${esc(name)}" data-cid="${esc(c.Id)}"`, "danger")}</div></td></tr>`).join("");
+  const joinable = free.map((n) => `<tr class="row"><td class="clip">${esc(n.Name)}</td>
+      <td class="muted">${esc(n.Driver || "—")}</td>
+      <td><input class="cnet-ip" placeholder="${esc(tr("Address (optional)"))}" autocomplete="off"></td>
+      <td class="actions"><div class="acts-row"><button class="btn sm" data-cnet-join="${esc(n.Name)}" data-cid="${esc(c.Id)}">${esc(tr("Join"))}</button></div></td></tr>`).join("");
+  return `<div class="cnets">
+    ${on.length ? `<table data-view="cnets"><thead><tr><th>${esc(tr("Network"))}</th><th>${esc(tr("Address"))}</th><th>${esc(tr("Gateway"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="muted">${esc(tr("Nothing here yet."))}</p>`}
+    <h4 class="kd-h">${esc(tr("Networks it can join"))}</h4>
+    ${free.length ? `<table data-view="cnets-join"><thead><tr><th>${esc(tr("Network"))}</th><th>${esc(tr("Driver"))}</th><th>${esc(tr("Address"))}</th><th class="r">${esc(tr("Actions"))}</th></tr></thead><tbody>${joinable}</tbody></table>` : `<p class="muted">${esc(tr("Nothing here yet."))}</p>`}
+  </div>`;
+}
+
+
+/* --- Workspace: Dockerfiles, Compose files, Kubernetes manifests and Terraform, kept and edited here.
+   The file's name says what it is; each kind has the actions that run it. The host
+   (ui/workspace.rs) keeps the files in Kiri's own folder and runs the actions. */
+const ws = { files: null, name: "", text: "", saved: "", out: "", busy: "", err: "" };
+const WS_KIND = (n) => /^dockerfile/i.test(n) ? "dockerfile" : /(^|[-_.])compose.*\.ya?ml$|^docker-compose/i.test(n) ? "compose" : /\.tf$/i.test(n) ? "terraform" : /\.ya?ml$/i.test(n) ? "kubernetes" : "text";
+const WS_FILE = { dockerfile: "dockerfile", compose: "compose", kubernetes: "k8s", terraform: "terraform", text: "text" };
+const WS_LABEL = { dockerfile: "Dockerfile", compose: "Compose file", kubernetes: "Kubernetes manifest", terraform: "Terraform", text: "Text" };
+const WS_ACTS = {
+  compose: [["compose-up", "Start project"]],
+  dockerfile: [["build", "Build image"]],
+  kubernetes: [["apply", "Apply"]],
+  terraform: [["tf-validate", "Validate"], ["tf-plan", "Plan"], ["tf-fmt", "Format"]],
+};
+function wsIn(e) {
+  if (e.action === "list") { ws.files = e.files || []; ws.err = e.ok ? "" : e.error || ""; }
+  else if (e.action === "create" && e.ok) { ws.files = null; send("workspace", { action: "read", value: { name: e.name } }); }
+  else if (e.action === "read" && e.ok) { ws.name = e.name; ws.text = ws.saved = e.text || ""; ws.out = ""; }
+  else if (e.action === "write" && e.ok) { ws.saved = ws.text; }
+  else if (e.action === "delete" && e.ok) { ws.files = null; if (ws.name === e.name) { ws.name = ""; ws.text = ws.saved = ""; ws.out = ""; } }
+  else if (e.action === "run") {
+    ws.busy = ""; ws.out = e.output || e.error || "";
+    // `terraform fmt` rewrites the file on disk: read it again, so the editor shows what is saved.
+    if (e.ok && e.cmd === "tf-fmt" && e.name === ws.name) send("workspace", { action: "read", value: { name: e.name } });
+  }
+  if (!e.ok && e.error && e.action !== "run") toast("error", e.error);
+  if (ui.view === "workspace") render();
+}
+function renderWorkspace() {
+  if (ws.files === null) { ws.files = []; send("workspace", { action: "list" }); }
+  const files = ws.files.map((f) => `<button class="ws-file${f.name === ws.name ? " on" : ""}" data-wsopen="${esc(f.name)}">
+      <span>${esc(f.name)}</span><small>${esc(tr(WS_LABEL[WS_KIND(f.name)]))}</small></button>`).join("");
+  const kind = WS_KIND(ws.name), dirty = ws.name && ws.text !== ws.saved;
+  const acts = (WS_ACTS[kind] || []).map(([cmd, label]) => `<button class="btn sm" data-wsrun="${cmd}" ${ws.busy ? "disabled" : ""}>${esc(tr(label))}</button>`).join("");
+  const editor = ws.name ? `<div class="ws-bar"><b>${esc(ws.name)}</b><span class="muted">${esc(tr(WS_LABEL[kind]))}</span><span id="ws-dirty" class="muted">${dirty ? esc(tr("Unsaved changes")) : ""}</span><span class="spacer"></span>
+      <button class="btn sm" data-wssave>${esc(tr("Save"))}</button>${acts}
+      <button class="btn sm danger" data-wsdel>${esc(tr("Delete"))}</button></div>
+    ${edBox("ws-text", ws.text, WS_FILE[kind] || "text", "", "ws-text", "[data-wssave]")}
+    ${ws.busy ? `<p class="muted">${esc(tr("Running…"))}</p>` : ""}${ws.out ? `<pre class="ws-out">${esc(ws.out)}</pre>` : ""}`
+    : emptyPage("folder", tr("Pick a file, or make one: Dockerfile, compose.yaml, a manifest.yaml, or main.tf."));
+  morph($("content"), `<div class="ws"><aside class="ws-list"><button class="btn sm primary" data-wsnew>${esc(tr("New file"))}</button>
+    ${files || `<p class="muted">${esc(tr("No files yet"))}</p>`}</aside><section class="ws-main">${editor}</section></div>`);
+}
+$("content").addEventListener("input", (ev) => {
+  if (ev.target.id !== "ws-text") return;
+  ws.text = ev.target.value;
+  const d = $("ws-dirty"); if (d) d.textContent = ws.text !== ws.saved ? tr("Unsaved changes") : "";
+});
+$("content").addEventListener("click", (ev) => {
+  const t = (s) => ev.target.closest(s);
+  let b;
+  if ((b = t("[data-wsopen]"))) return send("workspace", { action: "read", value: { name: b.dataset.wsopen } });
+  if (t("[data-wsnew]")) return labForm("New file", "create", [{ name: "name", label: "File name", placeholder: "compose.yaml" }], "Create file", "workspace");
+  if (t("[data-wssave]")) return send("workspace", { action: "write", value: { name: ws.name, text: ws.text } });
+  if ((b = t("[data-wsrun]"))) {
+    // Save first, so the action runs what is on the screen.
+    if (ws.text !== ws.saved) send("workspace", { action: "write", value: { name: ws.name, text: ws.text } });
+    ws.busy = b.dataset.wsrun; ws.out = "";
+    render();
+    return send("workspace", { action: "run", value: { name: ws.name, cmd: b.dataset.wsrun } });
+  }
+  if (t("[data-wsdel]")) return confirmRemove(tr("Delete {name}?", { name: esc(ws.name) }), tr("Its contents are deleted for good."), tr("Delete"), () => send("workspace", { action: "delete", value: { name: ws.name } }));
+});
+
 window.kiri = {
   on(e) {
     switch (e.type) {
@@ -8849,6 +9849,13 @@ window.kiri = {
       case "vmrestarted": if (e.ok) { ui.resSaved = false; ui.vmNetSaved = false; } if (ui.restarting?.kind === "vm") stopRestartOverlay(); if (ui.view === "settings") render(); break;
       case "enginerestarted": if (ui.restarting?.kind === "engine") stopRestartOverlay(); if (!e.error) engineToast(e); break;
       case "view": if (empty[e.view] || e.view === "settings") show(e.view); break;
+      case "activity": actIn(e); break;
+      case "k8stop": actPodsIn(e); break;
+      case "kres": kresIn(e); break;
+      case "lab": labIn(e); break;
+      case "workspace": wsIn(e); break;
+      case "kdetail": kresDetailIn(e); break;
+      case "kapply": kresAppliedIn(e); break;
       case "prefs": { const was = prefs.lang; Object.assign(prefs, e.prefs || {}); prefsIn = true; if (prefs.lang !== was) relang(); applyPrefs(); render(); paintEngine(); renderStatus(); break; }
       case "starprompt": starCard(tr("Kiri started your container.")); break;
       case "domains": ui.suffix = e.suffix; ui.domainsOn = e.on; ui.https = !!e.https; render(); break;
@@ -9076,7 +10083,6 @@ $("content").addEventListener("click", (ev) => {
     ui.usb.open = ui.usb.open === k ? "" : k;
     render();
   }
-  else if (t("[data-usbbeta]")) setPref("usbBetaClosed", true);
   else if ((el = t("[data-rmnet]"))) { const id = el.dataset.rmnet, n = ui.networks.find((x) => x.Id === id); confirmRemove(tr("Remove network {name}?", { name: esc(n?.Name || short(id)) }), "", tr("Remove"), () => send("rmnet", { id })); }
   else if ((el = t("[data-listenpub]"))) publishListening(el.dataset.listenpub);
   else if ((el = t("[data-open]"))) send("open", { name: el.dataset.open });
@@ -10052,6 +11058,14 @@ $("k8s-settings").addEventListener("click", k8sSettings);
 k8sSide();
 
 $("theme-toggle").addEventListener("click", () => setPref("theme", darkNow() ? "light" : "dark"));
+/* The VM card minimized or not: the choice is kept (vmMini in ui.json) and read back with the rest of the prefs. */
+function applyVmMini() {
+  const on = prefs.vmMini === true;
+  document.body.classList.toggle("vm-mini", on);
+  $("vm-mini").setAttribute("aria-label", on ? tr("Show the Linux VM") : tr("Minimize the Linux VM"));
+  $("vm-mini").title = $("vm-mini").getAttribute("aria-label");
+}
+$("vm-mini").addEventListener("click", (ev) => { ev.stopPropagation(); setPref("vmMini", !(prefs.vmMini === true)); applyVmMini(); });
 /* The sidebar folds to a rail of icons, and stays as it was left. Each icon
    says its name on hover; the VM's dot opens the sidebar again. */
 function setRail(on) {
@@ -10063,6 +11077,318 @@ function setRail(on) {
   document.querySelector(".vm").title = on ? `${tr(VM)}: ${$("vm-state").textContent}` : "";
 }
 $("rail-toggle").addEventListener("click", () => setRail(!document.body.classList.contains("rail")));
+
+/* The sidebar's groups. A heading folds its list; the folded ones are kept in ui.json
+   (navCollapsed: their ids, as the heading's data-group), so the sidebar stays as it was left. */
+function syncNavGroups() {
+  const shut = new Set(Array.isArray(prefs.navCollapsed) ? prefs.navCollapsed : []);
+  document.querySelectorAll("aside .gtog[data-group]").forEach((b) => {
+    const off = shut.has(b.dataset.group);
+    b.setAttribute("aria-expanded", String(!off));
+    const body = b.closest(".navgrp")?.querySelector(":scope > .gbody");
+    if (body) body.hidden = off;
+  });
+}
+document.querySelector("aside").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".gtog[data-group]");
+  if (!b) return;
+  const shut = new Set(Array.isArray(prefs.navCollapsed) ? prefs.navCollapsed : []);
+  if (shut.has(b.dataset.group)) shut.delete(b.dataset.group); else shut.add(b.dataset.group);
+  setPref("navCollapsed", [...shut]);
+  syncNavGroups();
+});
+
+/* --- Activity Monitor --------------------------------------------------------------
+   The guest and each running container, from the host's sample (/kiri/activity), asked
+   for every 2 s while the view is open. The host sends totals since boot, so the rates
+   are the change between two samples. A counter that went down (the guest rebooted, or
+   a container restarted) gives no rate that time. */
+const act = { hist: [], last: null, prev: null, err: "", armed: "" };
+const ACT_KEEP = 60, ACT_KIND = { machine: "Linux machine", node: "Kubernetes node", container: "Container" };
+let actTick = 0;
+setInterval(() => {
+  if (ui.view !== "activity" || ui.vm !== "running") return;
+  send("activity");
+  // The pods come from kubectl top in the node: every third sample, and only while Kubernetes runs.
+  if (k8s.state === "running" && actTick++ % 3 === 0) send("k8stop");
+}, 2000);
+const actRate = (a, b, dt) => (dt > 0 && a != null && b != null && b >= a ? (b - a) / dt : null);
+function actPodsIn(e) {
+  act.pods = e.ok ? e.pods || [] : null;
+  act.podsErr = e.ok ? "" : e.error || "";
+  if (ui.view === "activity") render();
+}
+function actIn(e) {
+  if (!e.ok) { act.err = e.error || ""; if (ui.view === "activity") render(); return; }
+  act.err = "";
+  const s = e.sample, vm = s.vm, now = { at: s.at_ms, vm, ctrs: new Map(s.containers.map((c) => [c.id, c])) };
+  const pv = act.prev, dt = pv ? (now.at - pv.at) / 1000 : 0;
+  act.prev = now;
+  const cpus = vm.cpus || 0;
+  const cpu = pv && vm.cpu_total_ticks > pv.vm.cpu_total_ticks && vm.cpu_busy_ticks >= pv.vm.cpu_busy_ticks
+    ? (100 * (vm.cpu_busy_ticks - pv.vm.cpu_busy_ticks)) / (vm.cpu_total_ticks - pv.vm.cpu_total_ticks) : null;
+  const f = { cpus, cpu, mem: vm.mem_total_kib ? (100 * vm.mem_used_kib) / vm.mem_total_kib : 0,
+    memUsed: vm.mem_used_kib * 1024, memTotal: vm.mem_total_kib * 1024,
+    diskR: pv ? actRate(pv.vm.disk_read_bytes, vm.disk_read_bytes, dt) : null, diskW: pv ? actRate(pv.vm.disk_write_bytes, vm.disk_write_bytes, dt) : null,
+    netRx: pv ? actRate(pv.vm.net_rx_bytes, vm.net_rx_bytes, dt) : null, netTx: pv ? actRate(pv.vm.net_tx_bytes, vm.net_tx_bytes, dt) : null, ctrs: new Map() };
+  for (const [id, c] of now.ctrs) {
+    const p = pv?.ctrs.get(id), per = c.online_cpus || cpus || 1;
+    f.ctrs.set(id, { mem: c.mem_bytes,
+      // Share of the VM's CPUs this container used since the last sample.
+      cpu: p && dt > 0 && c.cpu_usage_usec >= p.cpu_usage_usec ? ((c.cpu_usage_usec - p.cpu_usage_usec) / 1e6 / dt / per) * 100 : null,
+      rx: p ? actRate(p.rx_bytes, c.rx_bytes, dt) : null, tx: p ? actRate(p.tx_bytes, c.tx_bytes, dt) : null,
+      ior: p ? actRate(p.io_read_bytes, c.io_read_bytes, dt) : null, iow: p ? actRate(p.io_write_bytes, c.io_write_bytes, dt) : null });
+  }
+  act.last = f;
+  act.hist.push({ cpu, mem: f.mem, disk: f.diskR == null ? null : f.diskR + f.diskW, net: f.netRx == null ? null : f.netRx + f.netTx });
+  if (act.hist.length > ACT_KEEP) act.hist.shift();
+  if (ui.view === "activity") render();
+}
+/* A trace of the last minute: the newest sample at the right, a gap where none was taken. */
+function actSpark(key, top) {
+  const n = act.hist.length, vals = act.hist.map((h) => h[key]);
+  if (vals.filter((v) => v != null).length < 2) return "";
+  const max = top ?? Math.max(...vals.filter((v) => v != null), 1);
+  const pts = [];
+  vals.forEach((v, i) => { if (v != null) pts.push(`${((i + ACT_KEEP - n) * 100) / (ACT_KEEP - 1)},${(29 - (Math.min(v, max) / max) * 27).toFixed(1)}`); });
+  return `<svg class="actmon-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.join(" ")}"/></svg>`;
+}
+const actCard = (label, value, sub, spark) => `<div class="actmon-card"><div class="k">${esc(label)}</div><div class="v num">${value}</div>${spark}<div class="sub">${sub}</div></div>`;
+function renderActivity() {
+  if (!act.last) {
+    $("content").innerHTML = `<div class="empty"><div><p>${act.err ? `${esc(tr("Couldn't read the guest"))}: ${esc(act.err)}` : tr("Reading…")}</p></div></div>`;
+    return;
+  }
+  const f = act.last;
+  ui.sort.activity ??= { key: "cpu", desc: true };
+  const rows = [...ui.containers].filter((c) => c.State === "running" && f.ctrs.has(c.Id)).map((c) => ({
+    id: c.Id, name: (c.Names?.[0] || c.Id).replace(/^\//, ""),
+    kind: c.Labels?.["dev.kiri.machine"] ? "machine" : isKiriK8s(c) ? "node" : "container", ...f.ctrs.get(c.Id) }));
+  const items = sortBy(rows, "activity", { name: (x) => x.name, kind: (x) => x.kind, cpu: (x) => x.cpu ?? -1, mem: (x) => x.mem,
+    rx: (x) => x.rx ?? -1, tx: (x) => x.tx ?? -1, ior: (x) => x.ior ?? -1, iow: (x) => x.iow ?? -1 });
+  const rate = (v) => (v == null ? `<span class="muted">—</span>` : `${size(v)}/s`);
+  const body = items.map((x) => {
+    const kill = act.armed === x.id
+      ? `<button class="btn sm danger" data-actn="kill" data-actid="${esc(x.id)}">${tr("Confirm kill")}</button>`
+      : ibtn("stop", tr("Kill"), `data-actn="kill" data-actid="${esc(x.id)}"`, "danger");
+    return `<tr class="row"><td class="clip"><div class="name" title="${esc(x.name)}"><div><span>${esc(x.name)}</span></div></div></td>
+      <td class="muted">${esc(tr(ACT_KIND[x.kind]))}</td>
+      <td class="r num">${x.cpu == null ? `<span class="muted">—</span>` : `${x.cpu.toFixed(1)}%`}</td>
+      <td class="r num">${size(x.mem)}</td>
+      <td class="r num">${rate(x.rx)}</td><td class="r num">${rate(x.tx)}</td>
+      <td class="r num">${rate(x.ior)}</td><td class="r num">${rate(x.iow)}</td>
+      <td class="actions"><div class="acts-row">${ibtn("restart", tr("Restart"), `data-actn="restart" data-actid="${esc(x.id)}"`)}${kill}</div></td></tr>`;
+  }).join("");
+  const head = [[tr("Name"), "", "name", { share: 2.2 }], [tr("Kind"), "", "kind", { share: 1.3 }], [tr("CPU"), "r", "cpu", { share: 0.8 }],
+    [tr("Memory"), "r", "mem", { share: 0.9 }], [tr("Net in"), "r", "rx", { share: 1 }], [tr("Net out"), "r", "tx", { share: 1 }],
+    [tr("Disk read"), "r", "ior", { share: 1 }], [tr("Disk write"), "r", "iow", { share: 1 }]];
+  const cards = [
+    actCard(tr("CPU"), f.cpu == null ? "—" : `${f.cpu.toFixed(0)}%`, `${f.cpus} ${esc(tr("CPUs"))}`, actSpark("cpu", 100)),
+    actCard(tr("Memory"), `${f.mem.toFixed(0)}%`, `${size(f.memUsed)} ${esc(tr("of"))} ${size(f.memTotal)}`, actSpark("mem", 100)),
+    actCard(tr("Disk I/O"), f.diskR == null ? "—" : `${size(f.diskR + f.diskW)}/s`,
+      `${esc(tr("Read"))} ${size(f.diskR ?? 0)}/s · ${esc(tr("Write"))} ${size(f.diskW ?? 0)}/s`, actSpark("disk")),
+    actCard(tr("Network"), f.netRx == null ? "—" : `${size(f.netRx + f.netTx)}/s`,
+      `${esc(tr("In"))} ${size(f.netRx ?? 0)}/s · ${esc(tr("Out"))} ${size(f.netTx ?? 0)}/s`, actSpark("net")),
+  ].join("");
+  const table = items.length
+    ? `<table data-view="activity"><thead><tr>${heads(head, "activity")}<th class="r">${tr("Actions")}</th></tr></thead><tbody>${body}</tbody></table>`
+    : emptyPage("moon", tr("Nothing running"));
+  morph($("content"), `<div class="actmon">${act.err ? `<p class="actmon-err">${esc(tr("Couldn't read the guest"))}: ${esc(act.err)}</p>` : ""}<div class="actmon-cards">${cards}</div>${table}${actKube()}</div>`);
+}
+/* Namespaces and pods, from the pods' CPU and memory: a pod's restart deletes it, as the
+   Pods view does, so its controller starts another. Each takes a second press. */
+function actKube() {
+  if (act.podsErr) return `<p class="actmon-note">${esc(act.podsErr)}</p>`;
+  if (!act.pods?.length) return "";
+  const byNs = new Map();
+  for (const p of act.pods) { const n = byNs.get(p.ns) || { ns: p.ns, pods: 0, cpu: 0, mem: 0 }; n.pods++; n.cpu += p.cpu_m; n.mem += p.mem; byNs.set(p.ns, n); }
+  const nss = [...byNs.values()].sort((a, b) => b.cpu - a.cpu);
+  const nsRows = nss.map((n) => `<tr class="row"><td>${esc(n.ns)}</td><td class="r num">${n.pods}</td><td class="r num">${n.cpu}m</td><td class="r num">${size(n.mem)}</td></tr>`).join("");
+  const podRows = [...act.pods].sort((a, b) => b.cpu_m - a.cpu_m).map((p) => {
+    const key = `${p.ns}/${p.name}`, restart = act.armed === key
+      ? `<button class="btn sm danger" data-actn="podrestart" data-actid="${esc(key)}">${tr("Confirm restart")}</button>`
+      : ibtn("restart", tr("Restart"), `data-actn="podrestart" data-actid="${esc(key)}"`);
+    return `<tr class="row"><td class="muted">${esc(p.ns)}</td><td class="clip"><span>${esc(p.name)}</span></td>
+      <td class="r num">${p.cpu_m}m</td><td class="r num">${size(p.mem)}</td>
+      <td class="actions"><div class="acts-row">${restart}</div></td></tr>`;
+  }).join("");
+  return `<h3 class="actmon-h">${tr("Namespaces")}</h3>
+    <table data-view="actns"><thead><tr><th>${tr("Namespaces")}</th><th class="r">${tr("Pods")}</th><th class="r">${tr("CPU")}</th><th class="r">${tr("Memory")}</th></tr></thead><tbody>${nsRows}</tbody></table>
+    <h3 class="actmon-h">${tr("Pods")}</h3>
+    <table data-view="actpods"><thead><tr><th>${tr("Namespace")}</th><th>${tr("Pod")}</th><th class="r">${tr("CPU")}</th><th class="r">${tr("Memory")}</th><th class="r">${tr("Actions")}</th></tr></thead><tbody>${podRows}</tbody></table>`;
+}
+$("content").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-actn]");
+  if (!b) return;
+  const id = b.dataset.actid, what = b.dataset.actn;
+  // A kill or a pod's restart takes a second press: the button turns into its Confirm first.
+  if ((what === "kill" || what === "podrestart") && act.armed !== id) { act.armed = id; render(); return; }
+  act.armed = "";
+  if (what === "podrestart") {
+    const i = id.indexOf("/");
+    send("k8s", { action: "delete", value: { ns: id.slice(0, i), pod: id.slice(i + 1) } });
+  } else send("container", { action: what, id });
+  render();
+});
+
+/* --- Kubernetes lists and objects ----------------------------------------------------
+   A kind's rows come from kube_api as they change (kres events, the namespaces always, for
+   the filter). A row opens a drawer: its status and actions, its events, its labels and
+   annotations, and its YAML, which applies. Secrets show their keys; their values stay
+   masked until revealed, and their YAML is read-only, so nothing masked is ever applied. */
+const kres = { lists: {}, filter: "", drawer: null, detail: null, tab: "status", armed: "", applied: "", reveal: false };
+function kresIn(e) {
+  kres.lists[e.kind] = e;
+  if (KRES[ui.view] === e.kind || e.kind === "namespaces") render();
+}
+function kresDetailIn(e) {
+  const d = kres.drawer;
+  if (!d || d.kind !== e.kind || d.name !== e.name || d.ns !== e.ns) return;
+  kres.detail = e;
+  renderKresDrawer();
+}
+function kresAppliedIn(e) {
+  kres.applied = e.ok ? `${tr("Applied")}: ${e.message}` : e.error;
+  if (e.ok && kres.drawer) send("kres", { action: "detail", value: { kind: kres.drawer.kind, ns: kres.drawer.ns, name: kres.drawer.name } });
+  renderKresDrawer();
+}
+const KRES_NS = (key) => !KRES_CLUSTER.has(key);
+/* Why a kind has no rows, as a picture and a sentence: not served by this cluster, not running, or not answering. The raw error stays one click away. */
+function kresGone(v, L) {
+  const title = tr(VIEW_TITLE[v] || v);
+  const [icon, head, body] = L.status === "missing"
+    ? ["cube", tr("Not on this cluster"), tr("{kind} aren't served by this cluster's API, so there's nothing to list here.", { kind: title })]
+    : L.status === "stopped"
+      ? ["plug", tr("Kubernetes isn't running"), tr("Start Kubernetes to see {kind} here.", { kind: title })]
+      : ["plug", tr("Can't reach the cluster"), tr("Kiri is still connecting to the cluster. This list fills in once it answers.")];
+  const detail = L.status === "unreachable" && L.error ? `<details class="kres-gone-detail"><summary>${esc(tr("Details"))}</summary><code>${esc(L.error)}</code></details>` : "";
+  return `<div class="empty"><div><svg class="i art" viewBox="0 0 256 256"><path d="${PH[icon]}"/></svg><h3>${esc(head)}</h3><p>${esc(body)}</p>${detail}</div></div>`;
+}
+function renderKres(v) {
+  const key = KRES[v], L = kres.lists[key];
+  if (!L) { morph($("content"), `<div class="empty"><div><p>${esc(tr("Reading…"))}</p></div></div>`); return; }
+  if (L.status && !L.items?.length) { morph($("content"), kresGone(v, L)); return; }
+  const namespaced = KRES_NS(key), cols = L.columns || [];
+  const nsNames = [...new Set((kres.lists.namespaces?.items || []).map((i) => i.name))].sort();
+  const items = namespaced && kres.filter ? L.items.filter((x) => x.ns === kres.filter) : L.items;
+  const keys = { name: (x) => x.name, ns: (x) => x.ns, state: (x) => x.state, created: (x) => x.created || "" };
+  for (const c of cols) keys[c.key] = (x) => x.values?.[c.key] ?? "";
+  const sorted = sortBy(items, v, keys);
+  const head = [[tr("Name"), "", "name", { share: 2 }], ...(namespaced ? [[tr("Namespace"), "", "ns", { share: 1.2 }]] : []),
+    [tr("State"), "", "state", { share: 1.1 }], ...cols.map((c) => [tr(c.label), "", c.key, { share: 1.2 }]), [tr("Age"), "r", "created", { share: 0.7 }]];
+  const cell = (x, c) => {
+    const val = x.values?.[c.key];
+    return `<td class="clip">${typeof val === "boolean" ? (val ? tr("Yes") : tr("No")) : esc(String(val ?? ""))}</td>`;
+  };
+  const rows = sorted.map((x) => `<tr class="row" data-kopen="${esc(key)}" data-kns="${esc(x.ns)}" data-kname="${esc(x.name)}">
+      <td class="clip"><span class="link">${esc(x.name)}</span></td>
+      ${namespaced ? `<td class="clip muted">${esc(x.ns)}</td>` : ""}
+      <td class="clip">${x.state ? `<span class="kstate ${esc(x.tone || "")}"><i></i>${esc(x.state)}</span>` : ""}</td>
+      ${cols.map((c) => cell(x, c)).join("")}
+      <td class="r muted">${x.created ? ago(Date.parse(x.created) / 1000) : ""}</td></tr>`).join("");
+  const bar = namespaced ? `<div class="kres-bar"><label>${esc(tr("Namespace"))} <select id="kres-ns"><option value="">${esc(tr("All namespaces"))}</option>${nsNames.map((n) => `<option value="${esc(n)}"${kres.filter === n ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label><span class="muted num">${items.length}</span></div>` : "";
+  const table = items.length
+    ? `<table data-view="${esc(v)}"><thead><tr>${heads(head, v)}</tr></thead><tbody>${rows}</tbody></table>`
+    : emptyPage(KRES_ICON[key] || "cube", tr("Nothing here yet."));
+  morph($("content"), `${bar}${table}`);
+}
+$("content").addEventListener("change", (ev) => {
+  if (ev.target.id !== "kres-ns") return;
+  kres.filter = ev.target.value;
+  render();
+});
+$("content").addEventListener("click", (ev) => {
+  const row = ev.target.closest("[data-kopen]");
+  if (!row) return;
+  openKres(row.dataset.kopen, row.dataset.kns, row.dataset.kname);
+});
+function openKres(kind, ns, name) {
+  kres.drawer = { kind, ns, name };
+  kres.detail = null; kres.tab = "status"; kres.armed = ""; kres.applied = ""; kres.reveal = false;
+  send("kres", { action: "detail", value: { kind, ns, name } });
+  renderKresDrawer();
+}
+function closeKres() {
+  kres.drawer = null; kres.detail = null; kres.armed = ""; kres.applied = "";
+  renderKresDrawer();
+}
+/* A Secret's value, decoded for the reveal: its text where it is UTF-8, else a note. */
+function decodeSecret(b64) {
+  try {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch { return "(binary)"; }
+}
+function renderKresDrawer() {
+  const el = $("kdrawer"), d = kres.drawer;
+  if (!d) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  const det = kres.detail && kres.detail.name === d.name && kres.detail.ns === d.ns && kres.detail.kind === d.kind ? kres.detail : null;
+  const row = (kres.lists[d.kind]?.items || []).find((x) => x.name === d.name && x.ns === d.ns);
+  const cols = kres.lists[d.kind]?.columns || [];
+  const secret = d.kind === "secrets";
+  const tab = (k, label) => `<button class="ktab${kres.tab === k ? " on" : ""}" data-ktab="${k}" aria-pressed="${kres.tab === k}">${esc(tr(label))}</button>`;
+  let body = "";
+  if (!det) body = `<p class="muted">${esc(tr("Reading…"))}</p>`;
+  else if (det.ok === false) body = `<p class="kd-err">${esc(det.error)}</p>`;
+  else if (kres.tab === "status") {
+    const meta = det.object.metadata || {}, spec = det.object.spec || {};
+    const val = (c) => (row?.values?.[c.key] === true ? tr("Yes") : row?.values?.[c.key] === false ? tr("No") : String(row?.values?.[c.key] ?? "—"));
+    const facts = [[tr("Namespace"), d.ns || "—"], [tr("State"), row?.state || "—"],
+      [tr("Created"), meta.creationTimestamp ? new Date(meta.creationTimestamp).toLocaleString() : "—"], ...cols.map((c) => [tr(c.label), val(c)])];
+    const data = secret ? Object.entries(det.object.data || {}).map(([k, v]) => [k, kres.reveal ? decodeSecret(v) : "••••••••"]) : [];
+    const scalable = d.kind === "deployments" || d.kind === "statefulsets";
+    const restartable = scalable || d.kind === "daemonsets";
+    body = `<dl class="kd-facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+      ${secret ? `<div class="kd-sub"><span>${esc(tr("Data"))}</span><button class="btn sm" data-kreveal>${esc(tr(kres.reveal ? "Hide" : "Reveal"))}</button></div>
+        <dl class="kd-facts">${data.map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono">${esc(v)}</dd>`).join("")}</dl>` : ""}
+      <div class="kd-acts">
+        ${scalable ? `<label class="kd-scale">${esc(tr("Replicas"))} <input id="kd-replicas" type="number" min="0" value="${esc(spec.replicas ?? 0)}"></label><button class="btn sm" data-kact="scale">${esc(tr("Scale"))}</button>` : ""}
+        ${restartable ? `<button class="btn sm" data-kact="restart">${esc(tr("Restart"))}</button>` : ""}
+        <button class="btn sm danger" data-kact="delete">${esc(tr(kres.armed === "delete" ? "Confirm delete" : "Delete"))}</button>
+      </div>`;
+  } else if (kres.tab === "events") {
+    const events = det.events || [];
+    body = events.length ? `<table class="kd-events"><thead><tr><th>${esc(tr("Type"))}</th><th>${esc(tr("Reason"))}</th><th>${esc(tr("Message"))}</th></tr></thead><tbody>${
+      events.map((x) => `<tr><td class="${x.type === "Warning" ? "warn" : ""}">${esc(x.type || "")}</td><td>${esc(x.reason || "")}</td><td>${esc(x.message || "")}${x.count > 1 ? ` <span class="muted">×${esc(x.count)}</span>` : ""}</td></tr>`).join("")
+      }</tbody></table>` : `<p class="muted">${esc(tr("No events"))}</p>`;
+  } else if (kres.tab === "labels") {
+    const meta = det.object.metadata || {};
+    const block = (obj) => Object.keys(obj || {}).length ? Object.entries(obj).map(([k, v]) => `<dt>${esc(k)}</dt><dd class="mono">${esc(String(v))}</dd>`).join("") : `<dd class="muted">—</dd>`;
+    body = `<h4 class="kd-h">${esc(tr("Labels"))}</h4><dl class="kd-facts">${block(meta.labels)}</dl><h4 class="kd-h">${esc(tr("Annotations"))}</h4><dl class="kd-facts">${block(meta.annotations)}</dl>`;
+  } else if (kres.tab === "yaml") {
+    body = `${edBox("kd-yaml", det.yaml, "k8s", secret ? "readonly" : "", "kd-yaml-ed")}
+      <div class="kd-acts">${secret ? `<span class="muted">${esc(tr("Secrets are read-only here"))}</span>` : `<button class="btn sm primary" data-kact="apply">${esc(tr("Apply"))}</button>`}
+      ${kres.applied ? `<span class="kd-note">${esc(kres.applied)}</span>` : ""}</div>`;
+  }
+  el.innerHTML = `<div class="kd-head"><div><div class="kd-kind">${esc(tr(VIEW_TITLE[ui.view] || d.kind))}</div><h3>${esc(d.name)}</h3></div>
+      <button class="btn sm ic" data-kclose aria-label="${esc(tr("Close"))}" title="${esc(tr("Close"))}">×</button></div>
+    <div class="ktabs" role="group">${tab("status", "Status")}${tab("events", "Events")}${tab("labels", "Labels")}${tab("yaml", "YAML")}</div>
+    <div class="kd-body">${body}</div>`;
+}
+$("kdrawer").addEventListener("click", (ev) => {
+  const d = kres.drawer;
+  if (ev.target.closest("[data-kclose]")) return closeKres();
+  const t = ev.target.closest("[data-ktab]");
+  if (t) { kres.tab = t.dataset.ktab; return renderKresDrawer(); }
+  if (ev.target.closest("[data-kreveal]")) { kres.reveal = !kres.reveal; return renderKresDrawer(); }
+  const a = ev.target.closest("[data-kact]");
+  if (!a || !d) return;
+  const what = a.dataset.kact;
+  if (what === "delete") {
+    if (kres.armed !== "delete") { kres.armed = "delete"; return renderKresDrawer(); }
+    send("kres", { action: "delete", value: { kind: d.kind, ns: d.ns, name: d.name } });
+    return closeKres();
+  }
+  kres.armed = "";
+  if (what === "scale") send("kres", { action: "scale", value: { kind: d.kind, ns: d.ns, name: d.name, replicas: Number($("kd-replicas")?.value || 0) } });
+  if (what === "restart") send("kres", { action: "restart", value: { kind: d.kind, ns: d.ns, name: d.name } });
+  if (what === "apply") { kres.applied = tr("Applying…"); send("kres", { action: "apply", value: { yaml: $("kd-yaml")?.value || "" } }); }
+  // A scale or restart changes the object: read it again shortly, for the drawer.
+  if (what === "scale" || what === "restart") setTimeout(() => kres.drawer && send("kres", { action: "detail", value: { kind: d.kind, ns: d.ns, name: d.name } }), 900);
+  renderKresDrawer();
+});
+
 document.querySelector(".vm").addEventListener("click", () => { if (document.body.classList.contains("rail")) setRail(false); });
 document.addEventListener("keydown", (ev) => {
   if ((WIN ? ev.ctrlKey : ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === "b" && !ev.target.closest?.("input, textarea, [contenteditable]")) {
@@ -10623,6 +11949,9 @@ function morphNode(x, y) {
   if (x.isEqualNode(y)) return;
   for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
   for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+  // The Workspace's file: a textarea keeps the text its user typed, so a file opened in its place shows its own text
+  // (the page's text is what it holds; the editor's typing already is).
+  if (x.id === "ws-text" && x !== document.activeElement && x.value !== y.textContent) { x.value = y.textContent; edClose(x); }
   morphKids(x, y);
 }
 

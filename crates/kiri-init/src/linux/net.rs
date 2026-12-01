@@ -791,6 +791,48 @@ static HOST_UPLINK_INDEX: std::sync::OnceLock<i32> = std::sync::OnceLock::new();
 /// forwards (see `netlink::Dnat`). Returns an error when host firewall
 /// `FORWARD` chains block kernel forwarding so the daemon serves them via
 /// user-space `INPUT` relays instead of blackholing SYNs in `prerouting`.
+/// A link a virtual network needs in this guest: `kvx<vni>` for a VXLAN, or
+/// `<parent>.<id>` for a VLAN sub-interface. Only those names are touched, so
+/// a VLAN can never replace the guest's own interfaces.
+fn lab_name_ok(name: &str, vxlan: bool) -> bool {
+    if name.is_empty() || name.len() > 15 {
+        return false;
+    }
+    if vxlan {
+        name.strip_prefix("kvx").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    } else {
+        name.rsplit_once('.').is_some_and(|(parent, id)| !parent.is_empty() && !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+    }
+}
+
+/// Makes a virtual network's link (a VLAN or VXLAN device) and joins it to `master`.
+pub fn lab_link(name: &str, master: &str, parent: &str, kind: netlink::LabLinkKind) -> io::Result<()> {
+    let vxlan = matches!(kind, netlink::LabLinkKind::Vxlan { .. });
+    if !lab_name_ok(name, vxlan) {
+        return Err(io::Error::other(format!("{name} is not a link name Kiri makes")));
+    }
+    let mut nl = Netlink::open(libc::NETLINK_ROUTE)?;
+    // A network's bridge is made when its first container joins; a segment's
+    // link can come first, so the bridge is made here, under Kiri's own name.
+    if !master.is_empty() && netlink::index_of(master).is_err() {
+        if !master.starts_with("kiri") || master.len() > 15 {
+            return Err(io::Error::other(format!("{master} is not a bridge Kiri makes")));
+        }
+        netlink::create_bridge(&mut nl, master)?;
+        netlink::set_up(&mut nl, netlink::index_of(master)?)?;
+    }
+    netlink::create_lab_link(&mut nl, name, master, parent, kind)
+}
+
+/// Removes a link made by `lab_link`.
+pub fn lab_link_remove(name: &str) -> io::Result<()> {
+    if !lab_name_ok(name, true) && !lab_name_ok(name, false) {
+        return Err(io::Error::other(format!("{name} is not a link name Kiri makes")));
+    }
+    let mut nl = Netlink::open(libc::NETLINK_ROUTE)?;
+    netlink::delete_link(&mut nl, name)
+}
+
 pub fn publish(dnat: &[netlink::Dnat]) -> io::Result<()> {
     let index = *HOST_UPLINK_INDEX.get().ok_or_else(|| io::Error::other("no uplink"))?;
     if !dnat.is_empty() && firewall::forwarding_blocked() {

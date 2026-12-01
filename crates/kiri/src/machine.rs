@@ -35,7 +35,7 @@ fn ok(r: io::Result<client::Response>) -> io::Result<client::Response> {
     if r.ok() { Ok(r) } else { Err(io::Error::other(r.error())) }
 }
 
-pub(crate) const USAGE: &str = "usage: kiri machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n       kiri machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME";
+pub(crate) const USAGE: &str = "usage: kiri machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n                      [--cpus N] [--memory 512m|2g] [--startup FILE] [--ssh-agent] [--net NETWORK]...\n       kiri machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME";
 
 /// True when `args` asks for `kiri machine`'s own help rather than passing
 /// `--help` to a command inside `kiri machine shell NAME -- <cmd> --help`.
@@ -68,7 +68,8 @@ pub fn run(args: &[String]) -> io::Result<()> {
         Some("create") => {
             need_name()?;
             let pick = args.iter().position(|a| a == "--distro" || a == "--image").and_then(|i| args.get(i + 1)).map_or("ubuntu", String::as_str);
-            create(name, pick, args.iter().any(|a| a == "--systemd"))
+            let opts = parse_options(args)?;
+            create(name, pick, args.iter().any(|a| a == "--systemd"), &opts)
         }
         Some("list" | "ls") => list(args.iter().any(|a| a == "--json")),
         Some("shell") => {
@@ -118,18 +119,18 @@ fn home(user: &str) -> String {
 /// passed to `/images/{ref}/json` and `POST /containers/create`, plus the
 /// `fromImage` and `tag` query values for `POST /images/create` when pulling.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct MachineImage {
-    full: String,
-    from_image: String,
-    tag: String,
+pub(crate) struct MachineImage {
+    pub(crate) full: String,
+    pub(crate) from_image: String,
+    pub(crate) tag: String,
 }
 
 impl MachineImage {
-    fn inspect_path(&self) -> String {
+    pub(crate) fn inspect_path(&self) -> String {
         format!("/images/{}/json", percent_encode_image_ref(&self.full))
     }
 
-    fn pull_path(&self) -> String {
+    pub(crate) fn pull_path(&self) -> String {
         format!("/images/create?fromImage={}&tag={}", urlish(&self.from_image), urlish(&self.tag))
     }
 }
@@ -138,7 +139,7 @@ fn percent_encode_image_ref(reference: &str) -> String {
     urlish(reference)
 }
 
-fn parse_machine_image(pick: &str) -> MachineImage {
+pub(crate) fn parse_machine_image(pick: &str) -> MachineImage {
     let image = DISTROS.iter().find(|(d, _)| *d == pick).map_or(pick, |(_, i)| *i);
     if let Some((repo, digest)) = image.split_once('@').filter(|(_, d)| d.starts_with("sha256:")) {
         // Strip an optional `:tag` label before `@sha256:...` for `fromImage`,
@@ -168,7 +169,7 @@ fn parse_machine_image(pick: &str) -> MachineImage {
 /// `docker run --pull=missing`: probes `GET /images/{ref}/json` first and only
 /// pulls via `POST /images/create` on `404`. Returns `Ok(true)` if it pulled,
 /// or `Ok(false)` if the image was already local.
-fn ensure_machine_image_with<F, P>(image: &MachineImage, mut req: F, mut on_pull: P) -> io::Result<bool>
+pub(crate) fn ensure_machine_image_with<F, P>(image: &MachineImage, mut req: F, mut on_pull: P) -> io::Result<bool>
 where
     F: FnMut(&str, &str, Option<&serde_json::Value>) -> io::Result<client::Response>,
     P: FnMut(&str),
@@ -208,6 +209,8 @@ fi
 mkdir -p /etc/sudoers.d && echo '{user} ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/kiri && chmod 440 /etc/sudoers.d/kiri
 # Slim images have no sudo: fetch it once, in the background.
 command -v sudo >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo || apk add -q sudo || dnf -y -q install sudo || pacman -Sy --noconfirm sudo || zypper -n -q in sudo) >/dev/null 2>&1 &
+# A startup script (`kiri machine create --startup`) runs as root at every start, before the machine idles.
+if [ -n "${{KIRI_STARTUP_B64:-}}" ]; then printf '%s' "$KIRI_STARTUP_B64" | base64 -d > /var/lib/kiri-startup.sh && sh /var/lib/kiri-startup.sh || echo "kiri: the startup script failed" >&2; fi
 {tail}"#,
         tail = if systemd {
             // A full init: systemd as PID 1 (installed first if the image lacks it).
@@ -239,10 +242,134 @@ command -v sudo >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=nonint
     body
 }
 
+/// What `kiri machine create` (or the window's new machine) asks beyond the distro.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Options {
+    /// CPUs the machine may use (fractions allowed: 0.5 is half a CPU). None: no limit.
+    pub cpus: Option<f64>,
+    /// Memory it may use, in bytes. None: no limit.
+    pub memory: Option<u64>,
+    /// A shell script run as root at every start of the machine.
+    pub startup: Option<String>,
+    /// Forward the host's SSH agent socket into the machine.
+    pub ssh_agent: bool,
+    /// Extra networks, each a NIC inside the machine (eth1, eth2…), after the first.
+    pub networks: Vec<String>,
+}
+
+/// A startup script can be as long as a short setup; a longer one is a mistake.
+const STARTUP_MAX: usize = 64 * 1024;
+/// Where the forwarded agent socket appears in a machine.
+const AGENT_IN_MACHINE: &str = "/run/ssh-agent.sock";
+
+/// Parses `512m`, `2g`, `1.5G`, `2048b` or `4k`; a bare number is MiB. None when it isn't a size.
+pub(crate) fn parse_memory(text: &str) -> Option<u64> {
+    let t = text.trim().to_ascii_lowercase();
+    let (num, unit) = match t.strip_suffix(|c: char| c.is_ascii_alphabetic()) {
+        Some(n) => (n, t.chars().last()?),
+        None => (t.as_str(), 'm'),
+    };
+    let value: f64 = num.trim().parse().ok().filter(|v: &f64| v.is_finite() && *v > 0.0)?;
+    let scale = match unit {
+        'b' => 1.0,
+        'k' => 1024.0,
+        'm' => 1024.0 * 1024.0,
+        'g' => 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    Some((value * scale).round() as u64)
+}
+
+/// The machine's options from `--cpus`, `--memory`, `--startup FILE`, `--ssh-agent` and `--net NAME` (repeatable).
+pub(crate) fn parse_options(args: &[String]) -> io::Result<Options> {
+    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+    let mut o = Options::default();
+    if let Some(c) = value("--cpus") {
+        o.cpus = Some(c.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0 && *v <= 256.0).ok_or_else(|| io::Error::other("--cpus is a number of CPUs, up to 256"))?);
+    }
+    if let Some(m) = value("--memory") {
+        o.memory = Some(parse_memory(&m).filter(|b| *b >= 64 * 1024 * 1024).ok_or_else(|| io::Error::other("--memory is a size of at least 64m, like 512m or 2g"))?);
+    }
+    if let Some(path) = value("--startup") {
+        o.startup = Some(std::fs::read_to_string(&path).map_err(|e| io::Error::other(format!("--startup {path}: {e}")))?);
+    }
+    o.ssh_agent = args.iter().any(|a| a == "--ssh-agent");
+    o.networks = args.windows(2).filter(|w| w[0] == "--net").map(|w| w[1].clone()).collect();
+    Ok(o)
+}
+
+/// Base64, for the startup script's environment variable (no crate for one line of it).
+fn base64(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(T[((n >> (18 - 6 * i)) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// The create body, with the options applied. A forwarded agent must be a
+/// socket under the homes folder: that is the part of the host the machine
+/// can see.
+fn apply_options(body: &mut serde_json::Value, opts: &Options) -> io::Result<()> {
+    if let Some(c) = opts.cpus {
+        body["HostConfig"]["NanoCpus"] = ((c * 1e9).round() as u64).into();
+    }
+    if let Some(m) = opts.memory {
+        body["HostConfig"]["Memory"] = m.into();
+    }
+    if let Some(script) = &opts.startup {
+        if script.len() > STARTUP_MAX {
+            return Err(io::Error::other("the startup script is longer than 64 KB"));
+        }
+        body["Env"] = json!([format!("KIRI_STARTUP_B64={}", base64(script.as_bytes()))]);
+    }
+    if opts.ssh_agent {
+        let sock = std::env::var("SSH_AUTH_SOCK").ok().filter(|s| !s.is_empty()).ok_or_else(|| io::Error::other("no SSH agent is running on this computer (SSH_AUTH_SOCK is not set)"))?;
+        if !sock.starts_with(HOMES) || !std::path::Path::new(&sock).exists() {
+            return Err(io::Error::other(format!("the SSH agent socket {sock} is not under {HOMES}, so a machine cannot see it")));
+        }
+        let binds = body["HostConfig"]["Binds"].as_array_mut().expect("the create body has binds");
+        binds.push(format!("{sock}:{AGENT_IN_MACHINE}").into());
+        let mut env = body["Env"].as_array().cloned().unwrap_or_default();
+        env.push(format!("SSH_AUTH_SOCK={AGENT_IN_MACHINE}").into());
+        body["Env"] = env.into();
+    }
+    Ok(())
+}
+
+#[cfg(test)]
 fn create_with<Req, Exec, OnPull>(
     name: &str,
     pick: &str,
     systemd: bool,
+    ident: (&str, u32, u32),
+    req: Req,
+    exec: Exec,
+    on_pull: OnPull,
+) -> io::Result<String>
+where
+    Req: FnMut(&str, &str, Option<&serde_json::Value>) -> io::Result<client::Response>,
+    Exec: FnMut(&str, &[&str]) -> io::Result<(i64, String)>,
+    OnPull: FnMut(&str),
+{
+    create_full(name, pick, systemd, &Options::default(), ident, req, exec, on_pull)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn create_full<Req, Exec, OnPull>(
+    name: &str,
+    pick: &str,
+    systemd: bool,
+    opts: &Options,
     (user, uid, gid): (&str, u32, u32),
     mut req: Req,
     mut exec: Exec,
@@ -256,11 +383,23 @@ where
     if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') || name.starts_with('-') {
         return Err(io::Error::other("a machine name is letters, digits and dashes"));
     }
+    // Each extra network must exist before anything is made: a NIC cannot be
+    // attached to a network that isn't there.
+    for net in &opts.networks {
+        if req("GET", &format!("/networks/{}", urlish(net)), None)?.status != 200 {
+            return Err(io::Error::other(format!("there is no network named {net}")));
+        }
+    }
     let image = parse_machine_image(pick);
     ensure_machine_image_with(&image, &mut req, on_pull)?;
-    let body = create_body_for(name, &image.full, user, uid, gid, systemd);
+    let mut body = create_body_for(name, &image.full, user, uid, gid, systemd);
+    apply_options(&mut body, opts)?;
     ok(req("POST", &format!("/containers/create?name={}", container(name)), Some(&body)))?;
     ok(req("POST", &format!("/containers/{}/start", container(name)), None))?;
+    // Each further network is a NIC: eth1 and up, after the one the start gave eth0.
+    for net in &opts.networks {
+        ok(req("POST", &format!("/networks/{}/connect", urlish(net)), Some(&json!({"Container": container(name)}))))?;
+    }
     // The user is made by the machine's own first command: wait for it, or
     // a `machine shell` straight after was "unknown user" (seen on Fedora).
     let wait = format!("for i in $(seq 300); do id -u {user} >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1");
@@ -270,11 +409,29 @@ where
     Ok(image.full)
 }
 
-fn create(name: &str, pick: &str, systemd: bool) -> io::Result<()> {
+fn create(name: &str, pick: &str, systemd: bool, opts: &Options) -> io::Result<()> {
     let (user, uid, gid) = user();
-    let image = create_with(name, pick, systemd, (&user, uid, gid), client::request, client::exec, |img| println!("pulling {img}…"))?;
+    let image = create_full(name, pick, systemd, opts, (&user, uid, gid), client::request, client::exec, |img| println!("pulling {img}…"))?;
     println!("machine {name} ({image}) is running: kiri machine shell {name}");
     Ok(())
+}
+
+/// The window's new machine: its name, distro and options as the form sends them. Returns the image it runs.
+pub(crate) fn create_from_form(form: &serde_json::Value) -> io::Result<String> {
+    let name = form["name"].as_str().unwrap_or_default().trim().to_owned();
+    let pick = form["distro"].as_str().filter(|d| !d.is_empty()).unwrap_or("ubuntu").to_owned();
+    let cpus = form["cpus"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(|c| c.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0 && *v <= 256.0).ok_or_else(|| io::Error::other("CPUs is a number, up to 256")));
+    let memory = form["memory"].as_str().map(str::trim).filter(|m| !m.is_empty()).map(|m| parse_memory(m).filter(|b| *b >= 64 * 1024 * 1024).ok_or_else(|| io::Error::other("memory is a size of at least 64m, like 512m or 2g")));
+    let startup = form["startup"].as_str().map(str::to_owned).filter(|s| !s.trim().is_empty());
+    let opts = Options {
+        cpus: cpus.transpose()?,
+        memory: memory.transpose()?,
+        startup,
+        ssh_agent: form["ssh_agent"].as_bool().unwrap_or(false),
+        networks: form["networks"].as_array().map_or_else(Vec::new, |a| a.iter().filter_map(|n| n.as_str().map(str::to_owned)).collect()),
+    };
+    let (user, uid, gid) = user();
+    create_full(&name, &pick, false, &opts, (&user, uid, gid), client::request, client::exec, |_| {})
 }
 
 fn list(json: bool) -> io::Result<()> {
@@ -567,6 +724,71 @@ mod tests {
         assert!(plain["HostConfig"]["Privileged"].is_null());
         assert!(plain["HostConfig"]["Tmpfs"].is_null());
         assert!(plain["Cmd"][2].as_str().unwrap().contains("sleep 3600"));
+    }
+
+    #[test]
+    fn memory_sizes_read_with_their_units_and_bare_numbers_are_mib() {
+        assert_eq!(parse_memory("512m"), Some(512 * 1024 * 1024));
+        assert_eq!(parse_memory("2G"), Some(2 * 1024 * 1024 * 1024));
+        assert_eq!(parse_memory("1.5g"), Some(3 * 512 * 1024 * 1024));
+        assert_eq!(parse_memory("2048"), Some(2048 * 1024 * 1024));
+        assert_eq!(parse_memory("4096k"), Some(4096 * 1024));
+        assert_eq!(parse_memory("0m"), None);
+        assert_eq!(parse_memory("lots"), None);
+        assert_eq!(parse_memory("2x"), None);
+    }
+
+    #[test]
+    fn base64_matches_the_standard_encoding() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"#!/bin/sh\necho hi\n"), "IyEvYmluL3NoCmVjaG8gaGkK");
+    }
+
+    #[test]
+    fn options_are_read_from_the_command_line() {
+        let args: Vec<String> = ["create", "dev", "--cpus", "1.5", "--memory", "2g", "--net", "lab", "--ssh-agent", "--net", "dmz"].iter().map(|s| s.to_string()).collect();
+        let o = parse_options(&args).unwrap();
+        assert_eq!((o.cpus, o.memory, o.ssh_agent), (Some(1.5), Some(2 * 1024 * 1024 * 1024), true));
+        assert_eq!(o.networks, vec!["lab", "dmz"]);
+        assert_eq!(o.startup, None);
+        let none = parse_options(&["create".to_string(), "dev".to_string()]).unwrap();
+        assert_eq!(none, Options::default());
+    }
+
+    #[test]
+    fn a_bad_limit_is_refused_with_its_flag_named() {
+        let bad_cpus = parse_options(&["--cpus".into(), "0".into()]).unwrap_err().to_string();
+        assert!(bad_cpus.contains("--cpus"), "{bad_cpus}");
+        let tiny = parse_options(&["--memory".into(), "32m".into()]).unwrap_err().to_string();
+        assert!(tiny.contains("--memory"), "{tiny}");
+    }
+
+    #[test]
+    fn cpu_and_memory_limits_go_into_the_host_config() {
+        let mut body = create_body_for("dev", "ubuntu:24.04", "alice", 1000, 1000, false);
+        let opts = Options { cpus: Some(0.5), memory: Some(512 * 1024 * 1024), ..Default::default() };
+        apply_options(&mut body, &opts).unwrap();
+        assert_eq!(body["HostConfig"]["NanoCpus"], 500_000_000u64);
+        assert_eq!(body["HostConfig"]["Memory"], 512u64 * 1024 * 1024);
+        assert!(body.get("Env").is_none(), "no startup script, no variable");
+    }
+
+    #[test]
+    fn a_startup_script_travels_as_one_variable_and_the_machine_runs_it() {
+        let mut body = create_body_for("dev", "ubuntu:24.04", "alice", 1000, 1000, false);
+        let script = "apt-get install -y -qq htop\necho ready\n";
+        apply_options(&mut body, &Options { startup: Some(script.into()), ..Default::default() }).unwrap();
+        let env = body["Env"][0].as_str().unwrap();
+        assert_eq!(env, format!("KIRI_STARTUP_B64={}", base64(script.as_bytes())));
+        // The start script runs it, once per start, before the machine idles.
+        let init = body["Cmd"][2].as_str().unwrap();
+        assert!(init.contains("KIRI_STARTUP_B64") && init.contains("/var/lib/kiri-startup.sh"));
+        assert!(init.find("kiri-startup").unwrap() < init.find("trap 'exit 0' TERM INT").unwrap());
+        let too_big = Options { startup: Some("x".repeat(STARTUP_MAX + 1)), ..Default::default() };
+        assert!(apply_options(&mut body, &too_big).unwrap_err().to_string().contains("64 KB"));
     }
 
     #[test]

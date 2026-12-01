@@ -1,7 +1,7 @@
 // parity: macos windows linux
 // window: 1440x900
 // A project's page asks for its file and its plan on whichever tab it opens on, so Apply is the same on every tab
-// (busy, with a tooltip, while the plan is worked out). The Beta tag by Compose's title survives every refresh. A
+// (busy, with a tooltip, while the plan is worked out). Compose has no Beta tag (it is out of beta) and its title survives every refresh. A
 // notice's row is as tall as a container's; its Show in file goes to its line. A not-created service's Restart says
 // Apply's words; the page counts what the list counts.
 const R = [];
@@ -42,10 +42,10 @@ const beta = () => !!document.querySelector("#title .beta");
 
 (async () => {
   show("compose");
-  t("the Beta tag by the title stays through every refresh", () => {
-    eq(beta(), true, "first");
-    for (let i = 0; i < 4; i++) { lists(); projects(); render(); eq([beta(), document.getElementById("title").textContent], [true, "ComposeBeta"], "refresh " + i); }
-    show("containers"); show("compose"); eq(beta(), true, "after another view");
+  t("Compose is out of beta, and its title stays Compose through every refresh", () => {
+    eq(beta(), false, "first");
+    for (let i = 0; i < 4; i++) { lists(); projects(); render(); eq([beta(), document.getElementById("title").textContent], [false, "Compose"], "refresh " + i); }
+    show("containers"); show("compose"); eq(beta(), false, "after another view");
   });
   t("the header keeps its pills and Open button through the refreshes too", () => {
     eq([[...document.querySelectorAll("#ltabs .ltab")].map((b) => b.textContent), !!document.querySelector("#hright [data-cmpopenfile]")], [["All5", "Running4", "Stopped1"], true], "header");

@@ -4,6 +4,7 @@
 
 #[cfg(target_os = "linux")]
 pub mod access;
+mod activity;
 mod api;
 pub(crate) mod binds;
 mod builder;

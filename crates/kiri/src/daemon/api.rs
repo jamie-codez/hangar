@@ -188,6 +188,11 @@ fn route(req: &Request, engine: &Arc<Engine>, caller: &Caller, w: &mut UnixStrea
         ("POST", "/kiri/stop") => return reply(w, engine.stop_all().map(|()| Value::Null), 204),
         ("POST", "/kiri/sleep") => return reply(w, engine.sleep_now().map(|()| Value::Null), 204),
         ("GET", "/kiri/proxy") => return reply(w, Ok(super::proxy::report()), 200),
+        ("GET", "/kiri/activity") => return reply(w, super::activity::snapshot(engine), 200),
+        ("POST", "/kiri/lab/links") => return reply(w, lab_link(req, engine), 204),
+        ("DELETE", p) if p.strip_prefix("/kiri/lab/links/").is_some_and(|n| !n.is_empty()) => {
+            return reply(w, engine.lab_link_remove(p.strip_prefix("/kiri/lab/links/").unwrap_or_default()).map(|()| Value::Null), 204);
+        }
         ("POST", "/kiri/proxy") => return reply(w, set_proxy(req), 200),
         ("PUT", "/kiri/proxy/system") => return reply(w, set_host_proxy(req), 200),
         // kiri-win's Windows roots, for the engine in WSL (#303).
@@ -8194,4 +8199,37 @@ mod resources_disk_tests {
         assert_eq!(v, json!({"swap_mib": 2048, "running_swap_mib": 1024, "max_swap_mib": 16384}));
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// `POST /kiri/lab/links`: a virtual network's link in the guest. The body is
+/// `{name, master, parent, kind: "vlan", id}` or `{name, master, kind: "vxlan",
+/// vni, local, remote, port}`; addresses are dotted quads, `master` and `parent`
+/// interface names ("" for none).
+fn lab_link(req: &Request, engine: &Engine) -> Result<Value, Error> {
+    let v = body(req)?;
+    let text = |k: &str| v[k].as_str().unwrap_or("").to_owned();
+    let quad = |k: &str| -> Result<[u8; 4], Error> {
+        let s = v[k].as_str().unwrap_or("0.0.0.0");
+        s.parse::<std::net::Ipv4Addr>().map(|a| a.octets()).map_err(|_| Error::BadRequest(format!("{k} is not an IPv4 address")))
+    };
+    let (name, master, parent) = (text("name"), text("master"), text("parent"));
+    let kind = match v["kind"].as_str() {
+        Some("vlan") => kiri_proto::LabKind::Vlan { parent: &parent, id: v["id"].as_u64().unwrap_or(0) as u16 },
+        Some("vxlan") => kiri_proto::LabKind::Vxlan {
+            vni: v["vni"].as_u64().unwrap_or(0) as u32,
+            local: quad("local")?,
+            remote: quad("remote")?,
+            port: v["port"].as_u64().unwrap_or(4789) as u16,
+        },
+        _ => return Err(Error::BadRequest("kind is vlan or vxlan".into())),
+    };
+    engine.lab_link(kiri_proto::LabLink { name: &name, master: &master, kind })?;
+    Ok(Value::Null)
+}
+
+fn body(req: &Request) -> Result<Value, Error> {
+    if req.body.is_empty() {
+        return Ok(Value::Null);
+    }
+    serde_json::from_slice(&req.body).map_err(|e| Error::BadRequest(format!("invalid JSON: {e}")))
 }

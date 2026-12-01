@@ -304,6 +304,69 @@ pub fn create_veth(nl: &mut Netlink, host: &str, bridge_index: i32, netns: &std:
     nl.request(&mut [m])
 }
 
+/// `IFLA_LINK`: the lower device of a VLAN sub-interface (its index).
+const IFLA_LINK: u16 = 5;
+/// `IFLA_VLAN_ID`, inside a VLAN's INFO_DATA.
+const IFLA_VLAN_ID: u16 = 1;
+/// `IFLA_VXLAN_*`, inside a VXLAN's INFO_DATA: the network identifier, the
+/// remote (or multicast group), the lower device, the local address, learning, the UDP port.
+const IFLA_VXLAN_ID: u16 = 1;
+const IFLA_VXLAN_GROUP: u16 = 2;
+const IFLA_VXLAN_LINK: u16 = 3;
+const IFLA_VXLAN_LOCAL: u16 = 4;
+const IFLA_VXLAN_LEARNING: u16 = 7;
+const IFLA_VXLAN_PORT: u16 = 15;
+
+/// The message that makes a virtual network's link `name`, up, and joined to
+/// the bridge at index `master` when there is one. A VLAN is a sub-interface
+/// of `parent` (its index); a VXLAN is a device, sent over `parent` when it
+/// has one, else over whatever route the kernel picks.
+pub fn lab_link_msg(name: &str, master: i32, parent: i32, kind: crate::linux::netlink::LabLinkKind) -> Msg {
+    let mut m = Msg::new(RTM_NEWLINK, NLM_F_ACK | NLM_F_CREATE | NLM_F_EXCL);
+    m.raw(&ifinfo(0, libc::IFF_UP as u32, libc::IFF_UP as u32)).attr_str(IFLA_IFNAME, name);
+    if master > 0 {
+        m.attr_u32(IFLA_MASTER, master as u32);
+    }
+    match kind {
+        LabLinkKind::Vlan { id } => {
+            m.attr_u32(IFLA_LINK, parent as u32);
+            m.nest(IFLA_LINKINFO).attr_str(IFLA_INFO_KIND, "vlan");
+            m.nest(IFLA_INFO_DATA).attr(IFLA_VLAN_ID, &id.to_ne_bytes());
+            m.end().end();
+        }
+        LabLinkKind::Vxlan { vni, local, remote, port } => {
+            m.nest(IFLA_LINKINFO).attr_str(IFLA_INFO_KIND, "vxlan");
+            m.nest(IFLA_INFO_DATA).attr_u32(IFLA_VXLAN_ID, vni);
+            if remote != [0; 4] {
+                m.attr(IFLA_VXLAN_GROUP, &remote);
+            }
+            if parent > 0 {
+                m.attr_u32(IFLA_VXLAN_LINK, parent as u32);
+            }
+            if local != [0; 4] {
+                m.attr(IFLA_VXLAN_LOCAL, &local);
+            }
+            m.attr(IFLA_VXLAN_LEARNING, &[1]).attr(IFLA_VXLAN_PORT, &port.to_be_bytes());
+            m.end().end();
+        }
+    }
+    m
+}
+
+/// What `lab_link_msg` makes, with the numbers the guest's netlink takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LabLinkKind {
+    Vlan { id: u16 },
+    Vxlan { vni: u32, local: [u8; 4], remote: [u8; 4], port: u16 },
+}
+
+/// Makes a virtual network's link; see `lab_link_msg`.
+pub fn create_lab_link(nl: &mut Netlink, name: &str, master: &str, parent: &str, kind: LabLinkKind) -> io::Result<()> {
+    let master = if master.is_empty() { 0 } else { index_of(master)? };
+    let parent = if parent.is_empty() { 0 } else { index_of(parent)? };
+    nl.request(&mut [lab_link_msg(name, master, parent, kind)])
+}
+
 pub fn delete_link(nl: &mut Netlink, name: &str) -> io::Result<()> {
     let mut m = Msg::new(RTM_DELLINK, NLM_F_ACK);
     m.raw(&ifinfo(0, 0, 0)).attr_str(IFLA_IFNAME, name);
@@ -1729,6 +1792,11 @@ mod tests {
         a.iter().find(|(t, _)| *t == ty).map(|(_, d)| *d).expect("attribute")
     }
 
+    /// The attribute `ty`, if the message carries it.
+    fn get_opt<'a>(a: &[(u16, &'a [u8])], ty: u16) -> Option<&'a [u8]> {
+        a.iter().find(|(t, _)| *t == ty).map(|(_, d)| *d)
+    }
+
     fn be32(d: &[u8]) -> u32 {
         u32::from_be_bytes(d.try_into().unwrap())
     }
@@ -1792,6 +1860,44 @@ mod tests {
         for b in [[0u8; 6], [0x01; 6], [0xff; 6]] {
             assert_eq!(bridge_mac(b)[0] & 0x03, 0x02);
         }
+    }
+
+    #[test]
+    fn a_vlan_link_carries_its_parent_tag_and_bridge() {
+        let m = lab_link_msg("eth0.100", 7, 2, LabLinkKind::Vlan { id: 100 });
+        let top = attrs(&m.buf[32..]);
+        assert_eq!(get(&top, IFLA_IFNAME), b"eth0.100\0");
+        assert_eq!(get(&top, IFLA_LINK), &2u32.to_ne_bytes());
+        assert_eq!(get(&top, IFLA_MASTER), &7u32.to_ne_bytes());
+        let info = attrs(get(&top, IFLA_LINKINFO));
+        assert_eq!(get(&info, IFLA_INFO_KIND), b"vlan\0");
+        let data = attrs(get(&info, IFLA_INFO_DATA));
+        assert_eq!(get(&data, IFLA_VLAN_ID), &100u16.to_ne_bytes());
+    }
+
+    #[test]
+    fn a_vxlan_link_carries_its_vni_remote_local_and_port_in_network_order() {
+        let kind = LabLinkKind::Vxlan { vni: 42, local: [10, 0, 0, 5], remote: [10, 0, 0, 9], port: 4789 };
+        let m = lab_link_msg("vx42", 0, 0, kind);
+        let top = attrs(&m.buf[32..]);
+        assert!(get_opt(&top, IFLA_MASTER).is_none(), "no bridge, no master");
+        let info = attrs(get(&top, IFLA_LINKINFO));
+        assert_eq!(get(&info, IFLA_INFO_KIND), b"vxlan\0");
+        let data = attrs(get(&info, IFLA_INFO_DATA));
+        assert_eq!(get(&data, IFLA_VXLAN_ID), &42u32.to_ne_bytes());
+        assert_eq!(get(&data, IFLA_VXLAN_GROUP), &[10, 0, 0, 9]);
+        assert_eq!(get(&data, IFLA_VXLAN_LOCAL), &[10, 0, 0, 5]);
+        assert_eq!(get(&data, IFLA_VXLAN_PORT), &4789u16.to_be_bytes());
+    }
+
+    #[test]
+    fn a_vxlan_with_no_remote_is_a_multicast_device_and_no_local_is_any_address() {
+        let m = lab_link_msg("vx7", 0, 0, LabLinkKind::Vxlan { vni: 7, local: [0; 4], remote: [0; 4], port: 4789 });
+        let top = attrs(&m.buf[32..]);
+        let info = attrs(get(&top, IFLA_LINKINFO));
+        let data = attrs(get(&info, IFLA_INFO_DATA));
+        assert!(get_opt(&data, IFLA_VXLAN_GROUP).is_none());
+        assert!(get_opt(&data, IFLA_VXLAN_LOCAL).is_none());
     }
 
     /// A rule's expressions: (name, its NFTA_EXPR_DATA attributes).

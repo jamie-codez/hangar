@@ -5590,6 +5590,26 @@ impl Engine {
         Ok((id.clone(), name, self.vm()?.container_stats(&id)?))
     }
 
+    /// Makes a link of a virtual network in the guest (see `VmLink::lab_link`).
+    pub fn lab_link(&self, link: kiri_proto::LabLink<'_>) -> Result<(), Error> {
+        Ok(self.vm()?.lab_link(link)?)
+    }
+
+    /// Removes a link made by `lab_link`.
+    pub fn lab_link_remove(&self, name: &str) -> Result<(), Error> {
+        Ok(self.vm()?.lab_link_remove(name)?)
+    }
+
+    /// The guest's own counters since boot (CPU, memory, disk, network), for the Activity Monitor.
+    pub fn vm_stats(&self) -> Result<kiri_proto::Stats, Error> {
+        Ok(self.vm()?.stats()?)
+    }
+
+    /// The running containers as (id, name), for the Activity Monitor to sample.
+    pub fn running_containers(&self) -> Vec<(String, String)> {
+        self.lock().containers.iter().filter(|(_, c)| c.status == Status::Running).map(|(id, c)| (id.clone(), c.name.clone())).collect()
+    }
+
     /// `docker top`.
     pub fn top(&self, key: &str) -> Result<Vec<String>, Error> {
         let id = self.resolve(key)?;
@@ -6884,6 +6904,7 @@ mod memory_target_tests {
             oom_kills: 0,
             mem_balloon_kib: balloon.map(|b| b / 1024),
             mem_committed_kib: committed_as.map(|c| c / 1024),
+            ..Default::default()
         }
     }
 
@@ -7135,6 +7156,7 @@ mod memory_target_tests {
             oom_kills: 0,
             mem_balloon_kib: None,
             mem_committed_kib: None,
+            ..Default::default()
         };
 
         // 1. Deflation lag after a fallback grow: grows once, then holds while
@@ -7449,6 +7471,7 @@ mod memory_target_tests {
             oom_kills: 3,
             mem_balloon_kib: Some(0),
             mem_committed_kib: Some((256 * MIB) / 1024),
+            ..Default::default()
         };
 
         // Balloon disabled: telemetry updates, target stays at ceiling, callback skipped.
