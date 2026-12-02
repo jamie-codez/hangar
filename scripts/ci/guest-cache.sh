@@ -17,12 +17,17 @@ case "$arch" in
   *) echo "arch is arm64 or x86_64, not $arch" >&2; exit 2 ;;
 esac
 mkdir -p "$kout"
+# A copy of a sparse disk stays sparse: APFS clones it (cp -c), GNU cp must be asked.
+copy_disk() { cp -c "$1" "$2" 2>/dev/null || cp --sparse=always "$1" "$2" 2>/dev/null || cp "$1" "$2"; }
+# docker writes what it builds as root: on Linux, the files are taken back.
+reown() { if [ "$(uname -s)" = Linux ]; then sudo chown -R "$(id -u):$(id -g)" guest/out; fi; }
 kernel_key=$(cat guest/kernel/build.sh guest/kernel/hangar.config $extra guest/kernel/patches/*.patch 2>/dev/null | shasum -a 256 | cut -c1-16)
 if [ -f "$cache/$kfile-$kernel_key" ]; then
   echo "kernel: cached ($kfile, $kernel_key)"
 else
   echo "kernel: building ($kfile, $kernel_key)"
   cargo xtask kernel --arch "$arch"
+  reown
   cp "$kout/$kfile" "$cache/$kfile-$kernel_key"
 fi
 cp "$cache/$kfile-$kernel_key" "$kout/$kfile"
@@ -34,8 +39,9 @@ if [ -f "$cache/data-$disk_key.img" ]; then
 else
   echo "disk: building ($disk_key)"
   cargo xtask disk
-  cp -c guest/out/data.img "$cache/data-$disk_key.img" 2>/dev/null || cp guest/out/data.img "$cache/data-$disk_key.img"
+  reown
+  copy_disk guest/out/data.img "$cache/data-$disk_key.img"
 fi
 # An APFS clone: instant, and the sparse 64 GiB stays a few MB.
 rm -f guest/out/data.img
-cp -c "$cache/data-$disk_key.img" guest/out/data.img 2>/dev/null || cp "$cache/data-$disk_key.img" guest/out/data.img
+copy_disk "$cache/data-$disk_key.img" guest/out/data.img
