@@ -1,12 +1,12 @@
-# Kiri's Windows icons, from icon/kiri-app-icon-windows.svg (generate.py):
+# Hangar's Windows icons, from icon/hangar-app-icon-windows.svg (generate.py):
 # Windows draws icons to the edge of their square, so that variant's tile
 # fills the canvas and its mark is drawn larger than the Mac icon's, which
 # keeps Apple's margin and looks a size small in the taskbar. Rendered with
 # Edge (headless, on every Windows), then scaled to each size Windows uses.
-# Writes icon/windows/kiri-{16..256}.png and kiri.ico.
+# Writes icon/windows/hangar-{16..256}.png and hangar.ico.
 #   powershell -File brand/windows-icons.ps1
 Add-Type -AssemblyName System.Drawing
-$svg = Join-Path $PSScriptRoot "icon\kiri-app-icon-windows.svg"
+$svg = Join-Path $PSScriptRoot "icon\hangar-app-icon-windows.svg"
 $out = Join-Path $PSScriptRoot "icon\windows"
 New-Item -ItemType Directory -Force $out | Out-Null
 
@@ -48,5 +48,5 @@ foreach ($s in $sizes) {
   $offset += $pngs[$s].Length
 }
 foreach ($s in $sizes) { $w.Write($pngs[$s]) }
-[System.IO.File]::WriteAllBytes((Join-Path $out "kiri.ico"), $ico.ToArray())
+[System.IO.File]::WriteAllBytes((Join-Path $out "hangar.ico"), $ico.ToArray())
 "rendered $svg; wrote $($sizes.Count) PNGs and kiri.ico to $out"

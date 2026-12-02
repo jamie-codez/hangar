@@ -41,7 +41,7 @@ pub fn heal_quietly() {
         &dir,
         WindowsRepairOpts {
             ours: crate::flavor::CONTEXT.get(),
-            description: "Kiri (WSL2)",
+            description: "Hangar (WSL2)",
             host: &host,
             plugins_dir: plugins.as_deref(),
             force_context_write: false,
@@ -98,12 +98,12 @@ pub fn run(args: &[String]) -> io::Result<()> {
             Ok(true) => match crate::buildwith::places().map(|p| p.saved()) {
                 Ok(Some(crate::buildwith::With::Kiri)) => {
                     println!(
-                        "docker build uses BuildKit in Kiri (builder `{}`)",
+                        "docker build uses BuildKit in Hangar (builder `{}`)",
                         crate::builds::BUILDER
                     );
                 }
                 _ => println!(
-                    "docker build follows docker's context, and builds on Kiri when docker uses Kiri (`kiri build-with kiri` sends every build to Kiri)"
+                    "docker build follows docker's context, and builds on Hangar when docker uses Hangar (`kiri build-with kiri` sends every build to Hangar)"
                 ),
             },
             Ok(false) => {}
@@ -129,7 +129,7 @@ fn run_in(
         dir,
         WindowsRepairOpts {
             ours,
-            description: "Kiri (WSL2)",
+            description: "Hangar (WSL2)",
             host,
             plugins_dir: plugins,
             force_context_write: true,
@@ -142,7 +142,7 @@ fn run_in(
     if r.current_context_set || force_use {
         writeln!(
             out,
-            "docker now uses Kiri by default (`docker context use default` to switch back)"
+            "docker now uses Hangar by default (`docker context use default` to switch back)"
         )?;
     }
     if let Some(p) = plugins {
@@ -224,7 +224,7 @@ mod tests {
             "{printed}"
         );
         assert!(
-            printed.contains("docker now uses Kiri by default"),
+            printed.contains("docker now uses Hangar by default"),
             "{printed}"
         );
         assert!(printed.contains("docker cli-plugins →"), "{printed}");

@@ -555,9 +555,9 @@ EOF
 
         // Missing image gives a clear error.
         let missing = scan_in(&dir, "no-such-image:latest", &mut |_, _| {}).unwrap_err().to_string();
-        assert_eq!(missing, "no image no-such-image:latest in Kiri");
+        assert_eq!(missing, "no image no-such-image:latest in Hangar");
         let missing_hist = history_in(&dir, "no-such-image:latest").unwrap_err().to_string();
-        assert_eq!(missing_hist, "no image no-such-image:latest in Kiri");
+        assert_eq!(missing_hist, "no image no-such-image:latest in Hangar");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -109,7 +109,7 @@ fn install() -> io::Result<()> {
         tmp = q(&tmp),
         plist = q(&plist)
     );
-    let r = crate::setup::as_admin(&command, "Kiri wants to install its USB helper, so it can connect USB devices to its Linux VM. It asks once.");
+    let r = crate::setup::as_admin(&command, "Hangar wants to install its USB helper, so it can connect USB devices to its Linux VM. It asks once.");
     let _ = std::fs::remove_file(&tmp);
     r
 }
@@ -128,7 +128,7 @@ pub fn remove() -> io::Result<()> {
         sh_quote(&source().to_string_lossy()),
         sh_quote(&socket().to_string_lossy())
     );
-    crate::setup::as_admin(&command, "Kiri wants to remove its USB helper.")?;
+    crate::setup::as_admin(&command, "Hangar wants to remove its USB helper.")?;
     println!("removed the USB helper");
     Ok(())
 }
@@ -163,7 +163,7 @@ pub fn attach(location: &str, name: &str, speed: u32, devid: u32) -> io::Result<
 /// already this Kiri's.
 pub fn reattach(location: &str, name: &str, speed: u32, devid: u32) -> io::Result<()> {
     if !current() {
-        return Err(io::Error::other("the USB helper is not this Kiri's (attach it once from the window to update it)"));
+        return Err(io::Error::other("the USB helper is not this Hangar's (attach it once from the window to update it)"));
     }
     attach_through(UnixStream::connect(socket())?, location, name, speed, devid)
 }

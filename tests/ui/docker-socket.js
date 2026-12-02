@@ -9,7 +9,7 @@ const reset = () => {
   sent.length = 0;
   document.querySelectorAll(".scrim").forEach((x) => x.remove());
   kiri.on({ type: "importsources", sources: [] });
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Docstack", ours: "kiri", context: "kiri", pinned: null });
+  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "kiri", pinned: null });
   kiri.on({ type: "dockersock", path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock", owner: "kiri", engine: null, target: null, hint: WIN ? "DOCKER_HOST=npipe:////./pipe/kiri" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock", take: false });
   sent.length = 0;
 };
@@ -37,17 +37,17 @@ t("Docker socket and CLI rows render above loading or stopped engine error", () 
   ui.proxy = null;
   render();
   eq(document.querySelectorAll("#content .pref").length >= 2, true, "rows visible while loading");
-  ui.proxy = { error: "Docstack is not running" };
+  ui.proxy = { error: "Hangar is not running" };
   render();
   const txt = document.getElementById("content").textContent;
   eq(txt.includes("Docker socket"), true, "socket row while stopped");
   eq(txt.includes("docker command"), true, "cli row while stopped");
-  eq(txt.includes("Docstack is not running"), true, "proxy error still shown");
+  eq(txt.includes("Hangar is not running"), true, "proxy error still shown");
 });
 
 t("Another engine owning the socket shows its name, DOCKER_HOST hint and copy button", () => {
   reset();
-  ui.proxy = { error: "Docstack is not running" };
+  ui.proxy = { error: "Hangar is not running" };
   const hint = WIN ? "DOCKER_HOST=npipe:////./pipe/kiri" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
   kiri.on({
     type: "dockersock",
@@ -72,7 +72,7 @@ t("Another engine owning the socket shows its name, DOCKER_HOST hint and copy bu
   eq(t2.includes("null") || t2.includes("undefined"), false, "no raw null");
 });
 
-t("Free socket shows Use Docstack when take is true and Free badge when take is false", () => {
+t("Free socket shows Use Hangar when take is true and Free badge when take is false", () => {
   reset();
   ui.proxy = { error: "stopped" };
   const path = "/var/run/docker.sock";
@@ -93,7 +93,7 @@ t("Free socket shows Use Docstack when take is true and Free badge when take is 
 t("Another docker context (desktop-linux) reports honestly and switches from Settings", () => {
   reset();
   ui.proxy = { error: "stopped" };
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Docstack", ours: "kiri", context: "desktop-linux", pinned: null });
+  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "desktop-linux", pinned: null });
   show("containers");
   eq(document.querySelector("#statusbar").textContent.includes("docker → Docker Desktop"), true, "status bar says Docker Desktop");
   eq(!!document.querySelector("#impstrip [data-ctxswitch]"), true, "strip offers switch");
@@ -103,16 +103,16 @@ t("Another docker context (desktop-linux) reports honestly and switches from Set
   sent.length = 0;
   click("#content [data-usekiri]");
   eq(sent.find((x) => x.type === "usecontext")?.name, "kiri", "switches to kiri");
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Docstack", ours: "kiri", context: "kiri", pinned: null });
+  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "kiri", pinned: null });
   kiri.on({ type: "usedcontext", name: "kiri", error: null });
   eq(!!document.querySelector("#content [data-usekiri]"), false, "switch button gone once on kiri");
-  eq(document.querySelector("#statusbar").textContent.includes("docker → Docstack"), true, "status bar updated to Docstack");
+  eq(document.querySelector("#statusbar").textContent.includes("docker → Hangar"), true, "status bar updated to Hangar");
 });
 
 t("Pinned DOCKER_HOST or DOCKER_CONTEXT never offers a context switch", () => {
   reset();
   ui.proxy = { error: "stopped" };
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Docstack", ours: "kiri", context: "default", pinned: "DOCKER_HOST" });
+  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "default", pinned: "DOCKER_HOST" });
   show("containers");
   eq(document.querySelector("#statusbar").textContent.includes("docker → DOCKER_HOST"), true, "status bar names DOCKER_HOST");
   eq(!!document.querySelector("#impstrip [data-ctxswitch]"), false, "strip does not offer pointless switch");

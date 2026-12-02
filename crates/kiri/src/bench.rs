@@ -33,7 +33,7 @@ struct Opts {
 /// A Docker-compatible engine to compare against: its socket under $HOME
 /// and the docker CLI context that points at it.
 const ENGINES: [(&str, &str, &str); 3] = [
-    ("Kiri daemon", ".kiri/run/docker.sock", "kiri"),
+    ("Hangar daemon", ".kiri/run/docker.sock", "kiri"),
     ("OrbStack", ".orbstack/run/docker.sock", "orbstack"),
     ("Docker Desktop", ".docker/run/docker.sock", "desktop-linux"),
 ];
@@ -68,9 +68,9 @@ pub fn run(args: &[String]) -> io::Result<()> {
         // The daemon holds the data disk; a second VM may not open it.
         let daemon_up = crate::daemon::socket_path().is_ok_and(|p| UnixStream::connect(p).is_ok());
         if daemon_up {
-            println!("  Kiri engine-only row skipped: the daemon is running (measured through it below)");
+            println!("  Hangar engine-only row skipped: the daemon is running (measured through it below)");
         } else {
-            rows.push(("Kiri — engine (vsock to guest agent)".into(), kiri(&o, warmup)?));
+            rows.push(("Hangar — engine (vsock to guest agent)".into(), kiri(&o, warmup)?));
         }
     }
     let net = if o.bridge { "bridge" } else { "none" };
@@ -103,7 +103,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     for (name, v) in &rows {
         let mean = v.iter().sum::<Duration>() / v.len().max(1) as u32;
         let ratio = match kiri_on(path_of(name)) {
-            Some(b) if !b.is_zero() && !name.starts_with("Kiri") => format!("   {:.0}× Kiri", pct(v, 50).as_secs_f64() / b.as_secs_f64()),
+            Some(b) if !b.is_zero() && !name.starts_with("Kiri") => format!("   {:.0}× Hangar", pct(v, 50).as_secs_f64() / b.as_secs_f64()),
             _ => String::new(),
         };
         println!("{name:44} {:>6.2} ms {:>6.2} ms {:>6.2} ms{ratio}", ms(pct(v, 50)), ms(pct(v, 99)), ms(mean));
@@ -151,7 +151,7 @@ fn kiri(o: &Opts, warmup: usize) -> io::Result<Vec<Duration>> {
     }
     let n = o.runs.max(1) as u32;
     println!(
-        "  Kiri guest-side mean: namespaces + mounts + cgroup {:.2} ms, process lifetime {:.2} ms",
+        "  Hangar guest-side mean: namespaces + mounts + cgroup {:.2} ms, process lifetime {:.2} ms",
         (setup / n).as_secs_f64() * 1e3,
         (process / n).as_secs_f64() * 1e3
     );

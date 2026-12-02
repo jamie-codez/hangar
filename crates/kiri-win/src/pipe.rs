@@ -269,7 +269,7 @@ fn overlapped_within(h: HANDLE, timeout: Option<std::time::Duration>, call: impl
             Err(io::Error::last_os_error())
         } else if GetOverlappedResult(h, &ov, &mut n, 1) == 0 {
             let e = io::Error::last_os_error();
-            if timed_out { Err(io::Error::new(io::ErrorKind::TimedOut, "Kiri did not answer in time")) } else { Err(e) }
+            if timed_out { Err(io::Error::new(io::ErrorKind::TimedOut, "Hangar did not answer in time")) } else { Err(e) }
         } else {
             Ok(n)
         }

@@ -471,7 +471,7 @@ fn menu_entries(state: &MenuState, lang: &str) -> (Vec<MenuEntry>, Vec<String>) 
     let mut items = vec![
         MenuEntry::Item {
             id: ID_STATE,
-            label: trf("Kiri: {state}", &[("state", &tr(state.vm))]),
+            label: trf("Hangar: {state}", &[("state", &tr(state.vm))]),
             enabled: false,
         },
         MenuEntry::Separator { id: ID_SEP_TOP },
@@ -505,11 +505,11 @@ fn menu_entries(state: &MenuState, lang: &str) -> (Vec<MenuEntry>, Vec<String>) 
     }
     items.extend([
         MenuEntry::Separator { id: ID_SEP_MID },
-        MenuEntry::Item { id: ID_OPEN, label: tr("Open Kiri"), enabled: true },
+        MenuEntry::Item { id: ID_OPEN, label: tr("Open Hangar"), enabled: true },
         MenuEntry::Item { id: ID_START, label: tr("Start"), enabled: true },
         MenuEntry::Item { id: ID_STOP, label: tr("Stop"), enabled: true },
         MenuEntry::Separator { id: ID_SEP_BOT },
-        MenuEntry::Item { id: ID_QUIT, label: tr("Quit Kiri"), enabled: true },
+        MenuEntry::Item { id: ID_QUIT, label: tr("Quit Hangar"), enabled: true },
     ]);
     (items, shown)
 }
@@ -786,15 +786,15 @@ mod tests {
         assert_eq!(
             entries,
             vec![
-                MenuEntry::Item { id: ID_STATE, label: "Kiri: Stopped".into(), enabled: false },
+                MenuEntry::Item { id: ID_STATE, label: "Hangar: Stopped".into(), enabled: false },
                 MenuEntry::Separator { id: ID_SEP_TOP },
                 MenuEntry::Item { id: ID_EMPTY, label: "No containers running".into(), enabled: false },
                 MenuEntry::Separator { id: ID_SEP_MID },
-                MenuEntry::Item { id: ID_OPEN, label: "Open Kiri".into(), enabled: true },
+                MenuEntry::Item { id: ID_OPEN, label: "Open Hangar".into(), enabled: true },
                 MenuEntry::Item { id: ID_START, label: "Start".into(), enabled: true },
                 MenuEntry::Item { id: ID_STOP, label: "Stop".into(), enabled: true },
                 MenuEntry::Separator { id: ID_SEP_BOT },
-                MenuEntry::Item { id: ID_QUIT, label: "Quit Kiri".into(), enabled: true },
+                MenuEntry::Item { id: ID_QUIT, label: "Quit Hangar".into(), enabled: true },
             ]
         );
 

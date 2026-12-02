@@ -512,7 +512,7 @@ mod tests {
         assert_eq!(host("npipe:////./pipe/dockerDesktopLinuxEngine", &Endpoint::Kiri).pinned_shown(), Some("DOCKER_HOST"));
         assert!(host(KIRI_HOST, &desktop).kiri);
         assert!(host(r"npipe://./pipe/KIRI", &desktop).kiri, "the same pipe, written another way");
-        assert_eq!(host(KIRI_HOST, &desktop).pinned_shown(), None, "nothing to say while docker reaches Kiri");
+        assert_eq!(host(KIRI_HOST, &desktop).pinned_shown(), None, "nothing to say while docker reaches Hangar");
         assert!(host("unix:///var/run/docker.sock", &Endpoint::Kiri).kiri);
         assert!(!host("unix:///var/run/docker.sock", &desktop).kiri);
         assert!(host("npipe:////./pipe/docker_engine", &Endpoint::Kiri).kiri);
@@ -576,11 +576,11 @@ mod tests {
         let before = json!({
             "auths": {"ghcr.io": {"auth": "c2VjcmV0"}},
             "credHelpers": {"123.dkr.ecr.eu-west-1.amazonaws.com": "ecr-login"},
-            "cliPluginsExtraDirs": ["/Applications/Kiri.app/Contents/Resources/bin/cli-plugins"],
+            "cliPluginsExtraDirs": ["/Applications/Hangar.app/Contents/Resources/bin/cli-plugins"],
             "currentContext": "desktop-linux",
         });
         write_json(&dir.join("config.json"), &before).unwrap();
-        use_ours(&dir, &meta, "kiri", "Kiri (WSL2)", "npipe:////./pipe/kiri").unwrap();
+        use_ours(&dir, &meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri").unwrap();
         let after = read_json(&dir.join("config.json")).unwrap();
         assert_eq!(after["currentContext"], "kiri");
         for k in ["auths", "credHelpers", "cliPluginsExtraDirs"] {
@@ -593,8 +593,8 @@ mod tests {
         let config = std::fs::read(dir.join("config.json")).unwrap();
         assert!(cli(&Env { config: Some(&config), ..Env::default() }, "kiri", &[], &Endpoint::Taken("Docker Desktop".into())).kiri);
         // A context already there (setup made it on another pipe) stays.
-        write_context(&meta, "kiri", "Kiri (WSL2)", "npipe:////./pipe/kiri-2").unwrap();
-        use_ours(&dir, &meta, "kiri", "Kiri (WSL2)", "npipe:////./pipe/kiri").unwrap();
+        write_context(&meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri-2").unwrap();
+        use_ours(&dir, &meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri").unwrap();
         assert_eq!(read_json(&meta.join("meta.json")).unwrap()["Endpoints"]["docker"]["Host"], "npipe:////./pipe/kiri-2");
         // Back to the default endpoint: currentContext goes, the rest stays.
         set_current(&dir.join("config.json"), "default").unwrap();
@@ -711,7 +711,7 @@ mod tests {
             &docker,
             WindowsRepairOpts {
                 ours: "kiri",
-                description: "Kiri (WSL2)",
+                description: "Hangar (WSL2)",
                 host: "npipe:////./pipe/kiri",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
@@ -733,7 +733,7 @@ mod tests {
             &docker,
             WindowsRepairOpts {
                 ours: "kiri",
-                description: "Kiri (WSL2)",
+                description: "Hangar (WSL2)",
                 host: "npipe:////./pipe/kiri",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
@@ -761,7 +761,7 @@ mod tests {
             &docker,
             WindowsRepairOpts {
                 ours: "kiri",
-                description: "Kiri (WSL2)",
+                description: "Hangar (WSL2)",
                 host: "npipe:////./pipe/kiri",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
@@ -785,7 +785,7 @@ mod tests {
                 &docker,
                 WindowsRepairOpts {
                     ours: "kiri",
-                    description: "Kiri (WSL2)",
+                    description: "Hangar (WSL2)",
                     host: "npipe:////./pipe/kiri",
                     plugins_dir: Some(&plugins),
                     force_context_write: true,

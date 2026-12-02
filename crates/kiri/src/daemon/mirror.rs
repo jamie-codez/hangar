@@ -331,7 +331,7 @@ pub fn config_for(engine: &Engine, c: &kiri_image::RegistryConfig, names: &[Stri
 
 /// daemon.json's part of buildkitd.toml, so a build reaches each registry
 /// the way a pull does. Its Docker Hub mirrors (the usable ones:
-/// `RegistryConfig::mirror_allowed`) come after Kiri's own mirror, which
+/// `RegistryConfig::mirror_allowed`) come after Hangar's own mirror, which
 /// serves images built or loaded here and answers 404 for everything else.
 ///
 /// BuildKit (util/resolver) reads `http` and `insecure` together: both set
@@ -809,7 +809,7 @@ fn handle_load<R: BufRead, W: Write>(
     };
     let base = format!("/v2/load/{}/image", slot.nonce);
 
-    // HEAD /blobs/<digest>: dedup check for blobs already in Kiri's store.
+    // HEAD /blobs/<digest>: dedup check for blobs already in Hangar's store.
     if method == "HEAD" && let Some(digest) = sub.strip_prefix("blobs/") {
         let Ok(hex) = kiri_image::store::digest_hex(digest) else {
             head(w, "400 Bad Request", "", 0)?;
@@ -973,7 +973,7 @@ fn handle_load<R: BufRead, W: Write>(
         return w.flush();
     }
 
-    // PUT /manifests/<ref>: commit image(s) into Kiri's store.
+    // PUT /manifests/<ref>: commit image(s) into Hangar's store.
     if method == "PUT" && let Some(reference) = sub.strip_prefix("manifests/") && !reference.contains('/') {
         send_continue(w)?;
         let mut body = Vec::new();
@@ -1145,7 +1145,7 @@ fn stored_manifest(store: &kiri_image::Store, digest: &str) -> Option<(Vec<u8>, 
     })
 }
 
-/// An image's manifest as Kiri serves it, and its digest.
+/// An image's manifest as Hangar serves it, and its digest.
 fn manifest(store: &kiri_image::Store, i: &Image) -> Option<(Vec<u8>, String)> {
     let config_size = std::fs::metadata(store.blob_path(&i.config_digest).ok()?).ok()?.len();
     let m = json!({
@@ -1176,7 +1176,7 @@ fn parse(path: &str, token: &str) -> Option<(String, String, bool, String)> {
 /// registry has (built, loaded, committed: its digest is its config's), which
 /// is the one thing a build cannot get anywhere else. An image a registry
 /// published is left to that registry, which knows every platform of the tag;
-/// answering with the one platform Kiri pulled would hide the rest.
+/// answering with the one platform Hangar pulled would hide the rest.
 fn serve_tag(i: &Image) -> bool {
     i.repo_digest().is_none()
 }
@@ -1204,7 +1204,7 @@ fn lookup(store: &kiri_image::Store, path: &str, token: &str) -> Option<Found> {
             // Serve the exact raw manifest or multi-arch index bytes saved
             // during `docker pull` when an image in this repository owns that
             // digest, so digest-pinned builds (`FROM repo:tag@sha256:…` or
-            // `FROM repo@sha256:…`) verify cleanly from Kiri's store (#288, #330).
+            // `FROM repo@sha256:…`) verify cleanly from Hangar's store (#288, #330).
             if raw_pin.is_some()
                 && let Some((b, mt)) = stored_manifest(store, &reference)
             {
@@ -1216,7 +1216,7 @@ fn lookup(store: &kiri_image::Store, path: &str, token: &str) -> Option<Found> {
                 .map(|(b, d)| Found::Manifest(b, OCI_MANIFEST.to_owned(), d));
         }
         let wanted = Reference::parse(&format!("{registry}/{repo}:{reference}")).ok()?.short();
-        // A tag a registry published is the registry's to answer: Kiri holds
+        // A tag a registry published is the registry's to answer: Hangar holds
         // the one platform it pulled, and serving that says the tag has no
         // other, so a build for another platform takes these binaries and
         // fails on them (issue #57). 404 here makes the builder skip this

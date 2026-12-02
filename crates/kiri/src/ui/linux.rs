@@ -7,10 +7,10 @@ pub fn engine_down() -> std::io::Error {
     let socket = std::path::Path::new(crate::client::SERVICE_SOCKET);
     std::io::Error::other(match std::os::unix::net::UnixStream::connect(socket) {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-            "This session can't reach Kiri yet: log out and back in once, so your account's new kiri group applies"
+            "This session can't reach Hangar yet: log out and back in once, so your account's new kiri group applies"
         }
-        _ if socket.exists() => "Kiri's engine isn't answering: sudo systemctl restart kiri",
-        _ => "Kiri's engine isn't running: sudo systemctl enable --now kiri",
+        _ if socket.exists() => "Hangar's engine isn't answering: sudo systemctl restart kiri",
+        _ => "Hangar's engine isn't running: sudo systemctl enable --now kiri",
     })
 }
 
@@ -121,7 +121,7 @@ pub mod update {
     use std::path::PathBuf;
     use std::sync::atomic::AtomicBool;
 
-    const BY_APT: &str = "on Linux, Kiri updates with your other packages (apt or dnf)";
+    const BY_APT: &str = "on Linux, Hangar updates with your other packages (apt or dnf)";
 
     #[derive(serde::Serialize)]
     pub struct Release {

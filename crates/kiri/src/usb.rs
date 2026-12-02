@@ -81,7 +81,7 @@ fn list() -> io::Result<()> {
     println!("{:<12} {:<10} {:<6} {:<10} {:<9} NAME", "LOCATION", "ID", "SPEED", "STATE", "KIND");
     for d in &devices {
         let state = if attached.iter().any(|a| a == &d.location()) {
-            "in Kiri"
+            "in Hangar"
         } else if waiting.iter().any(|(l, _)| l == &d.location()) {
             "waiting"
         } else {
@@ -127,11 +127,11 @@ fn waiting() -> Vec<(String, String)> {
 fn attach(which: &str) -> io::Result<()> {
     let d = mac::find(which)?;
     if attached().contains(&d.location()) {
-        println!("{} is already in Kiri.", d.name);
+        println!("{} is already in Hangar.", d.name);
         return Ok(());
     }
     attach_device(&d)?;
-    println!("{} is in Kiri now. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).", d.name);
+    println!("{} is in Hangar now. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).", d.name);
     println!("It is gone from the Mac until `kiri usb detach {}`.", d.location());
     Ok(())
 }
@@ -162,7 +162,7 @@ fn detach(which: &str) -> io::Result<()> {
         // Away from the bus and waited for: `kiri usb ls` gives its location.
         Err(e) => {
             return match waiting().into_iter().find(|(l, _)| l == which) {
-                Some((l, name)) => detach_location(&l).map(|()| println!("Kiri stops waiting for {name}; it stays on the Mac when it comes back.")),
+                Some((l, name)) => detach_location(&l).map(|()| println!("Hangar stops waiting for {name}; it stays on the Mac when it comes back.")),
                 None => Err(e),
             };
         }
@@ -326,7 +326,7 @@ pub fn ui_list() -> serde_json::Value {
         }
     }
     serde_json::json!({"type": "usb", "devices": rows, "can": "attach",
-        "note": "A device in Kiri is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw)."})
+        "note": "A device in Hangar is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw)."})
 }
 
 /// A device's `state` from its row in the daemon's list: "waiting" when it
@@ -350,7 +350,7 @@ fn paths(a: &serde_json::Value) -> Vec<serde_json::Value> {
 pub fn ui_attach(key: &str) -> io::Result<String> {
     let d = mac::find(key)?;
     attach_device(&d)?;
-    Ok(format!("{} is in Kiri", d.name))
+    Ok(format!("{} is in Hangar", d.name))
 }
 
 #[cfg(target_os = "macos")]

@@ -106,7 +106,7 @@ struct State {
     other_engine: Option<&'static str>,
     make_default: bool,
     /// Builds on Kiri: the answer to "Keep building with Docker / Build
-    /// with Kiri", asked only with another engine here.
+    /// with Hangar", asked only with another engine here.
     build_kiri: bool,
     autostart: bool,
     /// A first start: the page asks for the language before anything else.
@@ -164,11 +164,11 @@ pub(crate) fn verified(rel: &str) -> io::Result<PathBuf> {
         return Err(io::Error::other(format!("this build carries no checksum for {rel}; build the bundle with `cargo xtask windows`")));
     };
     if !path.is_file() {
-        return Err(io::Error::other(format!("{rel} is missing from Kiri's folder")));
+        return Err(io::Error::other(format!("{rel} is missing from Hangar's folder")));
     }
     let got = sha256(&path)?;
     if got != want {
-        return Err(io::Error::other(format!("{rel} in Kiri's folder does not match this build (SHA-256 {got}); download Kiri again")));
+        return Err(io::Error::other(format!("{rel} in Hangar's folder does not match this build (SHA-256 {got}); download Hangar again")));
     }
     Ok(path)
 }
@@ -728,7 +728,7 @@ fn install_wsl() -> io::Result<()> {
                 .status()
                 .is_ok_and(|s| s.success());
                 if !registered {
-                    return Err(io::Error::other("Windows would not register Kiri to carry on after the restart"));
+                    return Err(io::Error::other("Windows would not register Hangar to carry on after the restart"));
                 }
         }
         update(|s| {
@@ -753,7 +753,7 @@ fn install_linux(kind: &str) -> io::Result<()> {
     let base = dir().join("wsl");
     std::fs::create_dir_all(&base)?;
     let distro = if kind == "kiri" {
-        update(|s| s.tasks = tasks(&[tr("Unpack Kiri Linux"), tr("Add it to WSL"), tr("Start it")]));
+        update(|s| s.tasks = tasks(&[tr("Unpack Hangar Linux"), tr("Add it to WSL"), tr("Start it")]));
         task(0, "active", "");
         let tar = verified("kiri-linux.tar.gz")?;
         task(0, "done", &format!("{} MB", std::fs::metadata(&tar)?.len().div_ceil(1_000_000)));
@@ -771,12 +771,12 @@ fn install_linux(kind: &str) -> io::Result<()> {
         let existing = existing_ubuntu();
         let distro = match existing {
             Some(d) => {
-                update(|s| s.tasks = tasks(&[tr("Use the Ubuntu already here"), tr("Install Kiri's engine in it"), tr("Start it")]));
+                update(|s| s.tasks = tasks(&[tr("Use the Ubuntu already here"), tr("Install Hangar's engine in it"), tr("Start it")]));
                 task(0, "done", &d);
                 d
             }
             None => {
-                update(|s| s.tasks = tasks(&[tr("Download Ubuntu"), tr("Unpack it into WSL"), tr("Install Kiri's engine in it"), tr("Start it")]));
+                update(|s| s.tasks = tasks(&[tr("Download Ubuntu"), tr("Unpack it into WSL"), tr("Install Hangar's engine in it"), tr("Start it")]));
                 let file = download(&UBUNTU, 0)?;
                 update(|s| s.progress = None);
                 task(1, "active", "≈ 1.6 GB");
@@ -854,7 +854,7 @@ fn engine() -> io::Result<()> {
             return Err(io::Error::other("cancelled"));
         }
         if t0.elapsed() > Duration::from_secs(60) {
-            return Err(io::Error::other("Kiri's engine did not answer within a minute"));
+            return Err(io::Error::other("Hangar's engine did not answer within a minute"));
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -910,7 +910,7 @@ fn tools() -> io::Result<()> {
     update(|s| {
         s.step = "tools";
         s.progress = None;
-        s.tasks = tasks(&["docker 29.9.2".to_owned(), "Compose v5.8.0".to_owned(), "buildx v0.38.1".to_owned(), tr("docker build on Kiri"), tr("Make Kiri the default")]);
+        s.tasks = tasks(&["docker 29.9.2".to_owned(), "Compose v5.8.0".to_owned(), "buildx v0.38.1".to_owned(), tr("docker build on Hangar"), tr("Make Hangar the default")]);
     });
     task(0, "active", "");
     for f in ["bin/docker.exe", "bin/kiri.exe", "bin/cli-plugins/docker-compose.exe", "bin/cli-plugins/docker-buildx.exe"] {
@@ -965,7 +965,7 @@ fn tools() -> io::Result<()> {
             .unwrap_or_else(|| "installing the Docker tools failed".to_owned());
         return Err(io::Error::other(why));
     }
-    // The user may have toggled "Make Kiri the default for docker" while
+    // The user may have toggled "Make Hangar the default for docker" while
     // setup-tools.ps1 ran, after `make_default` above was already read (#369).
     let want_default = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|s| s.make_default);
     if want_default {
@@ -997,7 +997,7 @@ fn tools() -> io::Result<()> {
 fn finish() {
     let autostart = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_none_or(|s| s.autostart);
     crate::engine::heal_docker_config(&crate::client::pipe());
-    // Apply "Make Kiri the default for docker" on finish too (e.g. if checked after tools finished).
+    // Apply "Make Hangar the default for docker" on finish too (e.g. if checked after tools finished).
     if STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|s| s.make_default)
         && let Err(e) = crate::engine::use_kiri_context()
     {
@@ -1146,7 +1146,7 @@ pub fn on_message(msg: &str) {
         }
         "setup-install-wsl" => run("wsl", install_wsl),
         "setup-restart" => {
-            let _ = quiet("shutdown.exe").args(["/r", "/t", "5", "/c", "Kiri: finishing Windows Subsystem for Linux"]).status();
+            let _ = quiet("shutdown.exe").args(["/r", "/t", "5", "/c", "Hangar: finishing Windows Subsystem for Linux"]).status();
         }
         "setup-later" => Handle.run(crate::app::Ui::hide),
         "setup-choose" => {
@@ -1428,7 +1428,7 @@ mod tests {
         // First run, or no distro picked yet: setup, without asking WSL.
         assert!(needs_setup(false, Some("kiri"), || panic!("asked WSL")));
         assert!(needs_setup(true, None, || panic!("asked WSL")));
-        // Kiri's distro listed: Kiri. Gone from the list: setup again.
+        // Hangar's distro listed: Hangar. Gone from the list: setup again.
         assert!(!needs_setup(true, Some("kiri"), || listed(&["docker-desktop", "kiri"])));
         assert!(needs_setup(true, Some("kiri"), || listed(&["Ubuntu"])));
         assert!(needs_setup(true, Some("kiri"), || listed(&[])));
@@ -1457,7 +1457,7 @@ mod tests {
         assert!(t.elapsed() < ten, "waited {:?}", t.elapsed());
         // It fails with WSL's own time-out: the main window too.
         assert!(!needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Error code: Wsl/Service/WSAETIMEDOUT 1>&2 & exit 1"), ten)));
-        // It answers: Kiri's distro listed, the main window; gone, setup.
+        // It answers: Hangar's distro listed, the main window; gone, setup.
         assert!(!needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo docker-desktop& echo kiri"), ten)));
         assert!(needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Ubuntu"), ten)));
         // No WSL at all lists nothing: setup.

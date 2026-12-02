@@ -94,7 +94,7 @@ function Render([string]$Name, [int]$W, [int]$H, [string]$Html) {
 }
 
 $stacked = FileUrl (Join-Path $logo 'kiri-stacked-dark.svg')
-$horizontal = FileUrl (Join-Path $logo 'kiri-horizontal-light.svg')
+$horizontal = FileUrl (Join-Path $logo 'hangar-horizontal-light.svg')
 
 # Dialog: the night panel is 164 px, under the 180 px where WixUI's text
 # starts. The lockup (96 x 131) and an empty 11 px version line, 18 px apart,

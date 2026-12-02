@@ -143,11 +143,11 @@ impl Guest {
         // Virtualization.framework cannot boot its x86-64 guest.
         #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
         if translated() {
-            return Err(io::Error::other("this is Kiri for Intel Macs, and this Mac has Apple silicon: install Kiri for Apple silicon from runkiri.com"));
+            return Err(io::Error::other("this is Hangar for Intel Macs, and this Mac has Apple silicon: install Hangar for Apple silicon from runkiri.com"));
         }
         if !Vm::is_supported() {
             return Err(io::Error::other(if cfg!(target_os = "linux") {
-                "on Linux, Kiri runs containers on this machine's kernel and needs root: sudo kiri daemon"
+                "on Linux, Hangar runs containers on this machine's kernel and needs root: sudo kiri daemon"
             } else {
                 "this Mac does not support virtualization"
             }));
@@ -243,7 +243,7 @@ impl Guest {
         // files changed under a running Kiri: stop rather than misread it.
         if guest.hello.protocol != kiri_proto::PROTOCOL {
             return Err(io::Error::other(format!(
-                "the VM agent speaks protocol {}, this Kiri speaks {}: quit Kiri and open it again",
+                "the VM agent speaks protocol {}, this Hangar speaks {}: quit Hangar and open it again",
                 guest.hello.protocol,
                 kiri_proto::PROTOCOL
             )));
@@ -496,16 +496,16 @@ fn translated() -> bool {
 #[cfg(target_os = "macos")]
 fn missing_kernel(kernel: &std::path::Path, exe: Option<&std::path::Path>) -> io::Error {
     let msg = match exe {
-        Some(exe) if !exe.exists() => format!("{} was deleted or moved while it ran: open Kiri again from where it is now", crate::flavor::APP),
+        Some(exe) if !exe.exists() => format!("{} was deleted or moved while it ran: open Hangar again from where it is now", crate::flavor::APP),
         // The whole path, so it shows where Kiri looked.
-        _ => format!("the guest kernel {} is missing: reinstall Kiri", std::path::absolute(kernel).unwrap_or_else(|_| kernel.to_owned()).display()),
+        _ => format!("the guest kernel {} is missing: reinstall Hangar", std::path::absolute(kernel).unwrap_or_else(|_| kernel.to_owned()).display()),
     };
     io::Error::new(io::ErrorKind::NotFound, msg)
 }
 
 #[cfg(target_os = "macos")]
 /// Where the kernel and initramfs live: `KIRI_GUEST_DIR`, else
-/// `Kiri.app/Contents/Resources/guest` when running from the app, else the
+/// `Hangar.app/Contents/Resources/guest` when running from the app, else the
 /// in-repo build output (development).
 pub fn guest_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("KIRI_GUEST_DIR") {

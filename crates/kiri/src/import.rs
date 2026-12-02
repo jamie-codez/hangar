@@ -24,7 +24,7 @@ pub const SOURCES: &[(&str, &str)] = if cfg!(windows) { &[("desktop-linux", "Doc
 // kiri-win builds this file too, where docker_cli() gives a String.
 #[allow(clippy::useless_conversion)]
 fn docker() -> io::Result<PathBuf> {
-    client::docker_cli().map(PathBuf::from).ok_or_else(|| io::Error::other("no docker CLI found (Kiri bundles one)"))
+    client::docker_cli().map(PathBuf::from).ok_or_else(|| io::Error::other("no docker CLI found (Hangar bundles one)"))
 }
 
 /// The docker CLI, run without a console window of its own (Windows opens
@@ -121,7 +121,7 @@ pub fn inventory(source: &str) -> io::Result<Value> {
         images.push(json!({"name": name, "size": v["Size"], "have": have}));
     }
     let names: Vec<String> = json_lines(ctx, &["volume", "ls", "--format", "{{json .}}"])?.into_iter().filter_map(|v| v["Name"].as_str().map(str::to_owned)).collect();
-    // "Already in Kiri" only when Kiri's copy has files in and was finished:
+    // "Already in Hangar" only when Kiri's copy has files in and was finished:
     // an empty one, left by a container's create, or one a copy stopped
     // half-way in, is offered again. Without an image to look with, none is
     // taken as there.
@@ -580,7 +580,7 @@ fn helper() -> io::Result<String> {
     if let Some(name) = gnu_helper_in_kiri()? {
         return Ok(name);
     }
-    let none = || io::Error::other("Kiri needs one official GNU tar image to unpack volumes with: pull debian in Kiri (docker pull debian:trixie) and import again. A re-tagged or loaded copy does not count");
+    let none = || io::Error::other("Hangar needs one official GNU tar image to unpack volumes with: pull debian in Hangar (docker pull debian:trixie) and import again. A re-tagged or loaded copy does not count");
     let mut failed = PULL_FAILED.lock().unwrap_or_else(|e| e.into_inner());
     if failed.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(60)) {
         return helper_in_kiri()?.ok_or_else(none);
@@ -703,11 +703,11 @@ fn in_use_in_kiri(name: &str, users: &[(String, bool)]) -> Option<String> {
     }
     let theirs: Vec<&str> = users.iter().filter(|(_, helper)| !helper).map(|(n, _)| n.as_str()).collect();
     if theirs.is_empty() {
-        return Some(format!("another import of {name} is running in Kiri: let it finish, then import again if it did not"));
+        return Some(format!("another import of {name} is running in Hangar: let it finish, then import again if it did not"));
     }
     let them = if theirs.len() == 1 { "it" } else { "them" };
     Some(format!(
-        "{name} holds an unfinished copy in Kiri, and Kiri has {} using it: importing it again would replace what is in it. Remove {them} in Kiri (or remove the volume in Kiri) and import again; importing a container again brings its volumes first",
+        "{name} holds an unfinished copy in Hangar, and Hangar has {} using it: importing it again would replace what is in it. Remove {them} in Hangar (or remove the volume in Hangar) and import again; importing a container again brings its volumes first",
         theirs.join(", ")
     ))
 }
@@ -741,7 +741,7 @@ pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
         return Err(io::Error::other(format!("{ctx}: no such volume: {name}")));
     }
     let there = has(kiri, "volume", name);
-    let already = || io::Error::new(io::ErrorKind::AlreadyExists, format!("Kiri already has {name} with files in it, and it is left as it is"));
+    let already = || io::Error::new(io::ErrorKind::AlreadyExists, format!("Hangar already has {name} with files in it, and it is left as it is"));
     // Asked first with an image Kiri has, before anything is fetched.
     let kiri_img = helper_in_kiri()?;
     let mut state = match (&kiri_img, there) {
@@ -831,7 +831,7 @@ pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
         let _ = cli()?.args(["--context", ctx, "rm", "-v", &reader]).stdout(Stdio::null()).stderr(Stdio::null()).status();
         r
     };
-    copied.map_err(|e| io::Error::other(format!("{e}; {name} is unfinished in Kiri: the next import empties it and copies it again, replacing what is in it then")))
+    copied.map_err(|e| io::Error::other(format!("{e}; {name} is unfinished in Hangar: the next import empties it and copies it again, replacing what is in it then")))
 }
 
 /// GNU tar in an official helper on the source, streaming the volume with
@@ -1776,7 +1776,7 @@ fn ensure_windows_kiri_context() {
         &dir,
         crate::dockerctx::WindowsRepairOpts {
             ours: crate::flavor::CONTEXT.get(),
-            description: "Kiri (WSL2)",
+            description: "Hangar (WSL2)",
             host: &host,
             plugins_dir: plugins.as_deref(),
             force_context_write: false,
@@ -1825,7 +1825,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
             }
             println!("{k}:");
             for v in list(k) {
-                println!("  {}{}", v["name"].as_str().unwrap_or(""), if v["have"] == true { "  (already in Kiri)" } else { "" });
+                println!("  {}{}", v["name"].as_str().unwrap_or(""), if v["have"] == true { "  (already in Hangar)" } else { "" });
             }
         }
         return Ok(());
@@ -1871,7 +1871,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
 /// Why a container in `kiri import` is skipped without calling `container_with` (#411).
 fn container_skip_reason(already_had: bool, already_imported: bool) -> Option<&'static str> {
     if already_had {
-        Some("already in Kiri")
+        Some("already in Hangar")
     } else if already_imported {
         Some("already imported as a network target")
     } else {
@@ -2323,11 +2323,11 @@ mod tests {
         assert_eq!(in_use_in_kiri("pg", &[]), None);
         assert_eq!(
             in_use_in_kiri("pg", &[("db".into(), false)]).unwrap(),
-            "pg holds an unfinished copy in Kiri, and Kiri has db using it: importing it again would replace what is in it. Remove it in Kiri (or remove the volume in Kiri) and import again; importing a container again brings its volumes first"
+            "pg holds an unfinished copy in Hangar, and Hangar has db using it: importing it again would replace what is in it. Remove it in Hangar (or remove the volume in Hangar) and import again; importing a container again brings its volumes first"
         );
         let mixed = in_use_in_kiri("pg", &[("db".into(), false), ("kiri-import-pg".into(), true), ("backup".into(), false)]).unwrap();
-        assert!(mixed.contains("Kiri has db, backup using it") && mixed.contains("Remove them in Kiri"), "{mixed}");
-        assert_eq!(in_use_in_kiri("pg", &[("x".into(), true), ("y".into(), true)]).unwrap(), "another import of pg is running in Kiri: let it finish, then import again if it did not");
+        assert!(mixed.contains("Hangar has db, backup using it") && mixed.contains("Remove them in Hangar"), "{mixed}");
+        assert_eq!(in_use_in_kiri("pg", &[("x".into(), true), ("y".into(), true)]).unwrap(), "another import of pg is running in Hangar: let it finish, then import again if it did not");
     }
 
     // #375: beside `container:` mode, what Kiri refuses is left out (the
@@ -2735,7 +2735,7 @@ mod tests {
     // silently or left with a blank error).
     #[test]
     fn reports_skip_and_failure_reasons() {
-        assert_eq!(super::container_skip_reason(true, false), Some("already in Kiri"));
+        assert_eq!(super::container_skip_reason(true, false), Some("already in Hangar"));
         assert_eq!(super::container_skip_reason(false, true), Some("already imported as a network target"));
         assert_eq!(super::container_skip_reason(false, false), None);
         assert_eq!(super::create_error(400, "bind source path does not exist"), "bind source path does not exist");

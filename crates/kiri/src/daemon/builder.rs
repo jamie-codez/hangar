@@ -128,7 +128,7 @@ pub fn idle_secs() -> u64 {
 /// `registries` is the mirror's part (mirror.rs): Kiri's own images for `FROM`.
 fn config_toml(limit: u64, registries: &str) -> String {
     format!(
-        "# Written by Kiri each time its builder starts (Settings: the build cache's size).\n[worker.oci]\n  gc = true\n  maxUsedSpace = {limit}\n  reservedSpace = {}\n{registries}",
+        "# Written by Hangar each time its builder starts (Settings: the build cache's size).\n[worker.oci]\n  gc = true\n  maxUsedSpace = {limit}\n  reservedSpace = {}\n{registries}",
         limit / 4
     )
 }
@@ -180,7 +180,7 @@ fn ensure_image(engine: &Engine, say: &mut dyn FnMut(&str)) -> Result<kiri_image
     if let Some(i) = engine.image(IMAGE)? {
         return Ok(i);
     }
-    say(&format!("Pulling {IMAGE} for Kiri's builder"));
+    say(&format!("Pulling {IMAGE} for Hangar's builder"));
     let reference = Reference::parse(PINNED).map_err(|e| Error::Io(io::Error::other(e.to_string())))?;
     let pulled = Client::new()
         .pull(&engine.store, &reference, &Platform::host_linux(), &|_| {})
@@ -608,7 +608,7 @@ pub(super) fn ensure_running(engine: &Engine, say: &mut dyn FnMut(&str)) -> Resu
     }
     if status != Status::Running || stale {
         write_config(engine, &id)?;
-        say("Starting Kiri's builder (BuildKit)");
+        say("Starting Hangar's builder (BuildKit)");
         engine.start(&id)?;
     } else if engine.is_paused(&id) {
         engine.pause(&id, false)?;
@@ -629,7 +629,7 @@ fn wait_ready(engine: &Engine, id: &str) -> Result<(), Error> {
             let text: Vec<u8> = engine.logs(id, false).ok().flatten().map(|l| l.past.tail(Some(5)).flat_map(|r| r.data).collect()).unwrap_or_default();
             let text = String::from_utf8_lossy(&text);
             let tail: Vec<&str> = text.lines().collect();
-            return Err(Error::Io(io::Error::other(format!("Kiri's builder (BuildKit) did not start: {}", tail.join(" / ")))));
+            return Err(Error::Io(io::Error::other(format!("Hangar's builder (BuildKit) did not start: {}", tail.join(" / ")))));
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -834,7 +834,7 @@ impl Options {
     fn parse(req: &Request) -> Result<Options, Error> {
         if req.query("version") == Some("2") {
             return Err(Error::BadRequest(
-                "Kiri builds with the classic builder API (version 1): BuildKit sessions go to Kiri's builder through buildx (docker buildx use kiri-build)".into(),
+                "Hangar builds with the classic builder API (version 1): BuildKit sessions go to Hangar's builder through buildx (docker buildx use kiri-build)".into(),
             ));
         }
         let mut tags = Vec::new();
@@ -1283,7 +1283,7 @@ fn buildctl_run(engine: &Engine, id: &str, dir: &str, o: &Options, argv: Vec<Str
     match loaded {
         Ok(images) if !images.is_empty() => Ok(images),
         Ok(_) => Err("BuildKit sent no image".into()),
-        Err(e) => Err(format!("loading the built image into Kiri: {e}")),
+        Err(e) => Err(format!("loading the built image into Hangar: {e}")),
     }
 }
 

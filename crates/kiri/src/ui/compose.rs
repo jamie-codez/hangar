@@ -109,11 +109,11 @@ pub fn projects(containers: &Value) -> Vec<Project> {
 
 fn find(name: &str, store: Store) -> io::Result<Project> {
     let containers = client::get_background("/containers/json?all=1")?;
-    all_projects(&containers, store).into_iter().find(|p| p.name == name).ok_or_else(|| io::Error::other(format!("no Compose project {name} on Kiri")))
+    all_projects(&containers, store).into_iter().find(|p| p.name == name).ok_or_else(|| io::Error::other(format!("no Compose project {name} on Hangar")))
 }
 
 /// What the window says when a project's file isn't one Kiri will read or write.
-pub const NO_FILE: &str = "Kiri can't find this project's compose file";
+pub const NO_FILE: &str = "Hangar can't find this project's compose file";
 
 /// A path as a person and the docker CLI write it: Windows' canonical form
 /// `\\?\C:\x` is `C:\x`, and `\\?\UNC\server\share\x` is
@@ -626,7 +626,7 @@ fn name_scalar(text: &str) -> Option<String> {
 pub fn folder_note(vars: &[String], name: &str, dir: &str) -> Option<Value> {
     let vars = vars.join(", ");
     (!vars.is_empty() && !dir.is_empty() && name == folder_name(Path::new(dir))).then(|| {
-        json!({"text": format!("This file's name uses {vars}. Kiri uses the folder's name, {name}, so it never puts a secret in a name."), "errkey": "nameFolder", "errargs": {"vars": vars, "name": name}})
+        json!({"text": format!("This file's name uses {vars}. Hangar uses the folder's name, {name}, so it never puts a secret in a name."), "errkey": "nameFolder", "errargs": {"vars": vars, "name": name}})
     })
 }
 
@@ -1122,7 +1122,7 @@ fn file_path(v: &str) -> bool {
 // value is never in what Compose reads, so never in what it says. Each
 // stand-in it says back is shown as its variable, `${DB_PASSWORD}`. Only
 // `config --hash` (it prints no values) and Apply's `up` read the real
-// values: what `up` says, and the names Kiri shows from what runs (images,
+// values: what `up` says, and the names Hangar shows from what runs (images,
 // paths, the engine's own lines in Logs), hide each secret by exact match of
 // every form it is printed in ([`forms`]), as its variable too.
 
@@ -1360,7 +1360,7 @@ pub fn variables_table(out: &str) -> Option<Vec<Var>> {
     )
 }
 
-/// The docker CLI Kiri ships (beside Kiri, in Kiri.app's Resources/bin, or
+/// The docker CLI Kiri ships (beside Kiri, in Hangar.app's Resources/bin, or
 /// docker.exe beside kiri.exe), run as `cmd` is: same arguments and
 /// environment. None when Kiri ships none, or `cmd` is that one already.
 fn bundled(cmd: &Command) -> Option<Command> {
@@ -2012,17 +2012,17 @@ fn declared(text: &str) -> Vec<String> {
     out
 }
 
-/// The words Kiri itself wrote in an error, as the page translates them:
+/// The words Hangar itself wrote in an error, as the page translates them:
 /// `(key, args)`, or none for Compose's and the system's own.
 pub fn error_key(e: &str) -> Option<(&'static str, Value)> {
     let exact = [
         ("pick a .yaml or .yml compose file", "notCompose"),
         (NOT_COMPOSE, "notComposeFile"),
         (NO_FILE, "noFile"),
-        ("Kiri has no state folder", "noState"),
-        ("The file changed outside Kiri since Apply saved it", "changedSinceApply"),
-        ("The file changed outside Kiri", "changed"),
-        ("Kiri has nothing to put back", "nothingToRestore"),
+        ("Hangar has no state folder", "noState"),
+        ("The file changed outside Hangar since Apply saved it", "changedSinceApply"),
+        ("The file changed outside Hangar", "changed"),
+        ("Hangar has nothing to put back", "nothingToRestore"),
         ("Apply cancelled", "cancelled"),
         (READ_ONLY, "readOnly"),
         (BY_NAME, "byName"),
@@ -2035,7 +2035,7 @@ pub fn error_key(e: &str) -> Option<(&'static str, Value)> {
     if let Some((_, k)) = exact.iter().find(|(t, _)| *t == e) {
         return Some((k, json!({})));
     }
-    if let Some(n) = e.strip_prefix("no Compose project ").and_then(|r| r.strip_suffix(" on Kiri")) {
+    if let Some(n) = e.strip_prefix("no Compose project ").and_then(|r| r.strip_suffix(" on Hangar")) {
         return Some(("noProject", json!({"name": n})));
     }
     if let Some(n) = e.strip_prefix(REQ_ERR).and_then(|r| r.strip_suffix('.')).filter(|n| n.starts_with("${") && n.split(", ").all(|v| v.starts_with("${") && v.ends_with('}') && !v.contains(' '))) {
@@ -2070,7 +2070,7 @@ pub fn error_key(e: &str) -> Option<(&'static str, Value)> {
 /// stdout, or its stderr when it fails or takes longer than `secs`. Past
 /// that, the whole tree goes (the `docker-compose` plugin `docker` started
 /// too), and its pipes are never waited on: a child that still holds them
-/// keeps nothing of Kiri's waiting.
+/// keeps nothing of Hangar's waiting.
 /// How a short CLI run ended ([`run_ran`]).
 #[derive(Debug, PartialEq)]
 pub enum Ran {
@@ -2082,7 +2082,7 @@ pub enum Ran {
 }
 
 impl Ran {
-    /// Its output, or why not in Kiri's words for a timeout.
+    /// Its output, or why not in Hangar's words for a timeout.
     fn result(self) -> Result<Vec<u8>, String> {
         match self {
             Ran::Passed(o) => Ok(o),
@@ -2255,7 +2255,7 @@ fn all_projects(containers: &Value, store: Store) -> Vec<Project> {
 
 /// Saves the opened list: `keep` decides what stays of what was there.
 fn save_opened(store: Store, keep: impl Fn(&str, &str) -> bool, add: Option<(&str, &str)>) -> io::Result<()> {
-    let path = store().ok_or_else(|| io::Error::other("Kiri has no state folder"))?;
+    let path = store().ok_or_else(|| io::Error::other("Hangar has no state folder"))?;
     let mut list: Vec<Value> = opened(store).into_iter().filter(|p| keep(&p.name, &p.files[0])).map(|p| json!({"name": p.name, "file": p.files[0]})).collect();
     if let Some((name, file)) = add {
         list.push(json!({"name": name, "file": file}));
@@ -2334,7 +2334,7 @@ fn opened_name(cli: Cli, p: &Project) -> String {
     }
 }
 
-/// What Kiri says of a YAML file that isn't a compose file (a Kubernetes manifest).
+/// What Hangar says of a YAML file that isn't a compose file (a Kubernetes manifest).
 pub const NOT_COMPOSE: &str = "This file isn't a compose file: it has no services";
 
 /// Whether a YAML file reads as a compose file: a top-level `services` or
@@ -2453,7 +2453,7 @@ fn config(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String]) -> Re
 }
 
 /// [`config`], and whether Compose couldn't list the file's variables:
-/// then Kiri reads nothing of the file but where a YAML error is
+/// then Hangar reads nothing of the file but where a YAML error is
 /// ([`unlisted`]), and the project is managed by name ([`CfgErr::by_name`]).
 fn config_state(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String]) -> (Result<Value, CfgErr>, bool) {
     // Only the YAML error's shape leaves [`unlisted`]: it needs no stand-in,
@@ -2463,7 +2463,7 @@ fn config_state(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String])
     }
     let (stands, _, required) = stands_unset(cli, p, draft);
     let r = config_of(cli, p, draft, profiles, &stands).map_err(|e| match e.key {
-        // Kiri's own words, keyed by Kiri: as they are.
+        // Hangar's own words, keyed by Hangar: as they are.
         Some(_) => e,
         // Where a YAML error is, decided here from Compose's own text.
         None => match yaml_at(&e, p, true) {
@@ -2484,7 +2484,7 @@ fn config_state(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String])
     (r, false)
 }
 
-/// What Kiri may say of a file whose variables Compose can't list: a YAML
+/// What Hangar may say of a file whose variables Compose can't list: a YAML
 /// syntax error's line, and whether it is in the open file; else nothing,
 /// and the project is managed by name. Never a word Compose said.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2527,7 +2527,7 @@ pub enum YamlAt {
 }
 
 impl YamlAt {
-    /// Kiri's own words for an error in another file.
+    /// Hangar's own words for an error in another file.
     fn text(&self) -> String {
         match self {
             YamlAt::Top(n) => format!("{YAML_ERR}{n}"),
@@ -2547,9 +2547,9 @@ impl YamlAt {
 }
 
 /// Why `config` can't read a file: the text, and where a YAML error is.
-/// `key` is set only by Kiri, for its own words ([`CfgErr::own`]): text a
+/// `key` is set only by Hangar, for its own words ([`CfgErr::own`]): text a
 /// process said is never keyed. `by_name`: Compose can't list the file's
-/// variables, so Kiri reads nothing of it and manages it by name.
+/// variables, so Hangar reads nothing of it and manages it by name.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CfgErr {
     pub text: String,
@@ -2559,13 +2559,13 @@ pub struct CfgErr {
 }
 
 impl CfgErr {
-    /// Kiri's own words, with the page's key for them.
+    /// Hangar's own words, with the page's key for them.
     fn own(text: impl Into<String>) -> Self {
         let text = text.into();
         CfgErr { key: error_key(&text), text, ..CfgErr::default() }
     }
 
-    /// A file Kiri manages by name only ([`BY_NAME`]).
+    /// A file Hangar manages by name only ([`BY_NAME`]).
     fn by_name() -> Self {
         CfgErr { by_name: true, ..CfgErr::own(BY_NAME) }
     }
@@ -2641,8 +2641,8 @@ fn relative(dir: &Path, path: &Path) -> String {
     out.to_string_lossy().replace('\\', "/")
 }
 
-/// What Kiri says of a file Compose rejects with its real values only.
-pub const REAL_ERR: &str = "Compose rejects this file with its real values. Kiri can't show why with secrets hidden.";
+/// What Hangar says of a file Compose rejects with its real values only.
+pub const REAL_ERR: &str = "Compose rejects this file with its real values. Hangar can't show why with secrets hidden.";
 /// … when the file requires a secret-named variable: the start, then the variables.
 pub const REQ_ERR: &str = "Compose rejects this file. A required variable may not be set: ";
 /// … when Compose can't list the variables and the file isn't YAML: the start, then the line.
@@ -2724,16 +2724,16 @@ fn config_of(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String], st
     }
 }
 
-/// What Kiri says of a project it manages by name: Compose can't list
-/// its file's variables, so Kiri reads nothing of the file ([`Unlisted`]).
-pub const BY_NAME: &str = "Kiri can't check this file's variables, so it manages this project by name. Apply changes from a terminal.";
+/// What Hangar says of a project it manages by name: Compose can't list
+/// its file's variables, so Hangar reads nothing of the file ([`Unlisted`]).
+pub const BY_NAME: &str = "Hangar can't check this file's variables, so it manages this project by name. Apply changes from a terminal.";
 /// … beside it while the project has containers: their names are Docker's.
 pub const NAMES_SHOWN: &str = "Names Docker shows may contain secret values.";
 
 /// On a reading the stand-ins couldn't make though the real values can:
 /// the variables to name ([`config`]); empty when Compose couldn't list them.
 const UNCHECKED: &str = "x-kiri-unchecked";
-/// On a service only the real values give: its name is all Kiri shows.
+/// On a service only the real values give: its name is all Hangar shows.
 const HIDDEN: &str = "x-kiri-hidden";
 
 /// The last reading the stand-ins gave, per project and profiles.
@@ -2747,7 +2747,7 @@ fn by_name_note() -> Value {
 /// What the window says of a reading marked [`UNCHECKED`] (and its key).
 fn unchecked_note(m: &Value) -> Option<Value> {
     let name = m[UNCHECKED].as_str()?;
-    Some(json!({"text": format!("Kiri can't check this file with {name} hidden. Compose accepts it, so Apply still works."), "errkey": "hiddenCheck", "errargs": {"name": name}}))
+    Some(json!({"text": format!("Hangar can't check this file with {name} hidden. Compose accepts it, so Apply still works."), "errkey": "hiddenCheck", "errargs": {"name": name}}))
 }
 
 /// The variables (`${NAME}`) of `stands` used in a field Docker shows as a
@@ -3100,7 +3100,7 @@ pub fn fill_plain(v: &str, vars: &[(String, String)]) -> Option<String> {
 struct Reading {
     stamp: Stamp,
     at: std::time::Instant,
-    /// Compose couldn't list the variables ([`config_state`]): files Kiri can't find may change it.
+    /// Compose couldn't list the variables ([`config_state`]): files Hangar can't find may change it.
     loose: bool,
     read: Result<Value, CfgErr>,
     /// The variables in the file's own `name:` ([`own_name_vars`]), once asked for.
@@ -3110,7 +3110,7 @@ type Readings = HashMap<String, Reading>;
 static READ: LazyLock<Mutex<Readings>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// How long a reading by name is kept while the top file stays: its stamp
-/// can't cover a file Kiri can't find (`include: - ${SUBDIR:-sub}/compose.yaml`).
+/// can't cover a file Hangar can't find (`include: - ${SUBDIR:-sub}/compose.yaml`).
 const BY_NAME_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Every reading of project `name` read again on the next ask (after an Apply).
@@ -3252,7 +3252,7 @@ pub struct Step {
     /// "add", "chg", "start", "rm" or "same".
     pub act: &'static str,
     /// What changed: image, ports, environment, volumes, depends_on, build,
-    /// settings; or outside (the file changed since it started, not by Kiri),
+    /// settings; or outside (the file changed since it started, not by Hangar),
     /// pulled (its image name points at a newer image).
     pub what: Vec<&'static str>,
     pub image: (String, String),
@@ -3265,7 +3265,7 @@ pub struct Running {
     pub hash: String,
     /// The image ID the container was made from (com.docker.compose.image, else its ImageID).
     pub image_id: String,
-    /// The image ID its image name points at now, when Kiri has the image.
+    /// The image ID its image name points at now, when Hangar has the image.
     pub image_now: Option<String>,
     pub running: bool,
     pub image: String,
@@ -3277,7 +3277,7 @@ pub struct Running {
 /// recreated; one with no container is created; a stopped one is started;
 /// containers of services the draft no longer has are removed (their volumes
 /// stay). What changed is read off the saved file; a change that isn't there
-/// was made to the file outside Kiri since the service started.
+/// was made to the file outside Hangar since the service started.
 ///
 /// The image a container runs (`from`) is Docker's name for it, shown as
 /// Docker has it.
@@ -3816,7 +3816,7 @@ pub fn plan_event(cli: Cli, store: Store, name: &str, draft: &str, seq: &Value) 
     let (mut hider, mut vars) = (Hider::default(), Vec::new());
     let r = (|| {
         let containers = client::get_background("/containers/json?all=1").map_err(|e| CfgErr::own(e.to_string()))?;
-        let p = all_projects(&containers, store).into_iter().find(|p| p.name == name).ok_or_else(|| CfgErr::own(format!("no Compose project {name} on Kiri")))?;
+        let p = all_projects(&containers, store).into_iter().find(|p| p.name == name).ok_or_else(|| CfgErr::own(format!("no Compose project {name} on Hangar")))?;
         let p = checked(p, store).map_err(CfgErr::own)?;
         // Managed by name: no plan, and nothing of the draft is read.
         if saved_reading(cli, &p, &[], false).read.is_err_and(|e| e.by_name) {
@@ -3910,7 +3910,7 @@ pub const READ_ONLY: &str = "The compose file is read-only";
 pub struct Changed;
 impl std::fmt::Display for Changed {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("The file changed outside Kiri")
+        f.write_str("The file changed outside Hangar")
     }
 }
 impl std::error::Error for Changed {}
@@ -4208,11 +4208,11 @@ impl Drop for Applying {
 /// saved over it, unless it has changed since (then it says so).
 pub fn restore(name: &str, store: Store) -> Result<(), String> {
     let p = find_checked(name, store)?;
-    let (file, bytes, wrote) = BEFORE.lock().unwrap_or_else(|e| e.into_inner()).get(name).cloned().ok_or("Kiri has nothing to put back")?;
+    let (file, bytes, wrote) = BEFORE.lock().unwrap_or_else(|e| e.into_inner()).get(name).cloned().ok_or("Hangar has nothing to put back")?;
     if !same_file_path(Path::new(&file), Path::new(&p.files[0])) {
         return Err(NO_FILE.into());
     }
-    write_over(Path::new(&file), &bytes, &wrote).map_err(|e| if changed(&e) { "The file changed outside Kiri since Apply saved it".to_owned() } else { e.to_string() })?;
+    write_over(Path::new(&file), &bytes, &wrote).map_err(|e| if changed(&e) { "The file changed outside Hangar since Apply saved it".to_owned() } else { e.to_string() })?;
     BEFORE.lock().unwrap_or_else(|e| e.into_inner()).remove(name);
     Ok(())
 }
@@ -4268,7 +4268,7 @@ pub fn apply(cli: Cli, store: Store, name: &str, draft: &str, base: Option<&str>
         emit(ev.to_string())
     };
     let stopped = |saved: bool, changed: &[String], hash: Option<&str>| emit(own_event(json!({"type": "composeapply", "name": name, "done": true, "ok": false, "cancelled": true, "changed": changed, "saved": saved, "hash": hash}), "Apply cancelled"));
-    let conflict = |now: &str| emit(own_event(json!({"type": "composeapply", "name": name, "done": true, "ok": false, "conflict": true, "hash": now}), "The file changed outside Kiri"));
+    let conflict = |now: &str| emit(own_event(json!({"type": "composeapply", "name": name, "done": true, "ok": false, "conflict": true, "hash": now}), "The file changed outside Hangar"));
     let own = |e: &str| Some(Fault::Own(e.to_owned()));
     let p = match find_checked(name, store) {
         Ok(p) => p,
@@ -5165,7 +5165,7 @@ mod live {
         // Changed outside Kiri since the draft was made: nothing is saved.
         let outside = format!("{text}# changed outside\n");
         std::fs::write(&file, &outside).unwrap();
-        apply(cli, st, n, &format!("{text}# Kiri's edit\n"), Some(&hash), em);
+        apply(cli, st, n, &format!("{text}# Hangar's edit\n"), Some(&hash), em);
         assert_eq!((last()["conflict"].clone(), last()["ok"].clone()), (json!(true), json!(false)), "{}", last());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), outside, "the outside change stays");
 
@@ -6521,21 +6521,21 @@ mod tests {
     #[test]
     fn kiris_own_errors_carry_a_key_for_the_page() {
         let k = error_key;
-        assert_eq!(k("The file changed outside Kiri since Apply saved it"), Some(("changedSinceApply", json!({}))));
-        assert_eq!(k("The file changed outside Kiri"), Some(("changed", json!({}))));
-        assert_eq!(k("Kiri has nothing to put back"), Some(("nothingToRestore", json!({}))));
+        assert_eq!(k("The file changed outside Hangar since Apply saved it"), Some(("changedSinceApply", json!({}))));
+        assert_eq!(k("The file changed outside Hangar"), Some(("changed", json!({}))));
+        assert_eq!(k("Hangar has nothing to put back"), Some(("nothingToRestore", json!({}))));
         assert_eq!(k("pick a .yaml or .yml compose file"), Some(("notCompose", json!({}))));
-        assert_eq!(k("no Compose project shop on Kiri"), Some(("noProject", json!({"name": "shop"}))));
+        assert_eq!(k("no Compose project shop on Hangar"), Some(("noProject", json!({"name": "shop"}))));
         assert_eq!(k("shop is already being applied"), Some(("busy", json!({"name": "shop"}))));
         assert_eq!(k("docker compose took longer than 30 seconds"), Some(("slow", json!({"secs": "30"}))));
         assert_eq!(k(READ_ONLY), Some(("readOnly", json!({}))));
         assert_eq!(k(&bad_env("/w/shop/.env")), Some(("badEnv", json!({"file": "/w/shop/.env"}))));
         // Compose's own words go as they are.
         assert_eq!(k("services.web additional properties 'x' not allowed"), None);
-        let ev: Value = serde_json::from_str(&own_event(json!({"type": "composerestored", "name": "shop"}), "Kiri has nothing to put back")).unwrap();
+        let ev: Value = serde_json::from_str(&own_event(json!({"type": "composerestored", "name": "shop"}), "Hangar has nothing to put back")).unwrap();
         assert_eq!(ev["errkey"], "nothingToRestore");
         // What a process said is never keyed, whatever it says.
-        for said in ["shop is already being applied", "Apply cancelled", "no Compose project x on Kiri", "docker compose took longer than 3 seconds", BY_NAME] {
+        for said in ["shop is already being applied", "Apply cancelled", "no Compose project x on Hangar", "docker compose took longer than 3 seconds", BY_NAME] {
             let mut ev = json!({"type": "composeaction"});
             Fault::Said(said.into()).put(&mut ev);
             assert!(ev["errkey"].is_null() && ev["error"] == said, "{ev}");
@@ -7293,7 +7293,7 @@ mod tests {
         assert_eq!(m[UNCHECKED], "${APP_SECRETS}");
         let note = unchecked_note(&m).unwrap();
         assert_eq!(note["errkey"], "hiddenCheck");
-        assert_eq!(note["text"], "Kiri can't check this file with ${APP_SECRETS} hidden. Compose accepts it, so Apply still works.");
+        assert_eq!(note["text"], "Hangar can't check this file with ${APP_SECRETS} hidden. Compose accepts it, so Apply still works.");
         // A reading that worked before stands for the file till one works again.
         config(dcli, &p, Some("services:\n  x:\n    image: alpine\n"), &[]).unwrap();
         let m = config(dcli, &p, Some("services:\n  x:\n    image: alpine\n    extends:\n      file: ${BASE_SECRET}\n      service: base\n"), &[]);

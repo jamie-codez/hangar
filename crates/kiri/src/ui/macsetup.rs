@@ -67,6 +67,6 @@ mod tests {
         assert_eq!(event(&login, &["login".into()])["complete"], true, "skipped");
         let context = [("context", "~/.docker: File exists".to_owned())];
         let c = event(&context, &["context".into()]);
-        assert_eq!((c["complete"].as_bool(), c["ready"].as_bool()), (Some(false), Some(false)), "docker can't reach Kiri: no skipping that");
+        assert_eq!((c["complete"].as_bool(), c["ready"].as_bool()), (Some(false), Some(false)), "docker can't reach Hangar: no skipping that");
     }
 }

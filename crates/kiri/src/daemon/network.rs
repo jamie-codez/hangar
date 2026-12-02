@@ -382,7 +382,7 @@ fn checked_options(options: serde_json::Value) -> Result<serde_json::Value, Stri
         }
         Some(name) => {
             return Err(format!(
-                "Kiri does not support the network option {BRIDGE_NAME_OPT} ({name}): Kiri names each network's bridge itself (kiri1, kiri2, …), and its firewall rules depend on those names. Create the network without it"
+                "Hangar does not support the network option {BRIDGE_NAME_OPT} ({name}): Hangar names each network's bridge itself (kiri1, kiri2, …), and its firewall rules depend on those names. Create the network without it"
             ));
         }
     }
@@ -504,7 +504,7 @@ fn parse_ipam6(c: &serde_json::Value, subnet: &str) -> Result<Ipam6, String> {
     let (net, prefix) = parse_cidr6(subnet, "subnet")?;
     // A network needs room for the gateway and at least one container.
     if !(1..=126).contains(&prefix) {
-        return Err(format!("invalid subnet {subnet}: Kiri supports IPv6 prefixes from /1 to /126"));
+        return Err(format!("invalid subnet {subnet}: Hangar supports IPv6 prefixes from /1 to /126"));
     }
     let inside = |ip: [u8; 16]| in_subnet6(ip, net, prefix);
     let ip_range = match field("IPRange") {
@@ -547,7 +547,7 @@ pub fn parse_ipam(v: &serde_json::Value) -> Result<Option<Ipam>, String> {
 pub fn parse_ipam_both(v: &serde_json::Value) -> Result<(Option<Ipam>, Option<Ipam6>), String> {
     match v["Driver"].as_str().unwrap_or("") {
         "" | "default" => {}
-        d => return Err(format!("Kiri supports only the default IPAM driver, not {d}")),
+        d => return Err(format!("Hangar supports only the default IPAM driver, not {d}")),
     }
     let configs = v["Config"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     let mut out: Option<Ipam> = None;
@@ -558,7 +558,7 @@ pub fn parse_ipam_both(v: &serde_json::Value) -> Result<(Option<Ipam>, Option<Ip
         if subnet.contains(':') {
             let parsed = parse_ipam6(c, &subnet)?;
             if out6.is_some() {
-                return Err("Kiri supports one IPv6 subnet per network".into());
+                return Err("Hangar supports one IPv6 subnet per network".into());
             }
             out6 = Some(parsed);
             continue;
@@ -571,10 +571,10 @@ pub fn parse_ipam_both(v: &serde_json::Value) -> Result<(Option<Ipam>, Option<Ip
         }
         let (net, prefix) = parse_cidr(&subnet, "subnet")?;
         if out.is_some() {
-            return Err("Kiri supports one IPv4 subnet per network".into());
+            return Err("Hangar supports one IPv4 subnet per network".into());
         }
         if prefix > 30 || prefix < 8 {
-            return Err(format!("invalid subnet {subnet}: Kiri supports prefixes from /8 to /30"));
+            return Err(format!("invalid subnet {subnet}: Hangar supports prefixes from /8 to /30"));
         }
         let inside = |ip: [u8; 4]| in_subnet(ip, net, prefix);
         let ip_range = match field("IPRange") {
@@ -1085,7 +1085,7 @@ pub(super) fn host_interface_ipv4() -> Vec<(String, std::net::Ipv4Addr)> {
     Vec::new()
 }
 
-/// The subnets this machine's interfaces have addresses on, outside Kiri's
+/// The subnets this machine's interfaces have addresses on, outside Hangar's
 /// bridges and loopback. An address stays on an interface whose route is
 /// gone (a `noprefixroute` one) or not yet there, so this catches what the
 /// routing table misses.
@@ -1117,8 +1117,8 @@ fn host_addrs() -> Vec<HostNet> {
     interface_networks(entries)
 }
 
-/// The network of each interface address, skipping Kiri's own bridges and
-/// loopback: a bridge Kiri made earlier is its own business, and
+/// The network of each interface address, skipping Hangar's own bridges and
+/// loopback: a bridge Hangar made earlier is its own business, and
 /// 127.0.0.0/8 never overlaps the pool.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn interface_networks(entries: Vec<(String, [u8; 4], [u8; 4])>) -> Vec<HostNet> {
@@ -1129,9 +1129,9 @@ fn interface_networks(entries: Vec<(String, [u8; 4], [u8; 4])>) -> Vec<HostNet> 
         .collect()
 }
 
-/// The host's own IPv6 routes, outside Kiri's bridges, the default route
+/// The host's own IPv6 routes, outside Hangar's bridges, the default route
 /// and link-local and multicast ones. Only a Linux host shares its routing
-/// table with Kiri.
+/// table with Hangar.
 #[cfg(target_os = "linux")]
 fn host_routes6() -> Vec<([u8; 16], u8)> {
     let text = std::fs::read_to_string("/proc/net/ipv6_route").unwrap_or_default();
@@ -1158,7 +1158,7 @@ fn host_routes6() -> Vec<([u8; 16], u8)> {
 /// The routes in `/proc/net/route`'s text that put the host on a subnet, as
 /// Docker reserves them since 23.0 (moby#42598): not one through a gateway
 /// (OpenVPN's 0.0.0.0/1 and 128.0.0.0/1), an unreachable or prohibit one, or
-/// one to 0.0.0.0 (the default route, a WireGuard 0.0.0.0/1). Kiri's own
+/// one to 0.0.0.0 (the default route, a WireGuard 0.0.0.0/1). Hangar's own
 /// bridges' routes are left out. A bridge with no carrier (Docker's docker0
 /// with no containers) keeps its route, marked linkdown: it is here too.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -1219,9 +1219,9 @@ mod tests {
         // A subnet too small for the arithmetic (a /0 could panic the size
         // shift; a /31 or /32 has no room for a gateway and a container) and
         // an ip-range outside the subnet are refused, as Docker does.
-        assert_eq!(bad(serde_json::json!({"Subnet": "0.0.0.0/0"})), "invalid subnet 0.0.0.0/0: Kiri supports prefixes from /8 to /30");
-        assert_eq!(bad(serde_json::json!({"Subnet": "10.5.0.0/31"})), "invalid subnet 10.5.0.0/31: Kiri supports prefixes from /8 to /30");
-        assert_eq!(bad(serde_json::json!({"Subnet": "10.5.0.0/32"})), "invalid subnet 10.5.0.0/32: Kiri supports prefixes from /8 to /30");
+        assert_eq!(bad(serde_json::json!({"Subnet": "0.0.0.0/0"})), "invalid subnet 0.0.0.0/0: Hangar supports prefixes from /8 to /30");
+        assert_eq!(bad(serde_json::json!({"Subnet": "10.5.0.0/31"})), "invalid subnet 10.5.0.0/31: Hangar supports prefixes from /8 to /30");
+        assert_eq!(bad(serde_json::json!({"Subnet": "10.5.0.0/32"})), "invalid subnet 10.5.0.0/32: Hangar supports prefixes from /8 to /30");
         assert!(bad(serde_json::json!({"Subnet": "10.5.0.0/24", "IPRange": "10.6.0.0/24"})).contains("parent subnet 10.5.0.0/24 does not contain ip-range"));
     }
 
@@ -1364,19 +1364,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// A bridge name of the user's own is refused: Kiri's firewall knows
+    /// A bridge name of the user's own is refused: Hangar's firewall knows
     /// its bridges by their `kiri` prefix. An empty one is Docker's unset;
-    /// one kept by an older Kiri is not shown in inspect.
+    /// one kept by an older Hangar is not shown in inspect.
     #[test]
     fn a_bridge_name_of_ones_own_is_refused_not_reported() {
         let (mut n, dir) = nets();
         let opts = |v: &str| Settings { options: serde_json::json!({BRIDGE_NAME_OPT: v, "com.docker.network.bridge.enable_ip_masquerade": "false"}), ..Default::default() };
         let e = n.create("isolated", opts("cp-isolated")).unwrap_err();
-        assert!(e.starts_with("Kiri does not support the network option com.docker.network.bridge.name (cp-isolated)"), "{e}");
+        assert!(e.starts_with("Hangar does not support the network option com.docker.network.bridge.name (cp-isolated)"), "{e}");
         assert!(n.find("isolated").is_none(), "nothing made");
         let made = n.create("isolated", opts("")).unwrap();
         assert_eq!(made.options, serde_json::json!({"com.docker.network.bridge.enable_ip_masquerade": "false"}));
-        // Inspect always names the bridge Kiri made, and never the user's name.
+        // Inspect always names the bridge Hangar made, and never the user's name.
         let mut shown = made.options.clone();
         shown[BRIDGE_NAME_OPT] = made.bridge.clone().into();
         let mut old = made.clone();

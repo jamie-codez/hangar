@@ -249,8 +249,8 @@ fn place_lights(window: &NSWindow) {
 }
 
 /// The brand icon, built in, so the Dock shows Kiri's logo even when the
-/// window is started from a terminal rather than from Kiri.app.
-const ICON_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/kiri-app-icon-512.png");
+/// window is started from a terminal rather than from Hangar.app.
+const ICON_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/hangar-app-icon-512.png");
 
 fn set_dock_icon(app: &NSApplication) {
     // Kiri Dev always runs from its bundle, whose icon has the DEV band.
@@ -268,7 +268,7 @@ fn set_dock_icon(app: &NSApplication) {
     }
 }
 
-const MENUBAR_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/kiri-menubar-template@2x.png");
+const MENUBAR_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/hangar-menubar-template@2x.png");
 
 /// Kiri in the menu bar: a template image (macOS tints it for light and dark
 /// menu bars) and a menu the delegate fills each time it opens.
@@ -903,12 +903,12 @@ impl AppDelegate {
             add(&tr("and {n} more…").replace("{n}", &(state.running.len() - 12).to_string()), Some(sel!(openWindow:)), "", 0);
         }
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        add(&tr("Open Kiri"), Some(sel!(openWindow:)), "o", 0);
+        add(&tr("Open Hangar"), Some(sel!(openWindow:)), "o", 0);
         add(&tr("Settings…"), Some(sel!(openSettings:)), ",", 0);
         add(&if matches!(state.vm, "Running" | "Asleep") { tr("Stop Linux VM") } else { tr("Start Linux VM") }, Some(sel!(toggleVm:)), "", 0);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         // SAFETY: standard menu item construction; terminate: goes to the app.
-        let quit = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(&tr("Quit Kiri")), Some(sel!(terminate:)), &NSString::from_str("q")) };
+        let quit = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &NSString::from_str(&tr("Quit Hangar")), Some(sel!(terminate:)), &NSString::from_str("q")) };
         menu.addItem(&quit);
     }
 }

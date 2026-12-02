@@ -135,7 +135,7 @@ fn clip(mut s: String) -> String {
 
 /// The docker CLI Kiri ships, on Kiri's own socket: the same engine as the rest of the page.
 fn docker(args: &[&str]) -> io::Result<String> {
-    let cli = client::docker_cli().ok_or_else(|| io::Error::other(tr("no docker CLI found (Kiri.app bundles one)")))?;
+    let cli = client::docker_cli().ok_or_else(|| io::Error::other(tr("no docker CLI found (Hangar.app bundles one)")))?;
     let out = Command::new(cli).env("DOCKER_HOST", format!("unix://{}", client::socket()?.display())).env_remove("DOCKER_CONTEXT").args(args).output()?;
     collect(out, args)
 }

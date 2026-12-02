@@ -523,7 +523,7 @@ fn start_daemon() -> io::Result<()> {
         return Err(io::Error::other(ro_msg));
     }
     if let Some(err) = start_err {
-        return Err(io::Error::other(format!("Kiri's engine did not start in WSL: {err}")));
+        return Err(io::Error::other(format!("Hangar's engine did not start in WSL: {err}")));
     }
     Err(io::Error::other("Kiri's engine did not start in WSL: run contrib\\windows\\kiri.ps1 to install it"))
 }
@@ -881,7 +881,7 @@ fn set_ports(id: &str, ports: Value) -> io::Result<()> {
 fn set_env(id: &str, env: Vec<String>) -> io::Result<()> {
     let r = client::request("POST", &format!("/kiri/containers/{id}/env"), Some(&json!({"env": env})))?;
     if r.status == 404 && !r.error().contains("No such container") {
-        return Err(io::Error::other("This engine can't change a container's environment yet: update Kiri's engine in WSL and try again."));
+        return Err(io::Error::other("This engine can't change a container's environment yet: update Hangar's engine in WSL and try again."));
     }
     expect_ok(Ok(r))?;
     let info = client::get(&format!("/containers/{id}/json"))?;
@@ -986,7 +986,7 @@ pub fn heal_docker_config(pipe: &str) {
         &dir,
         crate::dockerctx::WindowsRepairOpts {
             ours: crate::flavor::CONTEXT.get(),
-            description: "Kiri (WSL2)",
+            description: "Hangar (WSL2)",
             host: &host,
             plugins_dir: plugins.as_deref(),
             force_context_write: false,
@@ -1011,7 +1011,7 @@ pub fn heal_docker_config(pipe: &str) {
 pub fn use_kiri_context() -> io::Result<()> {
     let dir = crate::dockerctx::docker_dir().ok_or_else(|| io::Error::other("USERPROFILE is not set"))?;
     let ours = crate::flavor::CONTEXT.get();
-    crate::dockerctx::use_ours(&dir, &context_meta(&dir, ours), ours, "Kiri (WSL2)", &npipe_host(&crate::client::pipe()))
+    crate::dockerctx::use_ours(&dir, &context_meta(&dir, ours), ours, "Hangar (WSL2)", &npipe_host(&crate::client::pipe()))
 }
 
 /// The docker CLI on Kiri's context, without a console window, for Compose
@@ -1070,7 +1070,7 @@ fn use_context(name: &str) {
     let result = (|| -> io::Result<()> {
         let dir = crate::dockerctx::docker_dir().ok_or_else(|| io::Error::other("USERPROFILE is not set"))?;
         let ours = crate::flavor::CONTEXT.get();
-        crate::dockerctx::switch(&dir, &context_meta(&dir, name), name, ours, "Kiri (WSL2)", &npipe_host(&crate::client::pipe()))
+        crate::dockerctx::switch(&dir, &context_meta(&dir, name), name, ours, "Hangar (WSL2)", &npipe_host(&crate::client::pipe()))
     })();
     emit_docker_state();
     emit(json!({"type": "usedcontext", "name": name, "error": result.as_ref().err().map(|e| e.to_string())}).to_string());
@@ -1090,7 +1090,7 @@ fn domains_event() -> String {
 fn domains(on: bool) {
     let _ = std::thread::Builder::new().name("kiri-domains".into()).spawn(move || {
         if on && !crate::dns::serving() {
-            emit(notice("error", &tr("Another program holds 127.0.0.1:53, so Kiri cannot answer for <name>.kiri.local; containers stay at <name>.kiri.localhost")));
+            emit(notice("error", &tr("Another program holds 127.0.0.1:53, so Hangar cannot answer for <name>.kiri.local; containers stay at <name>.kiri.localhost")));
             emit(domains_event());
             return;
         }
@@ -1161,7 +1161,7 @@ pub fn prefs() -> Value {
 }
 
 /// Stops running containers and terminates Kiri's WSL distro when quitting
-/// with "Stop the engine when Kiri quits" on.
+/// with "Stop the engine when Hangar quits" on.
 pub fn stop() {
     sharing::close_all();
     let _ = match expect_ok(client::request("POST", "/kiri/stop", None)) {
@@ -1330,7 +1330,7 @@ mod tests {
         let info = super::client::mock_reply(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n{\"KiriStopped\":true}");
         assert_eq!(super::stopped(), Some(true));
         let req = String::from_utf8(info.lock().unwrap().clone()).unwrap();
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "stopped() must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "stopped() must mark background: {req}");
 
         let wake_wire = super::client::mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
         super::wake().unwrap();
@@ -1343,8 +1343,8 @@ mod tests {
         super::push_windows_proxy(serde_json::json!({"http": null, "https": null, "no_proxy": [], "pac": false}), |_| std::collections::HashMap::new());
         let get_req = String::from_utf8(proxy_get.lock().unwrap().clone()).unwrap();
         let put_req = String::from_utf8(proxy_put.lock().unwrap().clone()).unwrap();
-        assert!(get_req.starts_with("GET /kiri/proxy HTTP/1.1\r\n") && get_req.contains("\r\nX-Kiri-Background: 1\r\n"), "{get_req}");
-        assert!(put_req.starts_with("PUT /kiri/proxy/system HTTP/1.1\r\n") && put_req.contains("\r\nX-Kiri-Background: 1\r\n"), "{put_req}");
+        assert!(get_req.starts_with("GET /kiri/proxy HTTP/1.1\r\n") && get_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{get_req}");
+        assert!(put_req.starts_with("PUT /kiri/proxy/system HTTP/1.1\r\n") && put_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{put_req}");
     }
 
     #[test]
@@ -1503,7 +1503,7 @@ pub fn on_message(msg: &str) {
         "setvmnet" => {}
         "shellpath" => emit(json!({"type": "shellpath", "supported": false}).to_string()),
         "setshellpath" => {}
-        "uninstall" => emit(notice("error", &tr("Uninstall Kiri from Windows Settings → Apps"))),
+        "uninstall" => emit(notice("error", &tr("Uninstall Hangar from Windows Settings → Apps"))),
         // Config update can be done synchronously or off-thread.
         "usecontext" => {
             std::thread::spawn(move || use_context(&c.name));

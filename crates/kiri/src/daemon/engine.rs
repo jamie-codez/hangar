@@ -332,11 +332,11 @@ impl BalloonState {
 
 /// What a request that needs the VM gets while Kiri is stopped (Stop in
 /// the window, the tray or the menu bar): only Start ends that.
-pub const STOPPED: &str = "Kiri is stopped: run `kiri start`, or press Start in the Kiri window, to run containers again";
+pub const STOPPED: &str = "Hangar is stopped: run `kiri start`, or press Start in the Hangar window, to run containers again";
 /// What one gets while the daemon shuts down (WSL or Windows stopping it,
 /// a restart, an update): not a Stop, so nothing to press; the next
 /// command reaches the engine that comes up after it (#93).
-pub const SHUTTING: &str = "Kiri's engine is shutting down: run the command again in a moment";
+pub const SHUTTING: &str = "Hangar's engine is shutting down: run the command again in a moment";
 
 /// The file that keeps "stopped" across engine restarts.
 fn stopped_marker() -> Option<std::path::PathBuf> {
@@ -1435,7 +1435,7 @@ impl Damage {
         let dir = records.parent().map(|d| d.display().to_string()).unwrap_or_default();
         let mut m = Vec::new();
         if let Some(e) = &self.unsaved {
-            m.push(format!("The container list in {dir} is damaged and no copy of it could be kept ({e}), so changes to containers are not saved until Kiri can write to that folder."));
+            m.push(format!("The container list in {dir} is damaged and no copy of it could be kept ({e}), so changes to containers are not saved until Hangar can write to that folder."));
         }
         let copies = self.copies.iter().map(|c| c.display().to_string()).collect::<Vec<_>>().join(", ");
         match (self.copies.len(), self.unsaved.is_some()) {
@@ -1446,12 +1446,12 @@ impl Damage {
             (_, true) => m.push(format!("Copies of earlier damaged lists are kept at {copies}.")),
         }
         if let Some(e) = &self.unlistable {
-            m.push(format!("Kiri cannot list {dir} ({e}), so it cannot tell whether a damaged container list was kept there."));
+            m.push(format!("Hangar cannot list {dir} ({e}), so it cannot tell whether a damaged container list was kept there."));
         }
         if self.unsaved.is_some() || !self.copies.is_empty() {
             m.push("Containers missing from `docker ps -a` cannot be listed again, but their volumes are still there and their files and logs are kept on disk.".into());
         }
-        let refuses = "Kiri deletes nothing on its own, and refuses volume, image and network prunes and removals of volumes and images without --force";
+        let refuses = "Hangar deletes nothing on its own, and refuses volume, image and network prunes and removals of volumes and images without --force";
         let mut until = Vec::new();
         match self.copies.len() {
             0 => {}
@@ -1478,7 +1478,7 @@ fn image_damage_message(damage: &io::Result<Option<kiri_image::store::IndexDamag
     let d = match damage {
         Ok(None) => return None,
         Ok(Some(d)) => d,
-        Err(e) => return Some(format!("Kiri cannot read the image list in {} ({e}), so it cannot tell whether images are missing from it; it keeps every unpacked layer meanwhile.", root.display())),
+        Err(e) => return Some(format!("Hangar cannot read the image list in {} ({e}), so it cannot tell whether images are missing from it; it keeps every unpacked layer meanwhile.", root.display())),
     };
     let copies = d.copies.iter().map(|c| c.display().to_string()).collect::<Vec<_>>().join(", ");
     let (one, kept) = if d.copies.len() == 1 { ("a copy of it is", "the copy is") } else { ("copies are", "the copies are") };
@@ -1486,7 +1486,7 @@ fn image_damage_message(damage: &io::Result<Option<kiri_image::store::IndexDamag
         0 => "Every image it names is listed again.".to_owned(),
         n => format!("{n} image(s) it names are missing from `docker images`: {}. Pulled ones can be pulled again; built or committed ones are in the copy.", d.missing.join(", ")),
     };
-    Some(format!("The image list was damaged and repaired; {one} kept at {copies}. {missing} Kiri keeps every unpacked layer until {kept} removed."))
+    Some(format!("The image list was damaged and repaired; {one} kept at {copies}. {missing} Hangar keeps every unpacked layer until {kept} removed."))
 }
 
 /// Reads `containers.json`. One that does not parse is kept as a
@@ -2591,7 +2591,7 @@ impl Engine {
         if let Some(f) = stopped_marker() {
             let _ = std::fs::write(f, b"");
         }
-        crate::diag::info!("Kiri stopped: the VM stays off until Start");
+        crate::diag::info!("Hangar stopped: the VM stays off until Start");
         self.sleep_now()
     }
 
@@ -2599,7 +2599,7 @@ impl Engine {
     /// for `/kiri/wake`).
     pub fn unstop(&self) {
         if self.stopped.swap(false, std::sync::atomic::Ordering::SeqCst) {
-            crate::diag::info!("Kiri started");
+            crate::diag::info!("Hangar started");
         }
         if let Some(f) = stopped_marker() {
             let _ = std::fs::remove_file(f);
@@ -3191,12 +3191,12 @@ impl Engine {
         }
         match kiri_image::jsonfile::keep_copy(&self.records, &bytes) {
             Ok(copy) => {
-                crate::diag::warn!("the container list was changed outside Kiri: kept it as a copy before saving", copy = copy.display());
+                crate::diag::warn!("the container list was changed outside Hangar: kept it as a copy before saving", copy = copy.display());
                 self.records_damage.lock().unwrap_or_else(|e| e.into_inner()).copies.push(copy);
                 true
             }
             Err(e) => {
-                crate::diag::error!("container records not saved: the list was changed outside Kiri and no copy of it could be kept", file = self.records.display(), error = e);
+                crate::diag::error!("container records not saved: the list was changed outside Hangar and no copy of it could be kept", file = self.records.display(), error = e);
                 false
             }
         }
@@ -6727,7 +6727,7 @@ mod refusal_tests {
         assert!(shutting.contains("again"), "{shutting}");
         assert_eq!(super::boot_refusal(true, false), Some(super::STOPPED));
         assert_eq!(super::boot_refusal(true, true), Some(super::STOPPED));
-        assert!(super::STOPPED.starts_with("Kiri is stopped") && super::STOPPED.contains("`kiri start`"), "{}", super::STOPPED);
+        assert!(super::STOPPED.starts_with("Hangar is stopped") && super::STOPPED.contains("`kiri start`"), "{}", super::STOPPED);
     }
 }
 
@@ -8184,7 +8184,7 @@ mod vm_recovery_tests {
         }
         engine.stopped.store(false, std::sync::atomic::Ordering::SeqCst);
         let st = engine.lock();
-        assert_eq!(st.containers[&id].status, Status::Exited, "nothing starts while Kiri stops");
+        assert_eq!(st.containers[&id].status, Status::Exited, "nothing starts while Hangar stops");
         assert!(st.containers[&id].restart_pending, "the restart stays pending, for Start to bring back");
         drop(st);
         engine.parking.store(false, std::sync::atomic::Ordering::SeqCst);
@@ -8635,7 +8635,7 @@ mod records_tests {
         assert!(!m.contains("back"), "no advice to put a list back: {m}");
         let unsaved = Damage { unsaved: Some("Permission denied".into()), ..Default::default() };
         let m = unsaved.message(records).unwrap();
-        assert!(m.contains("changes to containers are not saved until Kiri can write to that folder") && m.contains("Permission denied") && m.contains("until a copy can be kept") && !m.contains("tidies up"), "{m}");
+        assert!(m.contains("changes to containers are not saved until Hangar can write to that folder") && m.contains("Permission denied") && m.contains("until a copy can be kept") && !m.contains("tidies up"), "{m}");
         let unlistable = Damage { unlistable: Some("Permission denied".into()), ..Default::default() };
         let m = unlistable.message(records).unwrap();
         assert!(m.contains("cannot list /s") && m.contains("until that folder can be listed and the engine itself is restarted") && !m.contains("cannot be listed again"), "{m}");
@@ -9428,7 +9428,7 @@ mod start_wait_tests {
     #[test]
     fn a_start_that_waited_does_not_run_after_a_stop() {
         // (halted at claim, halting now, vm gone) -> refuse
-        assert!(refuse_after_wait(false, true, false), "Kiri began to stop while it waited");
+        assert!(refuse_after_wait(false, true, false), "Hangar began to stop while it waited");
         assert!(refuse_after_wait(false, false, true), "the VM went");
         assert!(refuse_after_wait(true, true, true));
         assert!(!refuse_after_wait(false, false, false));

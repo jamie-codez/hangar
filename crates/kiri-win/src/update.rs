@@ -160,7 +160,7 @@ fn content_length(url: &str) -> Option<u64> {
 /// `cancel` stops the download.
 pub fn download(release: &Release, progress: &mut dyn FnMut(u64, Option<u64>), cancel: &AtomicBool) -> io::Result<()> {
     if !newer(&release.version, CURRENT) {
-        return Err(io::Error::other(format!("Kiri {} is not newer than this {CURRENT}", release.version)));
+        return Err(io::Error::other(format!("Hangar {} is not newer than this {CURRENT}", release.version)));
     }
     allowed_url(&release.url)?;
     let dir = stage_dir();
@@ -207,7 +207,7 @@ fn fetch_and_check(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, 
     }
     let got = std::fs::metadata(&part)?.len();
     if got > MAX_DOWNLOAD {
-        return Err(io::Error::other("the update is larger than any Kiri release"));
+        return Err(io::Error::other("the update is larger than any Hangar release"));
     }
     progress(got, Some(total.unwrap_or(got)));
     let sum = crate::setup::sha256(&part)?;
@@ -289,7 +289,7 @@ pub fn install_staged() -> io::Result<String> {
             .spawn()
     };
     spawn(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB).or_else(|_| spawn(CREATE_NO_WINDOW))?;
-    crate::serve::log(&format!("update: installing Kiri {version} after quit"));
+    crate::serve::log(&format!("update: installing Hangar {version} after quit"));
     Ok(version)
 }
 
@@ -297,7 +297,7 @@ pub fn install_staged() -> io::Result<String> {
 /// restarts the daemon (and the bridge, which serve restarts on the new
 /// binary). Running containers stop; those with a restart policy start again.
 pub fn restart_engine() -> io::Result<()> {
-    let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Kiri's Linux is not set up"))?;
+    let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Hangar's Linux is not set up"))?;
     // The pkill patterns spell "kiri" as "[k]iri": `sh -c` runs with this
     // whole script on its command line, and a plain pattern would match
     // that too and kill the shell before it starts the daemon again.
@@ -345,19 +345,19 @@ pub fn restart_engine() -> io::Result<()> {
 fn check(msi: &Path, promised: &str) -> io::Result<()> {
     let upgrade = msi_property(msi, "UpgradeCode")?;
     if !upgrade.trim().eq_ignore_ascii_case(UPGRADE_CODE) {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "the update is not a Kiri installer"));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "the update is not a Hangar installer"));
     }
     let template = msi_template(msi)?;
     if !platform_matches(&template, crate::win::BUILD_ARCH) {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Kiri for {}, not for this {} Kiri", template.split(';').next().unwrap_or("another platform"), crate::win::BUILD_ARCH)));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Hangar for {}, not for this {} Hangar", template.split(';').next().unwrap_or("another platform"), crate::win::BUILD_ARCH)));
     }
     let version = msi_property(msi, "ProductVersion")?;
     let (version, promised) = (version.trim(), promised.trim_start_matches('v'));
     if version != promised {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Kiri {version}, but the feed promised {promised}")));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Hangar {version}, but the feed promised {promised}")));
     }
     if !newer(version, CURRENT) {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Kiri {version}, which is not newer than this {CURRENT}")));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Hangar {version}, which is not newer than this {CURRENT}")));
     }
     Ok(())
 }
@@ -516,7 +516,7 @@ fn feed_check(manual: bool) {
         // updated from the feed: it would "update" back to its release.
         if CURRENT.contains("-dev") {
             if manual {
-                emit(notice("ok", &trf("Kiri {version} is a test build: it doesn't update itself", &[("version", &CURRENT)])));
+                emit(notice("ok", &trf("Hangar {version} is a test build: it doesn't update itself", &[("version", &CURRENT)])));
             }
             update_state("test", None, None);
             return;
@@ -537,7 +537,7 @@ fn feed_check(manual: bool) {
             Ok(_) => {
                 update_state("uptodate", None, None);
                 if manual {
-                    emit(notice("ok", &trf("Kiri {version} is the newest version", &[("version", &CURRENT)])));
+                    emit(notice("ok", &trf("Hangar {version} is the newest version", &[("version", &CURRENT)])));
                 }
             }
             Err(e) => {
@@ -614,7 +614,7 @@ pub fn sync_engine() -> io::Result<bool> {
     if !dir().join("kiri").is_file() || !dir().join("kiri-init").is_file() {
         return Ok(false); // a development build run from elsewhere
     }
-    let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Kiri's Linux is not set up"))?;
+    let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Hangar's Linux is not set up"))?;
     let script = crate::wslsync::sync_script(&dir(), "", distro == crate::setup::KIRI_DISTRO);
     let mut cmd = crate::win::tool("wsl.exe");
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
@@ -704,7 +704,7 @@ pub fn catch_up_engine() {
         engine_version,
         |v| newer(CURRENT, v),
         |v| {
-            crate::serve::log(&format!("update: the engine runs {v}, this Kiri is {CURRENT}; restarting it"));
+            crate::serve::log(&format!("update: the engine runs {v}, this Hangar is {CURRENT}; restarting it"));
             emit(json!({"type": "state", "state": "booting"}).to_string());
             restart_and_report();
         },

@@ -174,7 +174,7 @@ fn windows_version() -> String {
 
 /// The report: versions, storage health, the container list if asked, and both logs.
 fn report_text(containers: bool) -> String {
-    let mut out = format!("Kiri for Windows {}\n{}\n{}\n", env!("CARGO_PKG_VERSION"), windows_version(), std::env::consts::ARCH);
+    let mut out = format!("Hangar for Windows {}\n{}\n{}\n", env!("CARGO_PKG_VERSION"), windows_version(), std::env::consts::ARCH);
     let storage_ro = crate::client::get_quick("/info")
         .ok()
         .and_then(|i| i["KiriStorageReadOnly"].as_str().map(str::to_owned))
@@ -211,7 +211,7 @@ fn save_report(text: &str) -> io::Result<PathBuf> {
     let desktop = PathBuf::from(home).join("Desktop");
     let secs = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let t = time::rfc3339(UNIX_EPOCH + Duration::from_secs(secs));
-    let path = desktop.join(format!("Kiri report {} {}.txt", &t[..10], t[11..19].replace(':', "")));
+    let path = desktop.join(format!("Hangar report {} {}.txt", &t[..10], t[11..19].replace(':', "")));
     std::fs::write(&path, text)?;
     Ok(path)
 }
@@ -273,9 +273,9 @@ fn send_report(text: &str) -> io::Result<String> {
             .as_str()
             .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
             .map(str::to_owned)
-            .ok_or_else(|| io::Error::other("Kiri Cloud took the report but sent back no id")),
-        429 => Err(io::Error::other(format!("Kiri Cloud is taking no more reports for now (429){why}; try again later"))),
-        _ => Err(io::Error::other(format!("Kiri Cloud answered {status}{why}"))),
+            .ok_or_else(|| io::Error::other("Hangar Cloud took the report but sent back no id")),
+        429 => Err(io::Error::other(format!("Hangar Cloud is taking no more reports for now (429){why}; try again later"))),
+        _ => Err(io::Error::other(format!("Hangar Cloud answered {status}{why}"))),
     }
 }
 

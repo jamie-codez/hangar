@@ -799,7 +799,7 @@ mod tests {
         assert_eq!(b.file_name().unwrap(), "1792800000-daemon-1.txt");
         let text = crash_text(t, "kiri-api", "src/x.rs:1:2", "boom", "0: main");
         assert!(text.contains("Message:  boom") && text.contains("Thread:   kiri-api") && text.contains("Backtrace:\n0: main"), "{text}");
-        assert!(text.contains(&format!("Version:  Kiri {}", env!("CARGO_PKG_VERSION"))));
+        assert!(text.contains(&format!("Version:  Hangar {}", env!("CARGO_PKG_VERSION"))));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

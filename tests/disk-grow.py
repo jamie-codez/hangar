@@ -38,7 +38,7 @@ def main():
         binary = contents / "MacOS/kiri"
         shutil.copy2(args.binary.resolve(), binary)
         (contents / "Info.plist").write_bytes(plistlib.dumps({
-            "CFBundleIdentifier": "dev.kiri.app." + feature,
+            "CFBundleIdentifier": "dev.hangar.app." + feature,
             "CFBundleExecutable": "kiri",
         }))
         socket = work / "docker.sock"

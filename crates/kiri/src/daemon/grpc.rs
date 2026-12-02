@@ -1068,7 +1068,7 @@ fn rewrite_exporter(
     let orig_name = exp.attrs.iter().rev().find(|(k, _)| k == "name").map(|(_, v)| v.clone()).unwrap_or_default();
     let target_tags = parse_export_tags(&orig_name)?;
     let endpoint = mirror::upload_endpoint(engine, host_net)
-        .ok_or_else(|| io::Error::other("Kiri's build image mirror is not running"))?;
+        .ok_or_else(|| io::Error::other("Hangar's build image mirror is not running"))?;
     let mirror_ref = if let Some(existing) = load_state.as_mut() {
         existing.session.add_tags(target_tags);
         if !orig_name.is_empty() {

@@ -3,7 +3,7 @@
 //!
 //! - a `kiri` docker context (`--use` also makes it the current one)
 //! - a LaunchAgent that starts `kiri daemon` at login (`--no-agent` skips it)
-//! - the app's bundled `docker`, Compose and buildx, when run from Kiri.app
+//! - the app's bundled `docker`, Compose and buildx, when run from Hangar.app
 //! - `docker` and `kiri` in `~/.kiri/bin`, which a marked line in the shell
 //!   profiles (zsh's, bash's, and fish's if used) adds to the end of PATH
 //!   once (`--no-profiles` skips the profile edits and takes back any Kiri
@@ -65,14 +65,14 @@ fn context_dir(name: &str) -> io::Result<PathBuf> {
     Ok(docker_dir()?.join("contexts/meta").join(digest.trim_start_matches("sha256:")))
 }
 
-/// Kiri.app's `Contents`, when this binary runs from the app.
+/// Hangar.app's `Contents`, when this binary runs from the app.
 fn bundle_contents() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
     let contents = exe.parent()?.parent()?.to_path_buf();
     contents.join("Info.plist").is_file().then_some(contents)
 }
 
-/// Whether this process is Kiri.app being opened from Finder or the Dock:
+/// Whether this process is Hangar.app being opened from Finder or the Dock:
 /// the app's binary, started by launchd (LaunchServices), not from a shell,
 /// where running it bare must not change anything.
 pub fn launched_from_app() -> bool {
@@ -87,7 +87,7 @@ pub fn launched_from_app() -> bool {
 /// errors. Without the login item, the window starts the engine itself
 /// (update::start_engine).
 pub fn first_launch() {
-    let set_up = agent_plist().and_then(|p| Ok(p.is_file() && agent_runs_this()?)).map_err(step("checking how Kiri starts at login"));
+    let set_up = agent_plist().and_then(|p| Ok(p.is_file() && agent_runs_this()?)).map_err(step("checking how Hangar starts at login"));
     // Not knowing is not set up: the steps run, and say what failed.
     let set_up = set_up.unwrap_or_else(|e| {
         crate::diag::warn!("setup step failed", step = "check", error = e);
@@ -192,11 +192,11 @@ pub fn run(args: &[String]) -> io::Result<()> {
         return uninstall();
     }
     if flag("--domains") {
-        return if dev() { Err(io::Error::other(format!("*.kiri.local belongs to the installed Kiri, not {}", crate::flavor::APP))) } else { domains() };
+        return if dev() { Err(io::Error::other(format!("*.kiri.local belongs to the installed Hangar, not {}", crate::flavor::APP))) } else { domains() };
     }
     if flag("--docker-socket") {
         if dev() {
-            return Err(io::Error::other(format!("/var/run/docker.sock belongs to the installed Kiri, not {}", crate::flavor::APP)));
+            return Err(io::Error::other(format!("/var/run/docker.sock belongs to the installed Hangar, not {}", crate::flavor::APP)));
         }
         let result = docker_socket();
         println!("{}", docker_socket_fallback(&crate::daemon::socket_path()?));
@@ -210,7 +210,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
         let mut cfg = read_json(&path).map_err(step("making kiri docker's current context"))?;
         cfg["currentContext"] = CONTEXT.get().into();
         write_json(&path, &cfg).map_err(step("making kiri docker's current context"))?;
-        println!("docker now uses Kiri by default (`docker context use default` to switch back)");
+        println!("docker now uses Hangar by default (`docker context use default` to switch back)");
     }
     if !dev() {
         let h = home().map_err(step("setting up the kiri and docker commands"))?;
@@ -228,11 +228,11 @@ pub fn run(args: &[String]) -> io::Result<()> {
     }
     match builder() {
         Ok(true) => match crate::buildwith::places().map(|p| p.saved()) {
-            Ok(Some(crate::buildwith::With::Kiri)) => println!("docker build uses BuildKit in Kiri (builder `{BUILDER}`)"),
-            _ => println!("docker build follows docker's context, and builds on Kiri when docker uses Kiri (`kiri build-with kiri` sends every build to Kiri)"),
+            Ok(Some(crate::buildwith::With::Kiri)) => println!("docker build uses BuildKit in Hangar (builder `{BUILDER}`)"),
+            _ => println!("docker build follows docker's context, and builds on Hangar when docker uses Hangar (`kiri build-with kiri` sends every build to Hangar)"),
         },
         Ok(false) => {}
-        Err(e) => println!("docker build: the `{BUILDER}` builder comes later ({e}); the window makes it once Kiri is running"),
+        Err(e) => println!("docker build: the `{BUILDER}` builder comes later ({e}); the window makes it once Hangar is running"),
     }
     if !flag("--no-domains") && !dev() {
         // domains() asks for /var/run/docker.sock with the same password;
@@ -261,16 +261,16 @@ pub fn domains() -> io::Result<()> {
         return Ok(());
     }
     let tmp = std::env::temp_dir().join(format!("kiri-resolver-{}", std::process::id()));
-    std::fs::write(&tmp, format!("# Kiri: container names (kiri setup --uninstall removes this)\nnameserver 127.0.0.1\nport {}\n", dns::PORT))?;
+    std::fs::write(&tmp, format!("# Hangar: container names (kiri setup --uninstall removes this)\nnameserver 127.0.0.1\nport {}\n", dns::PORT))?;
     // /var/run/docker.sock with the same password, when it is free. Its
     // failing must not undo the names: how it went is read back after.
     let link = docker_socket_script()?;
     let (command, why) = match &link {
         Some(l) => (
             format!("mkdir -p /etc/resolver && cp '{}' {} && chmod 644 {} && ({l} || true)", tmp.display(), dns::RESOLVER, dns::RESOLVER),
-            "Kiri wants to give your containers names like myapp.kiri.local, and to answer at /var/run/docker.sock for tools that look for Docker there.",
+            "Hangar wants to give your containers names like myapp.kiri.local, and to answer at /var/run/docker.sock for tools that look for Docker there.",
         ),
-        None => (format!("mkdir -p /etc/resolver && cp '{}' {} && chmod 644 {}", tmp.display(), dns::RESOLVER, dns::RESOLVER), "Kiri wants to give your containers names like myapp.kiri.local."),
+        None => (format!("mkdir -p /etc/resolver && cp '{}' {} && chmod 644 {}", tmp.display(), dns::RESOLVER, dns::RESOLVER), "Hangar wants to give your containers names like myapp.kiri.local."),
     };
     let result = as_admin(&command, why);
     let _ = std::fs::remove_file(&tmp);
@@ -382,7 +382,7 @@ fn docker_socket_script() -> io::Result<Option<LinkScript>> {
 /// (macOS asks for the password).
 pub fn docker_socket() -> io::Result<()> {
     let Some(l) = docker_socket_script()? else { return Ok(()) };
-    let result = as_admin(&l.command, "Kiri wants to answer at /var/run/docker.sock, for tools that look for Docker there.");
+    let result = as_admin(&l.command, "Hangar wants to answer at /var/run/docker.sock, for tools that look for Docker there.");
     let _ = std::fs::remove_file(&l.tmp);
     result
 }
@@ -394,22 +394,22 @@ fn docker_socket_fallback(ours: &Path) -> String {
     match docker_sock_at_ours(ours) {
         Endpoint::Kiri => {
             let _ = testcontainers(ours, false);
-            format!("{DOCKER_SOCK} → Kiri (docker-py, Testcontainers and other tools that ignore docker contexts)")
+            format!("{DOCKER_SOCK} → Hangar (docker-py, Testcontainers and other tools that ignore docker contexts)")
         }
         Endpoint::Taken(t) => {
             let _ = testcontainers(ours, false);
-            format!("{DOCKER_SOCK} is another engine's ({t}) and stays so; DOCKER_HOST=unix://{} points a tool at Kiri", ours.display())
+            format!("{DOCKER_SOCK} is another engine's ({t}) and stays so; DOCKER_HOST=unix://{} points a tool at Hangar", ours.display())
         }
         Endpoint::Free => match testcontainers(ours, true) {
-            Ok(true) => format!("{DOCKER_SOCK} is not Kiri's yet (`kiri setup --docker-socket` asks for the password); Testcontainers finds Kiri through ~/.testcontainers.properties"),
-            _ => format!("{DOCKER_SOCK} is not Kiri's yet (`kiri setup --docker-socket` asks for the password); until then DOCKER_HOST=unix://{} points a tool at Kiri", ours.display()),
+            Ok(true) => format!("{DOCKER_SOCK} is not Hangar's yet (`kiri setup --docker-socket` asks for the password); Testcontainers finds Hangar through ~/.testcontainers.properties"),
+            _ => format!("{DOCKER_SOCK} is not Hangar's yet (`kiri setup --docker-socket` asks for the password); until then DOCKER_HOST=unix://{} points a tool at Hangar", ours.display()),
         },
     }
 }
 
 /// The first line of the `~/.testcontainers.properties` Kiri writes: only a
 /// file that starts with it is Kiri's to change or remove.
-const TESTCONTAINERS_MARK: &str = "# Written by Kiri while /var/run/docker.sock is not Kiri's (kiri setup --uninstall removes it)";
+const TESTCONTAINERS_MARK: &str = "# Written by Hangar while /var/run/docker.sock is not Hangar's (kiri setup --uninstall removes it)";
 
 fn testcontainers_text(ours: &Path) -> String {
     format!("{TESTCONTAINERS_MARK}\ndocker.host=unix://{}\n", ours.display())
@@ -471,7 +471,7 @@ fn remove_docker_socket() -> io::Result<()> {
     if linked {
         command.push_str(&format!("; [ \"$(readlink {DOCKER_SOCK})\" = {} ] && rm -f {DOCKER_SOCK}; true", sh_quote(&ours.to_string_lossy())));
     }
-    as_admin(&command, "Kiri wants to remove its /var/run/docker.sock.")?;
+    as_admin(&command, "Hangar wants to remove its /var/run/docker.sock.")?;
     println!("removed {DOCKER_SOCK}");
     Ok(())
 }
@@ -482,14 +482,14 @@ pub fn remove_domains() -> io::Result<()> {
     if !Path::new(resolver).exists() {
         return Ok(());
     }
-    as_admin(&format!("rm -f {resolver}"), "Kiri wants to remove its *.kiri.local names.")?;
+    as_admin(&format!("rm -f {resolver}"), "Hangar wants to remove its *.kiri.local names.")?;
     println!("removed *.kiri.local");
     Ok(())
 }
 
 /// Runs a shell command as root through macOS's own password prompt. The
 /// script runs in this process, not through `osascript`, so the prompt says
-/// "Kiri wants to make changes". AppleScript belongs on the main thread: the
+/// "Hangar wants to make changes". AppleScript belongs on the main thread: the
 /// window's workers hand it there, and the CLI is already on it.
 pub(crate) fn as_admin(command: &str, why: &str) -> io::Result<()> {
     let script = format!("do shell script \"{}\" with prompt \"{}\" with administrator privileges", command.replace('"', "\\\""), why.replace('"', "\\\""));
@@ -584,7 +584,7 @@ pub fn use_context(name: &str) -> io::Result<()> {
 /// Links `kiri` and the app's `docker` into `~/.kiri/bin`, puts that
 /// directory on PATH, and adds docker's plugins (Compose, buildx) to the
 /// CLI's plugin search path. An existing `docker` on PATH is left alone.
-/// The docker CLI, Compose and buildx are bundled in Kiri.app, or in Kiri
+/// The docker CLI, Compose and buildx are bundled in Hangar.app, or in Kiri
 /// Lite downloaded to tools::dir() (nothing yet if not downloaded); `kiri`
 /// is linked either way.
 fn bundled_cli(contents: &Path) -> io::Result<()> {
@@ -682,7 +682,7 @@ fn system_link(kiri: &Path, app_kiri: &Path) {
 }
 
 fn system_link_at(link: &Path, kiri: &Path, app_kiri: &Path) {
-    // Missing, or a link an older Kiri left (to a Kiri.app or ~/.kiri/bin
+    // Missing, or a link an older Kiri left (to a Hangar.app or ~/.kiri/bin
     // that moved, or to nothing): made again to this one. If Homebrew's cask
     // already linked `/usr/local/bin/kiri` directly to `app_kiri`, keep
     // Homebrew's link so `brew uninstall` owns it (#733).
@@ -739,7 +739,7 @@ fn regex_escape(s: &str) -> String {
 }
 
 /// The marked lines Kiri adds to shell profiles, and removes on uninstall.
-const PROFILE_MARK: &str = "# Added by Kiri: its docker and kiri commands (kiri setup --uninstall removes this)";
+const PROFILE_MARK: &str = "# Added by Hangar: its docker and kiri commands (kiri setup --uninstall removes this)";
 
 /// Adds `~/.kiri/bin` to the end of PATH once, however many of the
 /// profiles a shell reads. Plain sh, for zsh and bash alike.
@@ -938,7 +938,7 @@ fn default_context() -> io::Result<()> {
     }
     cfg["currentContext"] = CONTEXT.get().into();
     write_json(&path, &cfg)?;
-    println!("docker uses Kiri by default (no other Docker engine on this Mac)");
+    println!("docker uses Hangar by default (no other Docker engine on this Mac)");
     Ok(())
 }
 
@@ -1167,7 +1167,7 @@ fn uninstall() -> io::Result<()> {
     // `get_mut`: indexing would add the key to a config that lacks it.
     if let Some(dirs) = cfg.get_mut("cliPluginsExtraDirs").and_then(Value::as_array_mut) {
         let before = dirs.len();
-        dirs.retain(|d| !d.as_str().is_some_and(|s| s.contains("Kiri.app/Contents/Resources/bin")));
+        dirs.retain(|d| !d.as_str().is_some_and(|s| s.contains("Hangar.app/Contents/Resources/bin")));
         changed |= dirs.len() != before;
     }
     if changed {
@@ -1205,7 +1205,7 @@ fn uninstall() -> io::Result<()> {
     if let Err(e) = remove_docker_socket() {
         println!("could not remove {DOCKER_SOCK} ({e})");
     }
-    println!("Kiri's data stays in ~/Library/Application Support/Kiri; delete it to remove images and volumes too");
+    println!("Hangar's data stays in ~/Library/Application Support/Hangar; delete it to remove images and volumes too");
     Ok(())
 }
 
@@ -1230,8 +1230,8 @@ mod tests {
     #[test]
     fn plugin_folders_follow_the_data_folder() {
         use std::path::Path;
-        let (old, new) = (Path::new("/Users/u/Library/Application Support/Kiri"), Path::new("/Volumes/External/kiri"));
-        let mut cfg = serde_json::json!({"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins", "/Users/u/Library/Application Support/Kiri/cli/cli-plugins"]});
+        let (old, new) = (Path::new("/Users/u/Library/Application Support/Hangar"), Path::new("/Volumes/External/kiri"));
+        let mut cfg = serde_json::json!({"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins", "/Users/u/Library/Application Support/Hangar/cli/cli-plugins"]});
         assert!(super::repoint_plugin_dirs(&mut cfg, old, new));
         assert_eq!(cfg["cliPluginsExtraDirs"], serde_json::json!(["/opt/homebrew/lib/docker/cli-plugins", "/Volumes/External/kiri/cli/cli-plugins"]));
         assert!(!super::repoint_plugin_dirs(&mut cfg, old, new), "nothing left to move");
@@ -1247,7 +1247,7 @@ mod tests {
         let at = |engines: &[std::path::PathBuf]| crate::dockerctx::sock_at(&link, &ours, engines);
         assert_eq!(at(&[]), Free);
         std::os::unix::fs::symlink(&ours, &link).unwrap();
-        assert_eq!(at(&[]), Kiri, "Kiri's link, even with the daemon stopped");
+        assert_eq!(at(&[]), Kiri, "Hangar's link, even with the daemon stopped");
         // OrbStack's link with OrbStack not running: still OrbStack's.
         std::fs::remove_file(&link).unwrap();
         let orb = d.join(".orbstack/run/docker.sock");
@@ -1509,7 +1509,7 @@ mod tests {
     #[test]
     fn launch_agent_plist_run_at_load_generates_parses_and_toggles() {
         let d = scratch("plist");
-        let exe = std::path::Path::new("/Applications/Kiri.app/Contents/MacOS/kiri");
+        let exe = std::path::Path::new("/Applications/Hangar.app/Contents/MacOS/kiri");
         let log = d.join(".kiri/daemon.log");
         let plist_path = d.join("Library/LaunchAgents/dev.kiri.daemon.plist");
 
@@ -1535,7 +1535,7 @@ mod tests {
         super::set_start_at_login_at(&plist_path, exe, &log, false).unwrap();
         let saved = std::fs::read_to_string(&plist_path).unwrap();
         assert_eq!(super::plist_run_at_load(&saved), Some(false));
-        assert!(saved.contains("<string>/Applications/Kiri.app/Contents/MacOS/kiri</string><string>daemon</string>"));
+        assert!(saved.contains("<string>/Applications/Hangar.app/Contents/MacOS/kiri</string><string>daemon</string>"));
         super::set_start_at_login_at(&plist_path, exe, &log, true).unwrap();
         assert_eq!(super::plist_run_at_load(&std::fs::read_to_string(&plist_path).unwrap()), Some(true));
 
@@ -1543,14 +1543,14 @@ mod tests {
     }
 
     // #733: when Homebrew's cask `binary` stanza links `$(brew --prefix)/bin/kiri`
-    // directly to `Kiri.app/Contents/MacOS/kiri`, setup recognizes it, skips
+    // directly to `Hangar.app/Contents/MacOS/kiri`, setup recognizes it, skips
     // shell profile edits, and preserves Homebrew's `/usr/local/bin/kiri` link,
     // while Kiri's own `~/.kiri/bin/kiri` indirect link is not mistaken for Homebrew's.
     #[test]
     fn homebrew_cask_binary_link_is_detected_and_preserved() {
         let d = scratch("homebrew-link");
-        let app_kiri = d.join("Applications/Kiri.app/Contents/MacOS/kiri");
-        let other_app = d.join("Downloads/Kiri.app/Contents/MacOS/kiri");
+        let app_kiri = d.join("Applications/Hangar.app/Contents/MacOS/kiri");
+        let other_app = d.join("Downloads/Hangar.app/Contents/MacOS/kiri");
         let our_bin_kiri = d.join(".kiri/bin/kiri");
         let opt_brew_kiri = d.join("opt/homebrew/bin/kiri");
         let usr_local_kiri = d.join("usr/local/bin/kiri");
@@ -1569,12 +1569,12 @@ mod tests {
         assert_eq!(std::fs::read_link(&usr_local_kiri).unwrap(), our_bin_kiri);
         assert!(!super::homebrew_links_app_in(&[opt_brew_kiri.clone(), usr_local_kiri.clone()], &app_kiri));
 
-        // Homebrew cask link on Apple silicon (`/opt/homebrew/bin/kiri -> .../Kiri.app/Contents/MacOS/kiri`).
+        // Homebrew cask link on Apple silicon (`/opt/homebrew/bin/kiri -> .../Hangar.app/Contents/MacOS/kiri`).
         std::os::unix::fs::symlink(&app_kiri, &opt_brew_kiri).unwrap();
         assert!(super::homebrew_links_app_in(&[opt_brew_kiri.clone()], &app_kiri));
         assert!(!super::homebrew_links_app_in(&[opt_brew_kiri.clone()], &other_app));
 
-        // Homebrew cask link on Intel (`/usr/local/bin/kiri -> .../Kiri.app/Contents/MacOS/kiri`) is preserved by `system_link_at`.
+        // Homebrew cask link on Intel (`/usr/local/bin/kiri -> .../Hangar.app/Contents/MacOS/kiri`) is preserved by `system_link_at`.
         std::fs::remove_file(&usr_local_kiri).unwrap();
         std::os::unix::fs::symlink(&app_kiri, &usr_local_kiri).unwrap();
         assert!(super::homebrew_links_app_in(&[usr_local_kiri.clone()], &app_kiri));

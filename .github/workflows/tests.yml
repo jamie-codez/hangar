@@ -177,7 +177,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       # The window's Compose tests call the docker CLI and Compose, which a
       # macOS runner doesn't have (Linux runners do, but the window isn't
-      # built there). The same versions Kiri.app bundles, each checked
+      # built there). The same versions Hangar.app bundles, each checked
       # against its SHA-256 in crates/kiri/src/cli_pins.rs.
       - name: The docker CLI and Compose Kiri ships
         run: |

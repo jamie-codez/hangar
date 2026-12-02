@@ -31,7 +31,7 @@ For Intel Macs add `--arch x86_64` to `kernel`, `guest`, `host`, `app`,
 `dmg` and `release`: an x86-64 guest in `guest/out/x86_64` (a `bzImage`,
 cross-compiled on Apple Silicon), the host for `x86_64-apple-darwin`
 (`rustup target add x86_64-apple-darwin x86_64-unknown-linux-musl`), and
-`target/intel/Kiri.app` with Intel builds of the docker CLI, Compose and
+`target/intel/Hangar.app` with Intel builds of the docker CLI, Compose and
 buildx, released as `Kiri-<version>-x86_64.dmg`/`.tar.gz` with its own feed,
 `latest-mac-x86_64.json`. Each Mac gets its own app rather than one universal
 app, which would carry both builds of the docker tools. On Intel there is

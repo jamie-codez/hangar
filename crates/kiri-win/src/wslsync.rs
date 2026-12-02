@@ -180,7 +180,7 @@ pub fn parse_wsl_distros(bytes: &[u8], engine_distro: Option<&str>) -> Vec<Strin
     out
 }
 
-/// Parses `%LOCALAPPDATA%\Kiri\wsl-integration.json`; off (empty) by default.
+/// Parses `%LOCALAPPDATA%\Hangar\wsl-integration.json`; off (empty) by default.
 pub fn parse_enabled_distros(bytes: &[u8]) -> Vec<String> {
     let v: serde_json::Value = serde_json::from_slice(bytes).unwrap_or(serde_json::Value::Null);
     let arr = v["distros"].as_array().or_else(|| v.as_array());
@@ -198,12 +198,12 @@ pub fn parse_enabled_distros(bytes: &[u8]) -> Vec<String> {
     out
 }
 
-/// Encodes the enabled distros for `%LOCALAPPDATA%\Kiri\wsl-integration.json`.
+/// Encodes the enabled distros for `%LOCALAPPDATA%\Hangar\wsl-integration.json`.
 pub fn encode_enabled_distros(distros: &[String]) -> Vec<u8> {
     serde_json::to_vec_pretty(&serde_json::json!({ "distros": distros })).unwrap_or_default()
 }
 
-/// Why Kiri's WSL 2 storage filesystem (`/` or `/var/lib/kiri`) is read-only.
+/// Why Hangar's WSL 2 storage filesystem (`/` or `/var/lib/kiri`) is read-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WslReadOnly {
     /// Linux ext4 aborted its journal (`errors=remount-ro`) and added `emergency_ro`.
@@ -276,7 +276,7 @@ fn mount_for_target(proc_mounts: &str, target: &str) -> Option<WslReadOnly> {
     best.and_then(|(_, kind)| kind)
 }
 
-/// Checks `/proc/mounts` text from Kiri's WSL distro for `/` or `/var/lib/kiri`
+/// Checks `/proc/mounts` text from Hangar's WSL distro for `/` or `/var/lib/kiri`
 /// mounted read-only (`ro` or ext4 `emergency_ro`, #768).
 pub fn parse_wsl_readonly_mounts(proc_mounts: &str) -> Option<WslReadOnly> {
     match (mount_for_target(proc_mounts, "/"), mount_for_target(proc_mounts, "/var/lib/kiri")) {
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(run(Some("[user]\ndefault = root\n")), format!("[user]\ndefault = root\n\n[boot]\n{want}\n"));
         // Saved with CRLF, and a header with a comment: still the one [boot].
         assert_eq!(run(Some("[boot]\r\nsystemd = false\r\ncommand = /old\r\n[user]\r\ndefault = root\r\n")), format!("[boot]\r\nsystemd = false\r\n{want}\n[user]\r\ndefault = root\r\n"));
-        assert_eq!(run(Some("[boot] # Kiri's\ncommand=/old # mine\n")), format!("[boot] # Kiri's\n{want}\n"));
+        assert_eq!(run(Some("[boot] # Hangar's\ncommand=/old # mine\n")), format!("[boot] # Hangar's\n{want}\n"));
         // A commented-out command is left, and one added.
         assert_eq!(run(Some("[boot]\n# command = /off\n")), format!("[boot]\n# command = /off\n{want}\n"));
         // Case-insensitive [Boot]/Command, UTF-8 BOM, and ';' comments.
@@ -540,7 +540,7 @@ mod tests {
     #[test]
     fn the_script_has_no_backslash() {
         assert!(!KIRI_START.contains('\\'));
-        assert!(!sync_script(Path::new("C:/Users/x/AppData/Local/Kiri"), "", true).contains('\\'));
+        assert!(!sync_script(Path::new("C:/Users/x/AppData/Local/Hangar"), "", true).contains('\\'));
     }
 
     #[test]
@@ -561,7 +561,7 @@ mod tests {
             .unwrap();
         assert_eq!(out.status.code(), Some(2));
         let err = String::from_utf8_lossy(&out.stderr);
-        assert!(err.contains("Kiri's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)"), "{err}");
+        assert!(err.contains("Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)"), "{err}");
         assert!(err.contains("wsl --shutdown") && err.contains("wsl --mount") && err.contains("e2fsck -f -y -D"), "{err}");
         assert!(err.contains("Settings -> Storage"), "{err}");
         assert!(!err.contains(r"'\''") && !err.contains('\x1b'), "unescaped quotes or control chars leaked: {err:?}");
@@ -775,6 +775,6 @@ mod ro_tests {
             assert!(valid_distro_name(good), "expected true for {good:?}");
         }
         assert_eq!(parse_enabled_distros(br#"{"distros":["Ubuntu","--shutdown","bad:name","NixOS"]}"#), vec!["Ubuntu".to_owned(), "NixOS".to_owned()]);
-        assert!(!sync_script(Path::new("C:/Users/x/AppData/Local/Kiri"), "", true).contains('\\'));
+        assert!(!sync_script(Path::new("C:/Users/x/AppData/Local/Hangar"), "", true).contains('\\'));
     }
 }

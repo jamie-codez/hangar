@@ -1495,7 +1495,7 @@ mod running_tests {
         assert!(!rename_allowed(&procs, "c1", "kiri1", [10, 5, 0, 3]), "another address");
         assert!(!rename_allowed(&procs, "c1", "kiri2", ip), "a network it is not on");
         assert!(!rename_allowed(&procs, "c1", "kiri0", ip), "the default bridge");
-        assert!(!rename_allowed(&procs, "c1", "eth0", ip), "not one of Kiri's bridges");
+        assert!(!rename_allowed(&procs, "c1", "eth0", ip), "not one of Hangar's bridges");
         let mut run = Process::for_test("c3", 300);
         run.dns_entries.push(("kiri1".to_owned(), [0; 4]));
         procs.insert(300, new_proc(run, 0, 0));

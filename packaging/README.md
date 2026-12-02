@@ -10,7 +10,7 @@ directory (and `installer/windows`) does.
 | Linux (Fedora, RHEL, openSUSE) | `kiri-<v>-1.x86_64.rpm`, `.aarch64.rpm`, `kiri-lite-…rpm` | `packaging/linux/build.sh` | same two flavours |
 | Windows | `Kiri-<v>-x86_64.msi` | `cargo xtask msi` | engine for WSL2, `kiri-win.exe`, docker CLI, Compose, buildx |
 | Windows on Arm | `Kiri-<v>-arm64.msi` | `cargo xtask msi --arch arm64` | the same, arm64 throughout (docker CLI built from source) |
-| macOS | `Kiri.app` in `Kiri-<v>-arm64.dmg` (`-x86_64` for Intel), Kiri Lite | `cargo xtask release` | app + CLI tools; Lite downloads the tools |
+| macOS | `Hangar.app` in `Kiri-<v>-arm64.dmg` (`-x86_64` for Intel), Kiri Lite | `cargo xtask release` | app + CLI tools; Lite downloads the tools |
 
 Two flavours everywhere, with the same meaning: **Kiri** brings the docker
 CLI, Compose and buildx so `docker run` works right after installing;
@@ -122,7 +122,7 @@ people who live in the terminal. Plan:
    `depends_on "docker"` and `"docker-compose"`, `"docker-buildx"` as
    recommended deps, which is exactly the Lite split.
 3. **A cask for the app**: `Casks/kiri.rb` pointing at the dmg with its
-   SHA-256, `app "Kiri.app"`, `zap` listing `~/.kiri` and the LaunchAgent, for
+   SHA-256, `app "Hangar.app"`, `zap` listing `~/.kiri` and the LaunchAgent, for
    people who want the window. `brew install --cask libracoder/kiri/kiri`.
 4. **Automate the bump**: Kiri CI's release step opens a PR on the tap with
    the new version and checksums (formula from the source tarball, cask from

@@ -12,7 +12,7 @@ pub const REQUEST_WAIT: Duration = Duration::from_secs(2);
 
 /// What a docker client is told while Kiri is stopped (explicit Stop in the
 /// window or tray): matches `crates/kiri/src/daemon/engine.rs::STOPPED`.
-pub const STOPPED: &str = "Kiri is stopped: run `kiri start`, or press Start in the Kiri window, to run containers again";
+pub const STOPPED: &str = "Hangar is stopped: run `kiri start`, or press Start in the Hangar window, to run containers again";
 
 /// Strips an optional Docker API version prefix (`/v1.47`) from `path`,
 /// matching `crates/kiri/src/daemon/http.rs::strip_version`.
@@ -150,10 +150,10 @@ impl StoppedGate {
 pub fn message(why: Option<&str>) -> String {
     match why {
         Some(why) if why.contains("emergency_ro") || why.contains("mounted read-only") || why.contains("remounted read-only") => {
-            format!("Kiri's engine did not start: {why}")
+            format!("Hangar's engine did not start: {why}")
         }
-        Some(why) => format!("Kiri's engine did not start: {why}. Run `kiri start`, or open Kiri and press Start"),
-        None => "Kiri's engine closed the connection without answering".to_owned(),
+        Some(why) => format!("Hangar's engine did not start: {why}. Run `kiri start`, or open Hangar and press Start"),
+        None => "Hangar's engine closed the connection without answering".to_owned(),
     }
 }
 
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn a_refusal_says_why_and_what_to_do() {
         let m = message(Some("kiri daemon exited as it started; see /var/log/kiri.log"));
-        assert_eq!(m, "Kiri's engine did not start: kiri daemon exited as it started; see /var/log/kiri.log. Run `kiri start`, or open Kiri and press Start");
+        assert_eq!(m, "Hangar's engine did not start: kiri daemon exited as it started; see /var/log/kiri.log. Run `kiri start`, or open Hangar and press Start");
         let (head, body) = split(&refusal(false, &m));
         assert!(head.starts_with("HTTP/1.1 503 Service Unavailable\r\n"), "{head}");
         assert!(head.contains("Content-Type: application/json") && head.contains("Connection: close"), "{head}");
@@ -250,10 +250,10 @@ mod tests {
     /// way, and no "press Start" for an engine that may well be running.
     #[test]
     fn a_close_with_no_reason_says_only_what_happened() {
-        assert_eq!(message(None), "Kiri's engine closed the connection without answering");
-        let ro = "Kiri's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro) after an unclean shutdown or filesystem error.";
+        assert_eq!(message(None), "Hangar's engine closed the connection without answering");
+        let ro = "Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro) after an unclean shutdown or filesystem error.";
         let got = message(Some(ro));
-        assert_eq!(got, format!("Kiri's engine did not start: {ro}"));
+        assert_eq!(got, format!("Hangar's engine did not start: {ro}"));
         assert!(!got.contains("press Start"), "{got}");
     }
 

@@ -395,7 +395,7 @@ fn take_over(root: &std::path::Path, leftovers: impl Fn()) -> io::Result<()> {
         if waited > std::time::Duration::from_secs(8) {
             return Err(io::Error::new(
                 io::ErrorKind::AddrInUse,
-                format!("another Kiri engine is running on this machine (agent {old}, daemon {}): stop it first", daemon.unwrap_or(0)),
+                format!("another Hangar engine is running on this machine (agent {old}, daemon {}): stop it first", daemon.unwrap_or(0)),
             ));
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -619,7 +619,7 @@ fn mount_cgroup2(root: &std::path::Path) -> io::Result<PathBuf> {
         }
         Ok(false) => {}
         Err(e) => {
-            return Err(io::Error::new(e.kind(), format!("/sys/fs/cgroup: {e}; Kiri needs cgroup v2 mounted there")));
+            return Err(io::Error::new(e.kind(), format!("/sys/fs/cgroup: {e}; Hangar needs cgroup v2 mounted there")));
         }
     }
     let mut last_err = None;
@@ -635,11 +635,11 @@ fn mount_cgroup2(root: &std::path::Path) -> io::Result<PathBuf> {
     match last_err {
         Some((p, e)) => Err(io::Error::new(
             e.kind(),
-            format!("Kiri needs cgroup v2; no cgroup2 mount was found and mounting cgroup2 at {} failed: {e}", p.display()),
+            format!("Hangar needs cgroup v2; no cgroup2 mount was found and mounting cgroup2 at {} failed: {e}", p.display()),
         )),
         None => Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "Kiri needs cgroup v2; no cgroup2 mount was found and neither /sys/fs/cgroup/unified nor /run/kiri/cgroup was available",
+            "Hangar needs cgroup v2; no cgroup2 mount was found and neither /sys/fs/cgroup/unified nor /run/kiri/cgroup was available",
         )),
     }
 }

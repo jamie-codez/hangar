@@ -17,11 +17,11 @@ fn main() {
     // The bundle files' SHA-256s, set by `cargo xtask windows`.
     println!("cargo:rerun-if-env-changed=KIRI_BUNDLE_SHA256");
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
-    println!("cargo:rerun-if-changed=../../brand/icon/windows/kiri.ico");
+    println!("cargo:rerun-if-changed=../../brand/icon/windows/hangar.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    let ico = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../brand/icon/windows/kiri.ico").canonicalize().expect("brand/icon/windows/kiri.ico");
+    let ico = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../brand/icon/windows/hangar.ico").canonicalize().expect("brand/icon/windows/hangar.ico");
     // The resource compiler takes forward slashes and no \\?\ prefix.
     let ico = ico.to_string_lossy().trim_start_matches(r"\\?\").replace('\\', "/");
     let version = std::env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION");

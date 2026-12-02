@@ -40,7 +40,7 @@ const USAGE: &str = "\
 usage: kiri diag logs [-f] [--ui|--engine|--cli] [--errors] [--op ID] [-n N]
        kiri diag report [--out PATH] [--send]
 
-logs     Kiri's own log, oldest first: the window (--ui), the engine
+logs     Hangar's own log, oldest first: the window (--ui), the engine
          (--engine) and the command line (--cli), all three by default.
          --errors keeps warnings and errors; --op ID one window action's
          lines (the id an error's Details show); -n N lines (default 50);
@@ -48,7 +48,7 @@ logs     Kiri's own log, oldest first: the window (--ui), the engine
 report   One file to send us: versions, whether the engine runs, recent
          log lines and crashes, with your home folder and any tokens taken
          out. Saved to the Desktop (or --out PATH). --send also sends it to
-         Kiri Cloud and prints its id.";
+         Hangar Cloud and prints its id.";
 
 /// A report body may be at most this big.
 pub const MAX_BODY: usize = 1 << 20;
@@ -431,7 +431,7 @@ pub fn assemble(home: &Path, state: &Path, facts: &Facts, redactor: &Redactor) -
 
 fn assemble_inner(home: &Path, state: &Path, facts: &Facts, redactor: &Redactor, include_macos_reports: bool) -> String {
     let mut s = String::new();
-    let _ = writeln!(s, "Kiri diagnostics report");
+    let _ = writeln!(s, "Hangar diagnostics report");
     let _ = writeln!(s, "Created:  {}", time::rfc3339(facts.created));
     let _ = writeln!(s, "App:      {} {} ({}), made by the {}", crate::flavor::APP, env!("CARGO_PKG_VERSION"), crate::flavor::CONTEXT, super::part().name());
     let _ = writeln!(s, "System:   {}", super::system().line());
@@ -587,7 +587,7 @@ fn report_cli(args: &[String]) -> io::Result<()> {
     if send_it {
         let id = send("report", super::part(), SystemTime::now(), &text)?;
         super::info!("report sent", id = id);
-        println!("sent to Kiri Cloud as {id}: quote it when you write to us");
+        println!("sent to Hangar Cloud as {id}: quote it when you write to us");
     }
     Ok(())
 }
@@ -659,9 +659,9 @@ pub fn send(kind: &str, part: Part, created: SystemTime, text: &str) -> io::Resu
             .as_str()
             .filter(|id| !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))
             .map(str::to_owned)
-            .ok_or_else(|| io::Error::other("Kiri Cloud took the report but sent back no id")),
-        429 => Err(io::Error::other(format!("Kiri Cloud is taking no more reports for now (429){why}; try again later"))),
-        _ => Err(io::Error::other(format!("Kiri Cloud answered {status}{why}"))),
+            .ok_or_else(|| io::Error::other("Hangar Cloud took the report but sent back no id")),
+        429 => Err(io::Error::other(format!("Hangar Cloud is taking no more reports for now (429){why}; try again later"))),
+        _ => Err(io::Error::other(format!("Hangar Cloud answered {status}{why}"))),
     }
 }
 
@@ -744,7 +744,7 @@ fn send_claimed(dir: &Path, name: &str, claimed: &Path, redactor: &Redactor) -> 
     };
     match send("crash", part, UNIX_EPOCH + Duration::from_secs(secs), &redactor.apply(&text)) {
         Ok(id) => {
-            let _ = std::fs::OpenOptions::new().append(true).open(claimed).and_then(|mut f| writeln!(f, "\nSent to Kiri Cloud as {id}"));
+            let _ = std::fs::OpenOptions::new().append(true).open(claimed).and_then(|mut f| writeln!(f, "\nSent to Hangar Cloud as {id}"));
             let sent = dir.join(format!("{}.sent.txt", name.strip_suffix(".txt").unwrap_or(name)));
             let _ = std::fs::rename(claimed, sent);
             super::info!("crash report sent", file = name, id = id);
@@ -812,7 +812,7 @@ fn replace_whole(s: &str, name: &str, with: &str) -> String {
 
 /// The id a sent crash file ends with.
 fn sent_id(text: &str) -> Option<&str> {
-    text.lines().rev().find_map(|l| l.strip_prefix("Sent to Kiri Cloud as ")).map(str::trim).filter(|id| !id.is_empty())
+    text.lines().rev().find_map(|l| l.strip_prefix("Sent to Hangar Cloud as ")).map(str::trim).filter(|id| !id.is_empty())
 }
 
 /// Sends one crash file the person picked in the window, whether or not
@@ -826,7 +826,7 @@ pub fn send_crash(name: &str) -> io::Result<String> {
         let text = std::fs::read_to_string(dir.join(name))?;
         return sent_id(&text).map(str::to_owned).ok_or_else(|| io::Error::other("it was sent, but its id isn't in the file"));
     }
-    let claimed = claim(&dir, name).ok_or_else(|| io::Error::other("Kiri is sending it already"))?;
+    let claimed = claim(&dir, name).ok_or_else(|| io::Error::other("Hangar is sending it already"))?;
     send_claimed(&dir, name, &claimed, &Redactor::for_user())
 }
 
@@ -995,15 +995,15 @@ mod tests {
         }
         std::fs::write(state.join("logs/daemon.log"), log).unwrap();
         std::fs::write(state.join("daemon.log"), format!("2026-10-28T09:00:00.000Z kiri daemon: ready on unix://{h}/.kiri/run/docker.sock\n")).unwrap();
-        std::fs::write(state.join("crashes/1792800000-daemon.txt"), "Kiri crash report\nMessage:  boom with Bearer abcdefghijklmnop\n").unwrap();
-        std::fs::write(state.join("crashes/1792700000-ui.sent.txt"), "Kiri crash report\nMessage:  older\n").unwrap();
-        std::fs::write(reports.join("kiri-2026-10-28-094107.ips"), format!("{{\"app_name\":\"kiri\",\"crashReporterKey\":\"ABCD-1234\"}}\n{{\"procPath\":\"{h}/Applications/Kiri.app\"}}")).unwrap();
+        std::fs::write(state.join("crashes/1792800000-daemon.txt"), "Hangar crash report\nMessage:  boom with Bearer abcdefghijklmnop\n").unwrap();
+        std::fs::write(state.join("crashes/1792700000-ui.sent.txt"), "Hangar crash report\nMessage:  older\n").unwrap();
+        std::fs::write(reports.join("kiri-2026-10-28-094107.ips"), format!("{{\"app_name\":\"kiri\",\"crashReporterKey\":\"ABCD-1234\"}}\n{{\"procPath\":\"{h}/Applications/Hangar.app\"}}")).unwrap();
         std::fs::write(reports.join("Safari-2026-10-28-094107.ips"), "not ours").unwrap();
         let facts = Facts { engine: "not running".into(), crash_reports: false, created: UNIX_EPOCH + Duration::from_secs(1_792_800_000), containers: Some("web  nginx:alpine  Up 2 hours\n".into()), vm_network: None, storage_warning: None };
         let redactor = Redactor::new(Some(h.clone()), Vec::new());
         let text = assemble(&home, &state, &facts, &redactor);
 
-        assert!(text.starts_with("Kiri diagnostics report\nCreated:  2026-10-24T00:00:00"), "{text}");
+        assert!(text.starts_with("Hangar diagnostics report\nCreated:  2026-10-24T00:00:00"), "{text}");
         assert!(text.contains("Engine:   not running") && text.contains("Crash reports: not sent automatically"));
         assert!(text.contains("==== Log: engine (~/.kiri/logs/daemon.log) ===="));
         // The last 300 of 400 lines.
@@ -1014,7 +1014,7 @@ mod tests {
         assert!(text.contains("2 in all") && text.contains("--- 1792800000-daemon.txt ---") && text.contains("boom with Bearer [redacted]"));
         assert!(text.find("1792800000-daemon").unwrap() < text.find("1792700000-ui").unwrap(), "newest crash first");
         let mac_text = assemble_inner(&home, &state, &facts, &redactor, true);
-        assert!(mac_text.contains("--- kiri-2026-10-28-094107.ips ---") && mac_text.contains("~/Applications/Kiri.app") && !mac_text.contains("Safari"));
+        assert!(mac_text.contains("--- kiri-2026-10-28-094107.ips ---") && mac_text.contains("~/Applications/Hangar.app") && !mac_text.contains("Safari"));
         assert!(!mac_text.contains("ABCD-1234") && !mac_text.contains(&h), "{mac_text}");
         let non_mac_text = assemble_inner(&home, &state, &facts, &redactor, false);
         assert!(!non_mac_text.contains("macOS crash reports") && !non_mac_text.contains("DiagnosticReports") && !non_mac_text.contains(".ips"), "{non_mac_text}");
@@ -1057,8 +1057,8 @@ mod tests {
     #[test]
     fn lists_crashes_with_their_ids() {
         let home = temp_home("list");
-        std::fs::write(home.join("1792800000-daemon.txt"), "Kiri crash report\nLocation: vm/balloon.rs:212:41\nMessage:  boom\n").unwrap();
-        std::fs::write(home.join("1792700000-ui.sent.txt"), "Kiri crash report\nMessage:  older\n\nSent to Kiri Cloud as rep_51c0e8d4\n").unwrap();
+        std::fs::write(home.join("1792800000-daemon.txt"), "Hangar crash report\nLocation: vm/balloon.rs:212:41\nMessage:  boom\n").unwrap();
+        std::fs::write(home.join("1792700000-ui.sent.txt"), "Hangar crash report\nMessage:  older\n\nSent to Hangar Cloud as rep_51c0e8d4\n").unwrap();
         std::fs::write(home.join(".window-opened"), "1").unwrap();
         let list = crash_list(&home, 10);
         assert_eq!(list.len(), 2);
@@ -1072,8 +1072,8 @@ mod tests {
         std::fs::create_dir_all(state.join("logs")).unwrap();
         let log: Vec<String> = (0..250).map(|i| line(&format!("2026-10-24T00:{:02}:{:02}.000Z", i / 60, i % 60), Level::Info, Part::Daemon, &format!("e{i}"))).collect();
         std::fs::write(state.join("logs/daemon.log"), log.join("\n") + "\n").unwrap();
-        let up = crash_upload(&state, 1_792_800_000 + 240, Part::Daemon, "Kiri crash report\n");
-        assert!(up.starts_with("Kiri crash report\n\n==== The last 200 log lines before it ====\n"), "{up}");
+        let up = crash_upload(&state, 1_792_800_000 + 240, Part::Daemon, "Hangar crash report\n");
+        assert!(up.starts_with("Hangar crash report\n\n==== The last 200 log lines before it ====\n"), "{up}");
         assert!(up.contains(" e240") && up.contains(" e41\n") && !up.contains(" e40\n") && !up.contains(" e241"), "{up}");
         assert!(claim(&home, "1792800000-daemon.txt").is_some_and(|p| p.ends_with("1792800000-daemon.txt.sending")));
         assert!(claim(&home, "1792800000-daemon.txt").is_none(), "claimed once");
@@ -1116,9 +1116,9 @@ mod tests {
         let state = home.join(".kiri");
         std::fs::create_dir_all(state.join("logs")).unwrap();
         std::fs::write(state.join("logs/guest-console.log"), "kiri-init: DHCP did not answer; configured eth0 statically as 192.168.64.2/24 via 192.168.64.1 from host\n").unwrap();
-        let facts = Facts { engine: "running".into(), crash_reports: false, created: UNIX_EPOCH + Duration::from_secs(1_792_800_000), containers: None, vm_network: Some(summary), storage_warning: Some("Kiri's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)".into()) };
+        let facts = Facts { engine: "running".into(), crash_reports: false, created: UNIX_EPOCH + Duration::from_secs(1_792_800_000), containers: None, vm_network: Some(summary), storage_warning: Some("Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)".into()) };
         let text = assemble(&home, &state, &facts, &Redactor::new(Some(home.display().to_string()), Vec::new()));
-        assert!(text.contains("Storage:  Kiri's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)"), "{text}");
+        assert!(text.contains("Storage:  Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)"), "{text}");
         assert!(text.contains("VM uplink: static fallback on bridge100") && text.contains("Host UDP port 67: kavd (pid 412)"), "{text}");
         assert!(text.contains("==== Guest console (~/.kiri/logs/guest-console.log) ====") && text.contains("configured eth0 statically as 192.168.64.2/24"), "{text}");
         let _ = std::fs::remove_dir_all(&home);

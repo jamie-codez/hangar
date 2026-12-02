@@ -163,7 +163,7 @@ impl Response {
 fn head(r: &mut impl BufRead) -> io::Result<(u16, Option<usize>, bool)> {
     let mut line = String::new();
     r.read_line(&mut line)?;
-    let status = line.split_whitespace().nth(1).and_then(|s| s.parse().ok()).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Kiri is not answering"))?;
+    let status = line.split_whitespace().nth(1).and_then(|s| s.parse().ok()).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Hangar is not answering"))?;
     let (mut len, mut chunked) = (None, false);
     loop {
         line.clear();
@@ -434,10 +434,10 @@ pub fn check_alive() -> io::Result<()> {
         Ok(r) if r.ok() => Ok(()),
         Ok(r) => {
             let err = r.error();
-            let msg = if err.trim().is_empty() { "Kiri isn't running. Open Kiri, or start it with `kiri start`" } else { err.trim() };
+            let msg = if err.trim().is_empty() { "Hangar isn't running. Open Hangar, or start it with `kiri start`" } else { err.trim() };
             Err(io::Error::new(io::ErrorKind::NotConnected, msg.to_owned()))
         }
-        Err(_) => Err(io::Error::new(io::ErrorKind::NotConnected, "Kiri isn't running. Open Kiri, or start it with `kiri start`")),
+        Err(_) => Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar isn't running. Open Hangar, or start it with `kiri start`")),
     }
 }
 
@@ -662,25 +662,25 @@ mod tests {
         get_quick("/info").unwrap();
         let req = wire_text(&info);
         assert!(req.starts_with("GET /info HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "get_quick must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "get_quick must mark background: {req}");
 
         let list = mock_reply(OK_JSON);
         get_quick("/containers/json?all=1").unwrap();
         let req = wire_text(&list);
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "get_quick lists must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "get_quick lists must mark background: {req}");
 
         let proxy_get = mock_reply(OK_JSON);
         get_background("/kiri/proxy").unwrap();
         let req = wire_text(&proxy_get);
         assert!(req.starts_with("GET /kiri/proxy HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "get_background must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "get_background must mark background: {req}");
 
         let proxy_put = mock_reply(OK_JSON);
         let body = json!({"http": null, "https": null});
         request_with("PUT", "/kiri/proxy/system", Some(&body), true).unwrap();
         let req = wire_text(&proxy_put);
         assert!(req.starts_with("PUT /kiri/proxy/system HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "background proxy push must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "background proxy push must mark background: {req}");
     }
 
     #[test]
@@ -713,19 +713,19 @@ mod tests {
         assert!(alive());
         let req = wire_text(&ping);
         assert!(req.starts_with("GET /_ping HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "alive must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "alive must mark background: {req}");
 
         let quick_ping = mock_reply(OK_PING);
         assert!(alive_quick());
         let req = wire_text(&quick_ping);
         assert!(req.starts_with("GET /_ping HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "alive_quick must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "alive_quick must mark background: {req}");
 
         let bounded_ping = mock_reply(OK_PING);
         assert!(alive_within(Duration::from_secs(2)));
         let req = wire_text(&bounded_ping);
         assert!(req.starts_with("GET /_ping HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "alive_within must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "alive_within must mark background: {req}");
 
         let _fail = mock_reply(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n");
         assert!(!alive_within(Duration::from_secs(2)));
@@ -734,7 +734,7 @@ mod tests {
         events(|_| false).unwrap();
         let req = wire_text(&ev);
         assert!(req.starts_with("GET /events HTTP/1.1\r\n"), "{req}");
-        assert!(req.contains("\r\nX-Kiri-Background: 1\r\n"), "events must mark background: {req}");
+        assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "events must mark background: {req}");
     }
 
     /// A hung ping (pipe accepts, nothing behind it answers) consumes at most

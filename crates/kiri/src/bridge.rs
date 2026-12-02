@@ -26,7 +26,7 @@
 //! cannot reach is closed with the reason as the CLOSE's data, which
 //! kiri-win tells the docker client; a kiri-win from before this ignores
 //! CLOSE's data. Each start and how it went is also told to kiri-win
-//! (NOTE) for its own log. A stopped engine still runs and answers ("Kiri
+//! (NOTE) for its own log. A stopped engine still runs and answers ("Hangar
 //! is stopped"), so it is never started here.
 
 use std::collections::HashMap;

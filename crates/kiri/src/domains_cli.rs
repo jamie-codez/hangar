@@ -91,7 +91,7 @@ fn run_with(args: &[String], alive: impl FnOnce() -> bool) -> io::Result<()> {
     let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
     let cmd = parse(&args).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     if !alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Kiri or run `kiri daemon`"));
+        return Err(io::Error::other("kiri daemon is not running: open Hangar or run `kiri daemon`"));
     }
     let v = match cmd {
         Cmd::Show => client::get("/kiri/domains")?,
@@ -172,7 +172,7 @@ mod tests {
     fn says_when_the_daemon_is_not_running() {
         for cmd in ["", "--json", "set --http 8080 --https 8443", "set --http 8080 --json", "reset"] {
             let err = run_with(&args(cmd), || false).unwrap_err();
-            assert_eq!(err.to_string(), "kiri daemon is not running: open Kiri or run `kiri daemon`", "{cmd}");
+            assert_eq!(err.to_string(), "kiri daemon is not running: open Hangar or run `kiri daemon`", "{cmd}");
         }
     }
 }

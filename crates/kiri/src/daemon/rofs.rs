@@ -173,10 +173,10 @@ pub fn format_readonly_error(kind: ReadOnlyKind, wsl: bool) -> String {
     } else {
         match kind {
             ReadOnlyKind::EmergencyRo => {
-                "Kiri's container storage filesystem (/var/lib/kiri) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Kiri.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/kiri) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
             ReadOnlyKind::ReadOnly => {
-                "Kiri's container storage filesystem (/var/lib/kiri) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Kiri.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/kiri) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
         }
     }

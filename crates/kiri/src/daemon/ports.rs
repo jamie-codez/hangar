@@ -807,7 +807,7 @@ fn format_bind_error(
         let by = holder_name.map(|name| format!(" (in use by {name})")).unwrap_or_default();
         let mut msg = format!("Bind for {shown_ip}:{host_port} failed: port is already allocated{by}");
         if is_macos && host_port == 53 && (shared_nat_active || holder_name.is_some_and(|n| n.eq_ignore_ascii_case("mDNSResponder"))) {
-            msg.push_str("; macOS shared NAT uses port 53 (mDNSResponder): run `kiri vm set --shared-nat off` and restart Kiri, or bind a high port with `/etc/resolver/<domain>` (`port <N>`)");
+            msg.push_str("; macOS shared NAT uses port 53 (mDNSResponder): run `kiri vm set --shared-nat off` and restart Hangar, or bind a high port with `/etc/resolver/<domain>` (`port <N>`)");
         }
         return io::Error::new(e.kind(), msg);
     }
@@ -1453,7 +1453,7 @@ fn relay(client: TcpStream, vm: &VmLink, ip: [u8; 4], port: u16, nat: Option<Soc
                     if NAT_WARNED.swap(true, Ordering::Relaxed) {
                         crate::diag::info!("the VM's NAT network is still unreachable; published ports keep going over vsock", to = addr, error = e);
                     } else {
-                        crate::diag::warn!("the VM's NAT network is unreachable, so published ports go over vsock (they still work); a VPN, or Kiri not allowed under Local Network in Privacy & Security, usually causes this", to = addr, error = e);
+                        crate::diag::warn!("the VM's NAT network is unreachable, so published ports go over vsock (they still work); a VPN, or Hangar not allowed under Local Network in Privacy & Security, usually causes this", to = addr, error = e);
                     }
                 }
             }

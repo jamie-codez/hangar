@@ -1,6 +1,6 @@
 // parity: macos windows linux
-// #368, #703: Settings → Appearance offers "Start Docstack at sign-in" and "Stop
-// the engine when Docstack quits" on macOS, Windows and Linux, with per-system
+// #368, #703: Settings → Appearance offers "Start Hangar at sign-in" and "Stop
+// the engine when Hangar quits" on macOS, Windows and Linux, with per-system
 // defaults before prefs arrive, setpref messages on click, and host updates.
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
@@ -35,11 +35,11 @@ t("defaults match the system before prefs arrive", () => {
     quitOn: "false",
   }, "defaults");
   const text = document.querySelector("#content .settings")?.textContent || "";
-  if (!text.includes("Start Docstack at sign-in")) throw new Error("missing Start Docstack at sign-in label");
-  if (!text.includes("Stop the engine when Docstack quits")) throw new Error("missing Stop the engine when Docstack quits label");
+  if (!text.includes("Start Hangar at sign-in")) throw new Error("missing Start Hangar at sign-in label");
+  if (!text.includes("Stop the engine when Hangar quits")) throw new Error("missing Stop the engine when Hangar quits label");
 });
 
-t("toggling Start Docstack at sign-in updates aria-pressed and sends setpref", () => {
+t("toggling Start Hangar at sign-in updates aria-pressed and sends setpref", () => {
   sent.length = 0;
   document.querySelector('#content [data-startlogin="0"]').click();
   eq([state().loginOff, state().loginOn], ["true", "false"], "startAtLogin off");
@@ -57,7 +57,7 @@ t("host prefs event updates or reverts both toggles", () => {
   eq(state(), { loginOff: "true", loginOn: "false", quitOff: "false", quitOn: "true" }, "host prefs applied");
 });
 
-t("toggling Stop the engine when Docstack quits updates aria-pressed and sends setpref", () => {
+t("toggling Stop the engine when Hangar quits updates aria-pressed and sends setpref", () => {
   sent.length = 0;
   document.querySelector('#content [data-stopquit="0"]').click();
   eq([state().quitOff, state().quitOn], ["true", "false"], "stopOnQuit off");

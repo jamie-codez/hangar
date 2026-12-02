@@ -104,7 +104,7 @@ fn pick_port(want: u16, lan: bool) -> io::Result<u16> {
     let last = want.saturating_add(PORT_TRIES);
     (want..=last).find(|&p| port_free(p, lan)).ok_or_else(|| {
         io::Error::other(format!(
-            "ports {want}–{last} are all in use on this Mac, so the cluster's API server has none to take. Choose another in Settings → Kubernetes (or `kiri k8s set --port N`), or stop what holds them, such as another Kiri's Kubernetes"
+            "ports {want}–{last} are all in use on this Mac, so the cluster's API server has none to take. Choose another in Settings → Kubernetes (or `kiri k8s set --port N`), or stop what holds them, such as another Hangar's Kubernetes"
         ))
     })
 }
@@ -494,7 +494,7 @@ fn ensure_daemon() -> io::Result<()> {
     if client::alive() {
         return Ok(());
     }
-    Err(io::Error::other("kiri daemon is not running: open Kiri.app or run `kiri daemon`"))
+    Err(io::Error::other("kiri daemon is not running: open Hangar.app or run `kiri daemon`"))
 }
 
 fn ok(r: io::Result<client::Response>) -> io::Result<client::Response> {
@@ -909,7 +909,7 @@ fn host_manifest() -> String {
     };
     let zones: Vec<String> = HOST_NAMES.iter().map(|n| format!("{n}:53")).collect();
     format!(
-        "# Written by Kiri at each `kiri k8s start`: pods resolve the host's names, as containers do.\n\
+        "# Written by Hangar at each `kiri k8s start`: pods resolve the host's names, as containers do.\n\
 apiVersion: v1\n\
 kind: ConfigMap\n\
 metadata:\n\

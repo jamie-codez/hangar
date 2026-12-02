@@ -4,12 +4,12 @@
 //!   kernel   build the guest kernel into guest/out/Image (needs a Docker engine)
 //!   disk     make the empty data disk template guest/out/data.img (needs a Docker engine)
 //!   host     build the `kiri` binary and sign it with the virtualization entitlement
-//!   app      host + target/Kiri.app: the guest, the icon and a bundled docker CLI,
+//!   app      host + target/Hangar.app: the guest, the icon and a bundled docker CLI,
 //!            Compose and buildx
-//!   app-dev  app + target/dev/Kiri Dev.app: the same app as a second Kiri, with
+//!   app-dev  app + target/dev/Hangar Dev.app: the same app as a second Kiri, with
 //!            its own engine, containers and settings (crates/kiri/src/flavor.rs)
 //!            and a DEV band on its icon; never notarized. `app-dev builds`
-//!            makes Kiri Builds.app instead: one more, for one feature
+//!            makes Hangar Builds.app instead: one more, for one feature
 //!   release  app + target/Kiri-<version>-arm64.tar.gz and its update feed
 //!            (latest-mac-arm64.json)
 //!   linux    `kiri` and `kiri-init` for a Linux host, in target/linux/release
@@ -30,7 +30,7 @@
 //! `--arch x86_64` (or `intel`) makes guest, kernel, host, app, app-lite,
 //! dmg, release and pack build Kiri for Intel Macs instead: an x86-64 guest
 //! in guest/out/x86_64, the host binary for x86_64-apple-darwin, and
-//! target/intel/Kiri.app with Intel builds of the docker CLI, Compose and
+//! target/intel/Hangar.app with Intel builds of the docker CLI, Compose and
 //! buildx; its DMG, tarball and feed carry `-x86_64` in their names
 //! (latest-mac-x86_64.json), as Apple silicon's carry `-arm64`.
 
@@ -137,10 +137,10 @@ impl Arch {
     /// The app's folder under target/.
     fn app_dir(self, lite: bool) -> &'static str {
         match (self, lite) {
-            (Arch::Arm64, false) => "target/Kiri.app",
-            (Arch::Arm64, true) => "target/lite/Kiri.app",
-            (Arch::X86_64, false) => "target/intel/Kiri.app",
-            (Arch::X86_64, true) => "target/intel/lite/Kiri.app",
+            (Arch::Arm64, false) => "target/Hangar.app",
+            (Arch::Arm64, true) => "target/lite/Hangar.app",
+            (Arch::X86_64, false) => "target/intel/Hangar.app",
+            (Arch::X86_64, true) => "target/intel/lite/Hangar.app",
         }
     }
 
@@ -176,7 +176,7 @@ fn main() -> ExitCode {
         "docker-win-arm64" => docker_cli_arm64(&root.join("target/cli-cache")).map(|p| println!("{}", p.display())),
         "app" => app(&root, arch, false, Profile::Release).map(drop),
         "app-lite" => app(&root, arch, true, Profile::Release).map(drop),
-        // `app-dev builds`: Kiri Builds.app, a Kiri Dev of its own for one feature.
+        // `app-dev builds`: Hangar Builds.app, a Kiri Dev of its own for one feature.
         "app-dev" => match std::env::args().nth(2) {
             Some(f) if f.is_empty() || !f.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) || f == "dev" => {
                 eprintln!("a feature name is lower-case letters and digits, not `dev`");
@@ -433,7 +433,7 @@ fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
     run(Command::new("wsl.exe").args(["--", "bash", &format!("{src}/scripts/windows-engine.sh"), &src, &out_dir, arch.linux(), profile.dir()]))?;
     run(Command::new("wsl.exe").args(["--", "sh", &format!("{src}/scripts/kiri-linux.sh"), &src, &out_dir, &format!("{out_dir}/kiri-linux.tar.gz"), arch.linux()]))?;
     // Assemble the bundle first: the engine, Kiri Linux, the docker CLI,
-    // Compose and buildx (pinned, checked, as Kiri.app bundles them) and the
+    // Compose and buildx (pinned, checked, as Hangar.app bundles them) and the
     // install scripts. kiri-win is built last, with the SHA-256 of each of
     // these embedded, so setup can refuse a bundle file that was tampered
     // with in the unzipped folder.
@@ -695,7 +695,7 @@ fn msi(root: &Path, arch: WinArch) -> io::Result<()> {
     Ok(())
 }
 
-/// The docker CLI tools bundled into Kiri.app, pinned.
+/// The docker CLI tools bundled into Hangar.app, pinned.
 /// SHA-256s from the releases (GitHub's asset digests; the docker tarball
 /// as download.docker.com served it), checked before anything is bundled.
 #[path = "../../crates/kiri/src/cli_pins.rs"]
@@ -754,8 +754,8 @@ fn verify(file: &Path, want: &str) -> io::Result<()> {
     Ok(())
 }
 
-/// target/Kiri.app, signed with the virtualization entitlement. `lite`:
-/// target/lite/Kiri.app, without the docker CLI, Compose and buildx, which
+/// target/Hangar.app, signed with the virtualization entitlement. `lite`:
+/// target/lite/Hangar.app, without the docker CLI, Compose and buildx, which
 /// Kiri Lite downloads on first launch (src/tools.rs).
 fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<PathBuf> {
     host(root, arch, profile)?;
@@ -814,16 +814,16 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
     }
 
     // The icon, from the brand PNGs.
-    let iconset = root.join("target/Kiri.iconset");
+    let iconset = root.join("target/Hangar.iconset");
     let _ = fs::remove_dir_all(&iconset);
     fs::create_dir_all(&iconset)?;
-    let png = root.join("brand/docstack/png");
+    let png = root.join("brand/icon/png");
     for (size, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
         let px = size * scale;
         let name = if scale == 1 { format!("icon_{size}x{size}.png") } else { format!("icon_{size}x{size}@2x.png") };
-        fs::copy(png.join(format!("docstack-app-icon-{px}.png")), iconset.join(name))?;
+        fs::copy(png.join(format!("hangar-app-icon-{px}.png")), iconset.join(name))?;
     }
-    run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(res.join("Docstack.icns")).arg(&iconset))?;
+    run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(res.join("Hangar.icns")).arg(&iconset))?;
     fs::remove_dir_all(&iconset)?;
 
     fs::write(
@@ -833,23 +833,23 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Docstack</string>
-  <key>CFBundleDisplayName</key><string>Docstack</string>
-  <key>CFBundleIdentifier</key><string>dev.kiri.app</string>
+  <key>CFBundleName</key><string>Hangar</string>
+  <key>CFBundleDisplayName</key><string>Hangar</string>
+  <key>CFBundleIdentifier</key><string>dev.hangar.app</string>
   <key>CFBundleExecutable</key><string>kiri</string>
-  <key>CFBundleIconFile</key><string>Docstack</string>
+  <key>CFBundleIconFile</key><string>Hangar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{plain}</string>
   <key>CFBundleVersion</key><string>{plain}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>Docstack lets containers reach devices and services on your network, and serves the ports they publish.</string>
-  <key>NSDesktopFolderUsageDescription</key><string>Docstack shares this folder with containers you mount it into.</string>
-  <key>NSDocumentsFolderUsageDescription</key><string>Docstack shares this folder with containers you mount it into.</string>
-  <key>NSDownloadsFolderUsageDescription</key><string>Docstack saves files you download from containers here, and shares the folder with containers you mount it into.</string>
-  <key>NSRemovableVolumesUsageDescription</key><string>Docstack shares this drive with containers you mount it into.</string>
-  <key>NSNetworkVolumesUsageDescription</key><string>Docstack shares this network drive with containers you mount it into.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Hangar lets containers reach devices and services on your network, and serves the ports they publish.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Hangar shares this folder with containers you mount it into.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Hangar shares this folder with containers you mount it into.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Hangar saves files you download from containers here, and shares the folder with containers you mount it into.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Hangar shares this drive with containers you mount it into.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Hangar shares this network drive with containers you mount it into.</string>
 </dict>
 </plist>
 "#
@@ -861,16 +861,16 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
     Ok(app)
 }
 
-/// target/dev/Kiri Dev.app, from the app just built: its own name and
+/// target/dev/Hangar Dev.app, from the app just built: its own name and
 /// bundle identifier, which make the binary Kiri Dev, and the icon with a
 /// DEV band. Signed again without the hardened runtime or a timestamp: it
 /// is never notarized, and the timestamp asks Apple's server on every build.
-/// With a feature, `builds`: target/dev/Kiri Builds.app, `dev.kiri.app.builds`,
+/// With a feature, `builds`: target/dev/Hangar Builds.app, `dev.hangar.app.builds`,
 /// a BUILDS band, and its own engine beside Kiri's and Kiri Dev's.
 fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     let (name, id, band, state) = match feature {
-        None => ("Docstack Dev".to_owned(), "dev.kiri.app.dev".to_owned(), "DEV".to_owned(), "kiri-dev".to_owned()),
-        Some(f) => (format!("Docstack {}{}", f[..1].to_ascii_uppercase(), &f[1..]), format!("dev.kiri.app.{f}"), f.to_ascii_uppercase(), format!("kiri-{f}")),
+        None => ("Hangar Dev".to_owned(), "dev.hangar.app.dev".to_owned(), "DEV".to_owned(), "kiri-dev".to_owned()),
+        Some(f) => (format!("Hangar {}{}", f[..1].to_ascii_uppercase(), &f[1..]), format!("dev.hangar.app.{f}"), f.to_ascii_uppercase(), format!("kiri-{f}")),
     };
     let dir = root.join("target/dev");
     let app = dir.join(format!("{name}.app"));
@@ -879,15 +879,15 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     run(Command::new("ditto").arg(built).arg(&app))?;
     let contents = app.join("Contents");
     let plist = fs::read_to_string(contents.join("Info.plist"))?
-        .replace("<key>CFBundleName</key><string>Docstack</string>", &format!("<key>CFBundleName</key><string>{name}</string>"))
-        .replace("<key>CFBundleDisplayName</key><string>Docstack</string>", &format!("<key>CFBundleDisplayName</key><string>{name}</string>"))
-        .replace("<string>dev.kiri.app</string>", &format!("<string>{id}</string>"));
+        .replace("<key>CFBundleName</key><string>Hangar</string>", &format!("<key>CFBundleName</key><string>{name}</string>"))
+        .replace("<key>CFBundleDisplayName</key><string>Hangar</string>", &format!("<key>CFBundleDisplayName</key><string>{name}</string>"))
+        .replace("<string>dev.hangar.app</string>", &format!("<string>{id}</string>"));
     fs::write(contents.join("Info.plist"), plist)?;
 
     // The banded icon is drawn once per band and kept: the Swift script and
     // ten resizes take seconds, and the icon only changes with its inputs.
     let icns = root.join(format!("target/dev-icon-{band}.icns"));
-    let (script, source) = (root.join("xtask/dev-icon.swift"), root.join("brand/docstack/png/docstack-app-icon-1024.png"));
+    let (script, source) = (root.join("xtask/dev-icon.swift"), root.join("brand/icon/png/docstack-app-icon-1024.png"));
     let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
     if modified(&icns).is_none_or(|i| [&script, &source].iter().any(|p| modified(p).is_none_or(|m| m > i))) {
         let png = root.join("target/dev-icon.png");
@@ -903,7 +903,7 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
         run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(&icns).arg(&iconset))?;
         fs::remove_dir_all(&iconset)?;
     }
-    fs::copy(&icns, contents.join("Resources/Docstack.icns"))?;
+    fs::copy(&icns, contents.join("Resources/Hangar.icns"))?;
 
     // An executable UUID of its own (macho.rs): macOS's Local Network
     // permission follows it, and the copies of one build would share it.
@@ -1012,9 +1012,9 @@ fn dmg(root: &Path, app: &Path, arch: Arch, lite: bool) -> io::Result<PathBuf> {
         .arg(format!("background={}", bg.join("background.png").display()))
         .arg(match (lite, arch) {
             (false, Arch::Arm64) => "Kiri",
-            (true, Arch::Arm64) => "Docstack Lite",
-            (false, Arch::X86_64) => "Docstack for Intel",
-            (true, Arch::X86_64) => "Docstack Lite for Intel",
+            (true, Arch::Arm64) => "Hangar Lite",
+            (false, Arch::X86_64) => "Hangar for Intel",
+            (true, Arch::X86_64) => "Hangar Lite for Intel",
         })
         .arg(&dmg))?;
     run(sign(&signing_identity(), None).arg(&dmg))?;
@@ -1068,7 +1068,7 @@ fn release(root: &Path, app: &Path, arch: Arch) -> io::Result<()> {
     let version = env!("CARGO_PKG_VERSION");
     let suffix = arch.suffix();
     let tarball = root.join(format!("target/Kiri-{version}{suffix}.tar.gz"));
-    run(Command::new("tar").args(["-cSzf"]).arg(&tarball).arg("-C").arg(app.parent().unwrap_or(root)).arg("Kiri.app"))?;
+    run(Command::new("tar").args(["-cSzf"]).arg(&tarball).arg("-C").arg(app.parent().unwrap_or(root)).arg("Hangar.app"))?;
     let sum = sha256(&tarball)?;
     let base = std::env::var("KIRI_RELEASE_BASE").unwrap_or_else(|_| "https://download.runkiri.com".to_owned());
     let extra = feed_notes()?;

@@ -114,7 +114,7 @@ pub fn handle(cmd: &str, reg: String, value: &Value, emit: fn(String), ready: fn
             stop();
         }
         if let Err(e) = ready() {
-            emit(event(&reg, "failed", json!({"error": format!("Kiri's engine isn't running: {e}")})));
+            emit(event(&reg, "failed", json!({"error": format!("Hangar's engine isn't running: {e}")})));
             return;
         }
         let out = match (cmd.as_str(), reg.as_str()) {
@@ -122,7 +122,7 @@ pub fn handle(cmd: &str, reg: String, value: &Value, emit: fn(String), ready: fn
             ("weblogin", "ghcr") => github(turn, emit, spawn),
             ("weblogin", "ecr") => ecr(turn, &profile, emit, spawn),
             ("webloginsso", "ecr") => aws_sso(turn, &profile, emit, spawn),
-            _ => Some(event(&reg, "failed", json!({"error": "Kiri can't sign in to that registry yet."}))),
+            _ => Some(event(&reg, "failed", json!({"error": "Hangar can't sign in to that registry yet."}))),
         };
         // Cancelled meanwhile: the page has moved on.
         if current(turn) {

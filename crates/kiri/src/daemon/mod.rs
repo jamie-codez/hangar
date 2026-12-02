@@ -125,7 +125,7 @@ fn ensure_linux_root(euid: u32) -> io::Result<()> {
     if euid != 0 {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "on Linux, Kiri runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)",
+            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)",
         ));
     }
     Ok(())
@@ -672,7 +672,7 @@ fn unavailable(
     missing: PathBuf,
     #[cfg(target_os = "linux")] gate: &Option<std::sync::Arc<access::Gate>>,
 ) -> io::Result<()> {
-    diag::error!("Kiri's data folder isn't available: the engine waits for it, or for Settings → Storage", folder = missing.display());
+    diag::error!("Hangar's data folder isn't available: the engine waits for it, or for Settings → Storage", folder = missing.display());
     std::thread::Builder::new().name("kiri-signals".into()).spawn(move || {
         let mut sig = 0;
         // SAFETY: waits on the blocked set; writes the signal number to `sig`.
@@ -1308,7 +1308,7 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(
             err.to_string(),
-            "on Linux, Kiri runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
         );
 
         // SUDO_UID parsing accepts valid non-zero uids only.

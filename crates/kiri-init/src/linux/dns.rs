@@ -276,7 +276,7 @@ impl Dns {
             Err(e) => {
                 if self.refused.insert(bridge.to_owned()) {
                     eprintln!(
-                        "kiri-init: dns: cannot listen on {bridge}'s gateway {}:53 ({e}); its containers ask Kiri's resolver at 127.0.0.11 in their own network instead",
+                        "kiri-init: dns: cannot listen on {bridge}'s gateway {}:53 ({e}); its containers ask Hangar's resolver at 127.0.0.11 in their own network instead",
                         super::net::ip_str(gateway)
                     );
                 }

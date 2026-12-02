@@ -288,7 +288,7 @@ impl Store {
     pub fn os_default_root() -> io::Result<PathBuf> {
         let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
         Ok(if cfg!(target_os = "macos") {
-            home.join("Library/Application Support/Kiri")
+            home.join("Library/Application Support/Hangar")
         } else if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
             PathBuf::from(xdg).join("kiri")
         } else {

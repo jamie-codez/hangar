@@ -21,7 +21,7 @@ use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
 
 /// The authority's name, as Keychain Access shows it.
-pub const CA_NAME: &str = "Kiri Local Certificate Authority";
+pub const CA_NAME: &str = "Hangar Local Certificate Authority";
 const SUFFIXES: [&str; 2] = ["kiri.local", "kiri.localhost"];
 
 pub fn dir() -> Option<PathBuf> {

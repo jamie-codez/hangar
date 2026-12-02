@@ -181,7 +181,7 @@ fn rtl_letter(c: char) -> bool {
     matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFC}')
 }
 
-/// Right-to-left words that open with a Latin name ("docker يستخدم Kiri")
+/// Right-to-left words that open with a Latin name ("docker يستخدم Hangar")
 /// would be laid out left to right wherever the text's direction comes from
 /// its first letter (the page, a menu, a notification). A right-to-left mark
 /// (U+200F, no width) in front says which way the sentence runs. A
@@ -516,7 +516,7 @@ mod tests {
         assert!(!rtl("en"));
         // Arabic first: nothing to add. A Latin name first: a right-to-left mark in front.
         assert_eq!(rtl_ready("الإعدادات…".into()), "الإعدادات…");
-        assert_eq!(rtl_ready("Kiri يعمل".into()), "\u{200F}Kiri يعمل");
+        assert_eq!(rtl_ready("Hangar يعمل".into()), "\u{200F}Hangar يعمل");
         // A placeholder isn't the first letter (it's filled as an island), and words with no Arabic stay as they are.
         assert_eq!(rtl_ready("{name} توقف".into()), "{name} توقف");
         assert_eq!(rtl_ready("Kubernetes".into()), "Kubernetes");

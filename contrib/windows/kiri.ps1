@@ -1,7 +1,7 @@
 # Kiri on Windows: installs the Linux engine into a WSL2 distro, and
 # kiri-win.exe, which serves the Docker API on \\.\pipe\kiri for the Windows
 # docker CLI (as the `kiri` context) and carries it into WSL. It brings the
-# docker CLI, Compose and buildx too, as Kiri.app does, so no other Docker
+# docker CLI, Compose and buildx too, as Hangar.app does, so no other Docker
 # is needed. Per user: no admin, no service, no change to WSL's or Windows'
 # network settings.
 #   powershell -ExecutionPolicy Bypass -File kiri.ps1 [-Distro Ubuntu] [-Bundle C:\path\to\kiri-windows-x86_64 (or -aarch64)] [-Default]

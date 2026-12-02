@@ -1,6 +1,6 @@
 // Settings: VM disk space reclaim & Docker cleanup (#879), Builds cache/idle
 // settings, macOS outbound VM traffic, Kubernetes cluster controls, shell PATH
-// toggle (#556), and Uninstall Docstack confirmation dialog.
+// toggle (#556), and Uninstall Hangar confirmation dialog.
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const last = (cmd) => sent.filter((m) => m.type === cmd).at(-1);
@@ -148,7 +148,7 @@ t("Kubernetes: Cluster section exposes k3s version, extra server flags, and star
   if (!man) throw new Error("Open folder did not send k8s manifests action");
 });
 
-t("Appearance & About: shell PATH toggle and Uninstall Docstack confirmation", () => {
+t("Appearance & About: shell PATH toggle and Uninstall Hangar confirmation", () => {
   document.querySelector('[data-stab="appearance"]').click();
   kiri.on({ type: "shellpath", supported: true, enabled: true });
   const shOff = document.querySelector('[data-shellpath="0"]');
@@ -161,10 +161,10 @@ t("Appearance & About: shell PATH toggle and Uninstall Docstack confirmation", (
   document.querySelector('[data-stab="about"]').click();
   kiri.on({ type: "about", app: "0.2.0", running: true, engine: "0.2.0", api: "1.47", kernel: "6.12", cpus: 4, memory: 8 * 1073741824, awake: true, can_uninstall: true });
   const unBtn = document.querySelector("[data-uninstall]");
-  if (!unBtn) throw new Error("missing Uninstall Docstack… button");
+  if (!unBtn) throw new Error("missing Uninstall Hangar… button");
   unBtn.click();
   const go = document.querySelector(".scrim [data-go]");
-  if (!go) throw new Error("Uninstall Docstack… did not open confirmation dialog");
+  if (!go) throw new Error("Uninstall Hangar… did not open confirmation dialog");
   go.click();
   if (!last("uninstall")) throw new Error("Confirming uninstall did not send uninstall");
 });

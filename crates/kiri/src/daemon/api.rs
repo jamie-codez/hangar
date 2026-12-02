@@ -157,7 +157,7 @@ fn route(req: &Request, engine: &Arc<Engine>, caller: &Caller, w: &mut UnixStrea
     if *caller == Caller::Container && !container_may(m, p) {
         // Closed after the answer: a body the request carried is not left
         // on the connection to be read as the next request.
-        http::error(w, 403, "this is changed in Kiri's window or with the kiri command on this machine, not from a container")?;
+        http::error(w, 403, "this is changed in Hangar's window or with the kiri command on this machine, not from a container")?;
         return Ok(Next::Close);
     }
     // While Settings → Storage moves the data, nothing may change it.
@@ -420,7 +420,7 @@ fn route(req: &Request, engine: &Arc<Engine>, caller: &Caller, w: &mut UnixStrea
         }
     }
     crate::diag::warn!("unsupported request", method = m, path = p);
-    http::error(w, 404, &format!("Kiri does not support {m} {p} yet"))?;
+    http::error(w, 404, &format!("Hangar does not support {m} {p} yet"))?;
     Ok(Next::KeepAlive)
 }
 
@@ -451,9 +451,9 @@ fn amd64_only_refusal(image: &str, platforms: &[String]) -> Option<String> {
     if platforms.iter().any(|p| p == "linux/amd64" || p.starts_with("linux/amd64/")) {
         return None;
     }
-    let built = if platforms.is_empty() { "no platform Kiri can run".to_owned() } else { platforms.join(", ") };
+    let built = if platforms.is_empty() { "no platform Hangar can run".to_owned() } else { platforms.join(", ") };
     Some(format!(
-        "{image} is built for {built}, and this Intel Mac runs linux/amd64 images (Kiri does not emulate Arm): use an image with a linux/amd64 build"
+        "{image} is built for {built}, and this Intel Mac runs linux/amd64 images (Hangar does not emulate Arm): use an image with a linux/amd64 build"
     ))
 }
 
@@ -1122,7 +1122,7 @@ fn set_host_roots(req: &Request, caller: &Caller) -> Result<Value, Error> {
     // Only the Windows host (via kiri-win over the daemon's own socket) may
     // supply host roots: never a container or an integrated WSL distro (#303).
     if *caller != Caller::Host {
-        return Err(Error::Forbidden("the Windows roots can only be set from Kiri on Windows".into()));
+        return Err(Error::Forbidden("the Windows roots can only be set from Hangar on Windows".into()));
     }
     // Only the engine in WSL takes them: a native Linux daemon has its own
     // certificate store.
@@ -1178,7 +1178,7 @@ fn set_domain_ports(req: &Request, engine: &Arc<Engine>) -> Result<Value, Error>
 
 fn set_wsl(req: &Request, caller: &Caller) -> Result<Value, Error> {
     if caller.wsl_distro().is_some() {
-        return Err(Error::Forbidden("WSL integration settings can only be changed from Kiri on Windows".into()));
+        return Err(Error::Forbidden("WSL integration settings can only be changed from Hangar on Windows".into()));
     }
     let body: Value = serde_json::from_slice(&req.body).map_err(|e| Error::BadRequest(format!("invalid JSON: {e}")))?;
     let mut distros = Vec::new();
@@ -1633,7 +1633,7 @@ fn port_bindings(body: &Value, exposed: &[String]) -> Result<Vec<super::ports::B
             .ok_or_else(|| Error::BadRequest(format!("invalid port {key}")))?;
         let proto = proto.to_ascii_lowercase();
         if proto != "tcp" && proto != "udp" {
-            return Err(Error::BadRequest(format!("Kiri forwards TCP and UDP ports, not {key}")));
+            return Err(Error::BadRequest(format!("Hangar forwards TCP and UDP ports, not {key}")));
         }
         Ok((port, proto))
     };
@@ -2207,7 +2207,7 @@ fn mounts_for(body: &Value, engine: &Engine, image: &kiri_image::Image, caller: 
                 out.guest.push(format!("tmpfs\t{dst}\t{}", flag(&format!("tmpfs,noexec,nosuid,nodev,{extra}"))));
                 out.info.push(json!({"Type": "tmpfs", "Source": "", "Destination": dst, "Mode": "", "RW": !ro, "Propagation": ""}));
             }
-            other => return Err(Error::BadRequest(format!("Kiri does not support {other} mounts"))),
+            other => return Err(Error::BadRequest(format!("Hangar does not support {other} mounts"))),
         }
         Ok(())
     };
@@ -2260,7 +2260,7 @@ fn mounts_for(body: &Value, engine: &Engine, image: &kiri_image::Image, caller: 
         if kind == "volume" && !src.is_empty() && engine.volume_get(src).is_none() && !driver_opts.is_null() {
             match driver_opts["Name"].as_str().unwrap_or("") {
                 "" | "local" => {}
-                d => return Err(Error::BadRequest(format!("Kiri supports only local volumes, not {d}"))),
+                d => return Err(Error::BadRequest(format!("Hangar supports only local volumes, not {d}"))),
             }
             let options = super::volumes::local_options(&driver_opts["Options"]).map_err(Error::BadRequest)?;
             engine.volume_ensure_with(src, m["VolumeOptions"]["Labels"].clone(), options)?;
@@ -2407,7 +2407,7 @@ fn volume_create(req: &Request, engine: &Engine) -> Result<Value, Error> {
     let body: Value = serde_json::from_slice(&req.body).unwrap_or(Value::Null);
     match body["Driver"].as_str().unwrap_or("local") {
         "" | "local" => {}
-        d => return Err(Error::BadRequest(format!("Kiri supports only local volumes, not {d}"))),
+        d => return Err(Error::BadRequest(format!("Hangar supports only local volumes, not {d}"))),
     }
     let name = match body["Name"].as_str().unwrap_or("") {
         "" => super::engine::random_hex(32),
@@ -2790,7 +2790,7 @@ pub(super) fn restart_policy(v: &Value, creating: bool) -> Result<RestartPolicy,
 /// sockets), so workloads that ask for `seccomp=unconfined` to get `io_uring`
 /// are told up front instead of failing silently with `EPERM` (#516).
 const SECCOMP_UNCONFINED_WARNING: &str =
-    "seccomp=unconfined lifts the default syscall filter, but Kiri keeps its host boundary: io_uring and vsock sockets stay blocked";
+    "seccomp=unconfined lifts the default syscall filter, but Hangar keeps its host boundary: io_uring and vsock sockets stay blocked";
 
 pub(super) fn create(req: &Request, engine: &Engine) -> Result<Value, Error> {
     create_by(req, engine, &super::caller::Caller::Host)
@@ -3677,7 +3677,7 @@ fn network_create(req: &Request, engine: &Engine) -> Result<Value, Error> {
     let name = body["Name"].as_str().unwrap_or_default();
     match body["Driver"].as_str().unwrap_or("bridge") {
         "" | "bridge" => {}
-        d => return Err(Error::BadRequest(format!("Kiri supports only bridge networks, not {d}"))),
+        d => return Err(Error::BadRequest(format!("Hangar supports only bridge networks, not {d}"))),
     }
     let (ipam, ipam6) = super::network::parse_ipam_both(&body["IPAM"]).map_err(Error::BadRequest)?;
     let settings = super::network::Settings {
@@ -5737,7 +5737,7 @@ mod tests {
         routes
     }
 
-    /// Every one of Kiri's own endpoints that changes something is refused
+    /// Every one of Hangar's own endpoints that changes something is refused
     /// on a container's connection, unless listed in `CONTAINER_MAY`; GETs
     /// and HEADs stay open. The routes are read from `route` itself and
     /// from `ops::route` (which it asks first), so one added later is
@@ -7117,8 +7117,8 @@ mod network_option_tests {
     fn no_route_to_a_registry_on_the_local_network_points_at_local_network() {
         use kiri_image::registry::Error;
         let e65 = Error::Http("io: No route to host (os error 65)".into());
-        let hint = |e: &Error, reg: &str, proxied: bool| super::local_network_hint(e, reg, proxied, "Kiri Repro");
-        let want = |reg: &str| format!("{reg} is on the local network: Kiri Repro not allowed under Local Network in Privacy & Security (System Settings) usually causes this");
+        let hint = |e: &Error, reg: &str, proxied: bool| super::local_network_hint(e, reg, proxied, "Hangar Repro");
+        let want = |reg: &str| format!("{reg} is on the local network: Hangar Repro not allowed under Local Network in Privacy & Security (System Settings) usually causes this");
         for reg in ["192.168.1.20", "10.1.2.3:5000", "172.20.0.9", "169.254.10.1", "fd12::1", "[fe80::1]:5000"] {
             assert_eq!(hint(&e65, reg, false), cfg!(target_os = "macos").then(|| want(reg)), "{reg}");
         }

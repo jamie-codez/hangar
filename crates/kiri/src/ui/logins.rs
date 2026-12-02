@@ -176,7 +176,7 @@ pub(super) fn helper_dirs() -> Vec<PathBuf> {
         v.push(h.join(".kiri/bin"));
         v.push(h.join("Applications/Docker.app/Contents/Resources/bin"));
     }
-    // Kiri.app's own.
+    // Hangar.app's own.
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.canonicalize().ok()).and_then(|e| e.parent().map(|d| d.join("../Resources/bin"))) {
         v.push(dir);
     }
@@ -191,7 +191,7 @@ pub(super) fn helper_dirs() -> Vec<PathBuf> {
         v.push(pf.join(r"Docker\Docker\resources\bin"));
     }
     if let Some(d) = env("LOCALAPPDATA") {
-        v.push(d.join(r"Kiri\bin"));
+        v.push(d.join(r"Hangar\bin"));
     }
     if let Some(d) = env("USERPROFILE") {
         v.push(d.join(r".docker\bin"));
@@ -334,7 +334,7 @@ pub fn login(server: &str, username: &str, secret: &str) -> String {
     let body = json!({"username": username, "password": secret, "serveraddress": key});
     let resp = match client::request("POST", "/auth", Some(&body)) {
         Ok(r) => r,
-        Err(e) => return failed(&key, &format!("Kiri's engine didn't answer: {e}")),
+        Err(e) => return failed(&key, &format!("Hangar's engine didn't answer: {e}")),
     };
     if resp.status == 401 || resp.status == 403 {
         return failed(&key, &format!("{} didn't accept that username and password or token.", display(&key)));
@@ -417,7 +417,7 @@ pub fn handle(cmd: &str, server: String, value: &Value, emit: fn(String), ready:
         "login" => {
             match ready() {
                 Ok(()) => emit(login(&server, &username, &secret)),
-                Err(e) => emit(failed(&server_key(&server), &format!("Kiri's engine isn't running: {e}"))),
+                Err(e) => emit(failed(&server_key(&server), &format!("Hangar's engine isn't running: {e}"))),
             }
             emit(list());
         }

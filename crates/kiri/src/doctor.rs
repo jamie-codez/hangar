@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::flavor::CONTEXT;
 
-const USAGE: &str = "usage: kiri doctor [--json]   whether Kiri works here, and what to run when a part doesn't (exit 1 on a failure)";
+const USAGE: &str = "usage: kiri doctor [--json]   whether Hangar works here, and what to run when a part doesn't (exit 1 on a failure)";
 
 /// How long the engine gets for all its answers, and docker for its.
 const ENGINE_WAIT: Duration = Duration::from_secs(10);
@@ -198,7 +198,7 @@ fn engine_checks(
         Some(Err(_)) if forwarded => check(
             "engine",
             Status::Fail,
-            "the engine isn't running in Kiri's WSL distro: kiri start",
+            "the engine isn't running in Hangar's WSL distro: kiri start",
         ),
         Some(Err((_, m))) => check("engine", Status::Fail, m.clone()),
         Some(Ok(_)) => engine_line(&got[1], &got[2], socket),
@@ -231,7 +231,7 @@ fn engine_line(version: &Answer, info: &Answer, socket: &str) -> Check {
             "engine",
             Status::Warn,
             format!(
-                "{socket} is {}, not Kiri",
+                "{socket} is {}, not Hangar",
                 v["Platform"]["Name"].as_str().unwrap_or("?")
             ),
         ),
@@ -240,7 +240,7 @@ fn engine_line(version: &Answer, info: &Answer, socket: &str) -> Check {
             "engine",
             Status::Ok,
             format!(
-                "Kiri {}, socket {socket}",
+                "Hangar {}, socket {socket}",
                 v["KiriVersion"]
                     .as_str()
                     .or_else(|| v["Version"].as_str())
@@ -317,7 +317,7 @@ fn storage(info: &Answer) -> Option<Check> {
 #[cfg(any(target_os = "macos", test))]
 fn names(installed: bool) -> Check {
     if installed {
-        check("names", Status::Ok, "*.kiri.local resolves to Kiri")
+        check("names", Status::Ok, "*.kiri.local resolves to Hangar")
     } else {
         check(
             "names",
@@ -450,7 +450,7 @@ fn docker(ours: &dyn Fn(&str) -> Option<bool>, create: &str) -> Check {
         .is_some_and(|r| r.ok)
     };
     let fix = match pinned {
-        Some(var) => format!("unset {var}, or point it at Kiri"),
+        Some(var) => format!("unset {var}, or point it at Hangar"),
         // At this Kiri already: nothing to say, and no time spent asking.
         None if ours != Some(false) && matches!(reached, Reached::Server(ref n) if n == "Kiri") => {
             String::new()
@@ -482,29 +482,29 @@ fn docker_verdict(
             "docker",
             Status::Warn,
             format!(
-                "`docker` reaches another Kiri ({how}, {}): {fix}",
+                "`docker` reaches another Hangar ({how}, {}): {fix}",
                 host.unwrap_or("?")
             ),
         ),
         Reached::Server(n) if n == "Kiri" => check(
             "docker",
             Status::Ok,
-            format!("`docker` reaches Kiri ({how})"),
+            format!("`docker` reaches Hangar ({how})"),
         ),
         Reached::Server(n) if !n.is_empty() => check(
             "docker",
             Status::Warn,
-            format!("`docker` reaches {n}, not Kiri ({how}): {fix}"),
+            format!("`docker` reaches {n}, not Hangar ({how}): {fix}"),
         ),
         Reached::Server(_) => check(
             "docker",
             Status::Warn,
-            format!("`docker` reaches an engine that isn't Kiri ({how}): {fix}"),
+            format!("`docker` reaches an engine that isn't Hangar ({how}): {fix}"),
         ),
         Reached::Failed | Reached::TimedOut if at_kiri => check(
             "docker",
             Status::Warn,
-            format!("`docker` is set to Kiri ({how}) but gets no answer: see the engine line"),
+            format!("`docker` is set to Hangar ({how}) but gets no answer: see the engine line"),
         ),
         Reached::Failed => check(
             "docker",
@@ -630,7 +630,7 @@ fn checks() -> Vec<Check> {
         docker(
             &|_| None,
             &format!(
-                "docker context use {} (Kiri creates it at start)",
+                "docker context use {} (Hangar creates it at start)",
                 CONTEXT.get()
             ),
         ),
@@ -658,7 +658,7 @@ fn engine_from_wsl() -> Vec<Check> {
         return vec![check(
             "engine",
             Status::Fail,
-            "Kiri isn't set up yet: open Kiri from the Start menu",
+            "Hangar isn't set up yet: open Hangar from the Start menu",
         )];
     };
     let system = std::env::var_os("SystemRoot").map_or_else(
@@ -682,7 +682,7 @@ fn engine_from_wsl() -> Vec<Check> {
             let err = text(&r.err);
             let detail = match first_line(&err) {
                 // A kiri from before `kiri doctor` prints its usage.
-                why if why.is_empty() || why.starts_with("usage: kiri") => "the engine's kiri in WSL has no `kiri doctor` (it is older than this one): update Kiri".to_owned(),
+                why if why.is_empty() || why.starts_with("usage: kiri") => "the engine's kiri in WSL has no `kiri doctor` (it is older than this one): update Hangar".to_owned(),
                 why => format!("the engine's kiri in WSL gave no doctor answer: {why}"),
             };
             vec![check("engine", Status::Fail, detail)]
@@ -778,7 +778,7 @@ mod tests {
         let c = engine_checks(&healthy(), SOCK, false, None);
         assert_eq!(names_of(&c), ["engine", "http", "https", "storage"]);
         assert!(c.iter().all(|c| c.status == Status::Ok), "{c:?}");
-        assert_eq!(c[0].detail, "Kiri 0.2.3, socket /run/kiri/docker.sock");
+        assert_eq!(c[0].detail, "Hangar 0.2.3, socket /run/kiri/docker.sock");
     }
 
     #[test]
@@ -795,14 +795,14 @@ mod tests {
             engine_checks(&got, SOCK, false, None)[0].detail,
             "the engine answers, with an error: Internal Server Error"
         );
-        got[0] = err(io::ErrorKind::NotConnected, "Kiri isn't running. Open Kiri");
+        got[0] = err(io::ErrorKind::NotConnected, "Hangar isn't running. Open Hangar");
         assert_eq!(
             engine_checks(&got, SOCK, false, None)[0].detail,
-            "Kiri isn't running. Open Kiri"
+            "Hangar isn't running. Open Hangar"
         );
         assert_eq!(
             engine_checks(&got, SOCK, true, None)[0].detail,
-            "the engine isn't running in Kiri's WSL distro: kiri start"
+            "the engine isn't running in Hangar's WSL distro: kiri start"
         );
         got[0] = err(
             io::ErrorKind::PermissionDenied,
@@ -814,10 +814,10 @@ mod tests {
                 .starts_with("permission denied")
         );
         // Down because the disk went read-only: that is the line that says why.
-        let ro = engine_checks(&got, SOCK, false, Some("Kiri's disk is read-only".into()));
+        let ro = engine_checks(&got, SOCK, false, Some("Hangar's disk is read-only".into()));
         assert_eq!(
             ro[1],
-            check("storage", Status::Fail, "Kiri's disk is read-only")
+            check("storage", Status::Fail, "Hangar's disk is read-only")
         );
     }
 
@@ -838,7 +838,7 @@ mod tests {
             ok(json!({"Version": "27.3.1", "Platform": {"Name": "Docker Engine - Community"}}));
         assert_eq!(
             engine_checks(&got, SOCK, false, None)[0].detail,
-            "/run/kiri/docker.sock is Docker Engine - Community, not Kiri"
+            "/run/kiri/docker.sock is Docker Engine - Community, not Hangar"
         );
         got[1] = ok(json!({"Version": "0.1.9"}));
         assert_eq!(
@@ -846,7 +846,7 @@ mod tests {
             check(
                 "engine",
                 Status::Ok,
-                "Kiri 0.1.9, socket /run/kiri/docker.sock"
+                "Hangar 0.1.9, socket /run/kiri/docker.sock"
             )
         );
         got[1] = None;
@@ -890,7 +890,7 @@ mod tests {
             ok(json!({"http": 1, "https": 2})),
             err(
                 io::ErrorKind::Other,
-                "Kiri does not support GET /kiri/domains yet",
+                "Hangar does not support GET /kiri/domains yet",
             ),
             None,
         ] {
@@ -951,7 +951,7 @@ mod tests {
             "docker context use kiri",
         );
         assert!(
-            other_kiri.status == Status::Warn && other_kiri.detail.contains("another Kiri"),
+            other_kiri.status == Status::Warn && other_kiri.detail.contains("another Hangar"),
             "{other_kiri:?}"
         );
         let desktop = docker_verdict(
@@ -965,7 +965,7 @@ mod tests {
         );
         assert_eq!(
             desktop.detail,
-            "`docker` reaches Docker Desktop 4.40.0 (187762), not Kiri (context `desktop-linux`): docker context use kiri"
+            "`docker` reaches Docker Desktop 4.40.0 (187762), not Hangar (context `desktop-linux`): docker context use kiri"
         );
         assert!(
             docker_verdict(
@@ -978,7 +978,7 @@ mod tests {
                 "x"
             )
             .detail
-            .contains("isn't Kiri")
+            .contains("isn't Hangar")
         );
         // On Kiri's context and nothing answers: the engine is the trouble, not the context.
         let down = docker_verdict(
@@ -993,7 +993,7 @@ mod tests {
         assert_eq!(
             down.detail,
             format!(
-                "`docker` is set to Kiri (context `{ctx}`) but gets no answer: see the engine line"
+                "`docker` is set to Hangar (context `{ctx}`) but gets no answer: see the engine line"
             )
         );
         let pinned = docker_verdict(
@@ -1003,11 +1003,11 @@ mod tests {
             None,
             Some("DOCKER_HOST"),
             None,
-            "unset DOCKER_HOST, or point it at Kiri",
+            "unset DOCKER_HOST, or point it at Hangar",
         );
         assert_eq!(
             pinned.detail,
-            "`docker` reaches no engine (DOCKER_HOST is set): Cannot connect to the Docker daemon at tcp://10.0.0.9:2375.; unset DOCKER_HOST, or point it at Kiri"
+            "`docker` reaches no engine (DOCKER_HOST is set): Cannot connect to the Docker daemon at tcp://10.0.0.9:2375.; unset DOCKER_HOST, or point it at Hangar"
         );
         assert!(
             docker_verdict(
@@ -1041,12 +1041,12 @@ mod tests {
     #[test]
     fn a_tool_is_read_as_it_writes_and_stopped_with_its_children() {
         let big = run_for(
-            Command::new("sh").args(["-c", "head -c 300000 /dev/zero | tr '\\0' x >&2; echo Kiri"]),
+            Command::new("sh").args(["-c", "head -c 300000 /dev/zero | tr '\\0' x >&2; echo Hangar"]),
             Instant::now() + Duration::from_secs(5),
         )
         .unwrap()
         .unwrap();
-        assert!(big.ok && big.err.len() == 300_000 && text(&big.out).trim() == "Kiri");
+        assert!(big.ok && big.err.len() == 300_000 && text(&big.out).trim() == "Hangar");
         let marker = format!("kiri-doctor-hang-{}", std::process::id());
         let t = Instant::now();
         let hung = run_for(
@@ -1081,11 +1081,11 @@ mod tests {
 
     #[test]
     fn windows_reads_the_wsl_sides_answer() {
-        let out = r#"{"checks":[{"detail":"Kiri 0.2.3","name":"engine","status":"ok"},{"detail":"read-only","name":"storage","status":"fail"}],"ok":false}"#;
+        let out = r#"{"checks":[{"detail":"Hangar 0.2.3","name":"engine","status":"ok"},{"detail":"read-only","name":"storage","status":"fail"}],"ok":false}"#;
         assert_eq!(
             from_forwarded(out).unwrap(),
             vec![
-                check("engine", Status::Ok, "Kiri 0.2.3"),
+                check("engine", Status::Ok, "Hangar 0.2.3"),
                 check("storage", Status::Fail, "read-only")
             ]
         );
@@ -1109,7 +1109,7 @@ mod tests {
         let warn_only = [check("http", Status::Warn, "off"), names(false)];
         assert_eq!(to_json(&warn_only)["ok"], true);
         let failed = [
-            check("engine", Status::Ok, "Kiri 0.2.3"),
+            check("engine", Status::Ok, "Hangar 0.2.3"),
             check("storage", Status::Fail, "the store is read-only"),
         ];
         let j = to_json(&failed);
@@ -1120,7 +1120,7 @@ mod tests {
         );
         assert_eq!(
             render(&failed),
-            "engine        ok    Kiri 0.2.3\nstorage       fail  the store is read-only\n"
+            "engine        ok    Hangar 0.2.3\nstorage       fail  the store is read-only\n"
         );
     }
 

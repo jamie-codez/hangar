@@ -477,11 +477,11 @@ fn is_wsl_env(wsl_distro: Option<&OsStr>, wsl_interop_paths: &[&Path]) -> bool {
 
 fn not_running_message_for(is_linux: bool, is_wsl: bool) -> &'static str {
     if !is_linux {
-        "Kiri isn't running. Open Kiri, or start it with `kiri daemon`"
+        "Hangar isn't running. Open Hangar, or start it with `kiri daemon`"
     } else if is_wsl {
-        "Kiri isn't running. Open Kiri on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
+        "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
     } else {
-        "Kiri isn't running. Open Kiri, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+        "Hangar isn't running. Open Hangar, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
     }
 }
 
@@ -489,7 +489,7 @@ fn not_running_message_for(is_linux: bool, is_wsl: bool) -> &'static str {
 pub fn not_running_message() -> &'static str {
     #[cfg(windows)]
     {
-        "Kiri isn't running. Open Kiri, or start it with `kiri start`"
+        "Hangar isn't running. Open Hangar, or start it with `kiri start`"
     }
     #[cfg(not(windows))]
     {
@@ -508,11 +508,11 @@ pub fn not_running_message() -> &'static str {
 fn permission_denied_error(sock: &Path, is_linux: bool) -> io::Error {
     let msg = if is_linux {
         format!(
-            "cannot connect to Kiri's socket ({}): permission denied. Run `sudo kiri host-access $USER` (or open Kiri) to grant access",
+            "cannot connect to Hangar's socket ({}): permission denied. Run `sudo kiri host-access $USER` (or open Hangar) to grant access",
             sock.display()
         )
     } else {
-        format!("cannot connect to Kiri's socket ({}): permission denied", sock.display())
+        format!("cannot connect to Hangar's socket ({}): permission denied", sock.display())
     };
     io::Error::new(io::ErrorKind::PermissionDenied, msg)
 }
@@ -560,7 +560,7 @@ pub fn check_alive_with(not_running: &str) -> io::Result<()> {
         Ok(r) if r.ok() => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            format!("cannot connect to Kiri's pipe ({p}): permission denied"),
+            format!("cannot connect to Hangar's pipe ({p}): permission denied"),
         )),
         _ => Err(io::Error::new(io::ErrorKind::NotConnected, not_running)),
     }
@@ -702,7 +702,7 @@ pub fn exec(container: &str, cmd: &[&str]) -> io::Result<(i64, String)> {
     Ok((code, String::from_utf8_lossy(&out).replace("\r\n", "\n")))
 }
 
-/// A docker CLI: on PATH, else the one bundled in Kiri.app (or Kiri's bin folder on Windows).
+/// A docker CLI: on PATH, else the one bundled in Hangar.app (or Kiri's bin folder on Windows).
 #[cfg(unix)]
 pub fn docker_cli() -> Option<PathBuf> {
     let on_path = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("docker")).find(|d| d.is_file()));
@@ -909,7 +909,7 @@ mod tests {
         assert_eq!(linux_perm.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(
             linux_perm.to_string(),
-            "cannot connect to Kiri's socket (/run/kiri/docker.sock): permission denied. Run `sudo kiri host-access $USER` (or open Kiri) to grant access"
+            "cannot connect to Hangar's socket (/run/kiri/docker.sock): permission denied. Run `sudo kiri host-access $USER` (or open Hangar) to grant access"
         );
 
         // Unprivileged connect to a 0000 socket surfaces PermissionDenied directly.
@@ -927,15 +927,15 @@ mod tests {
         // OS- and WSL-specific not-running messages.
         assert_eq!(
             super::not_running_message_for(false, false),
-            "Kiri isn't running. Open Kiri, or start it with `kiri daemon`"
+            "Hangar isn't running. Open Hangar, or start it with `kiri daemon`"
         );
         assert_eq!(
             super::not_running_message_for(true, true),
-            "Kiri isn't running. Open Kiri on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
+            "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
         );
         assert_eq!(
             super::not_running_message_for(true, false),
-            "Kiri isn't running. Open Kiri, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+            "Hangar isn't running. Open Hangar, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
         );
 
         // WSL detection via WSL_DISTRO_NAME or binfmt_misc interop file.

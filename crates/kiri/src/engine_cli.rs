@@ -15,9 +15,9 @@ use serde_json::Value;
 use crate::client;
 
 pub const USAGE: &str = "\
-usage: kiri engine start              start Kiri's engine (waking the VM and held containers)
-       kiri engine stop               stop containers and Kiri's engine until `kiri engine start`
-       kiri engine restart            restart Kiri's engine (applying updated VM settings)
+usage: kiri engine start              start Hangar's engine (waking the VM and held containers)
+       kiri engine stop               stop containers and Hangar's engine until `kiri engine start`
+       kiri engine restart            restart Hangar's engine (applying updated VM settings)
        kiri engine status [--json]    inspect engine state without waking a sleeping VM (exit 1 when stopped or not running)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -153,11 +153,11 @@ impl StatusReport {
     }
 
     pub(crate) fn format_human(&self) -> String {
-        let mut head = format!("Kiri engine: {}", self.state.label());
+        let mut head = format!("Hangar engine: {}", self.state.label());
         match self.state {
             EngineState::Asleep => head.push_str(" (VM idle; wakes on next request)"),
             EngineState::Stopped => head.push_str(" (run `kiri engine start` to start)"),
-            EngineState::NotRunning => head.push_str(" (run `kiri engine start` or open Kiri)"),
+            EngineState::NotRunning => head.push_str(" (run `kiri engine start` or open Hangar)"),
             EngineState::Running => {}
         }
         let mut lines = vec![head];
@@ -201,20 +201,20 @@ pub fn run(args: &[String]) -> io::Result<()> {
         }
         Action::Start => {
             start_silent()?;
-            println!("Kiri engine started");
+            println!("Hangar engine started");
             Ok(())
         }
         Action::Stop => {
             if stop_silent()? {
-                println!("Kiri engine stopped");
+                println!("Hangar engine stopped");
             } else {
-                println!("Kiri engine is already stopped");
+                println!("Hangar engine is already stopped");
             }
             Ok(())
         }
         Action::Restart => {
             restart_silent()?;
-            println!("Kiri engine restarted");
+            println!("Hangar engine restarted");
             Ok(())
         }
         Action::Status { json } => {
@@ -232,11 +232,11 @@ pub fn run(args: &[String]) -> io::Result<()> {
     }
 }
 
-/// `kiri start`: keeps the existing `"Kiri is started"` message for compatibility.
+/// `kiri start`: keeps the existing `"Hangar is started"` message for compatibility.
 #[cfg(unix)]
 pub fn start_legacy() -> io::Result<()> {
     start_silent()?;
-    println!("Kiri is started");
+    println!("Hangar is started");
     Ok(())
 }
 
@@ -246,7 +246,7 @@ pub fn start_legacy() -> io::Result<()> {
 fn start_not_running_message() -> &'static str {
     #[cfg(target_os = "macos")]
     {
-        "Kiri's engine isn't running. Open Kiri, or start it with `kiri daemon`"
+        "Hangar's engine isn't running. Open Hangar, or start it with `kiri daemon`"
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -412,7 +412,7 @@ fn start_silent() -> io::Result<()> {
         }
     }
     crate::wsl::clear_stopped_marker();
-    let distro = crate::wsl::distro().ok_or_else(|| io::Error::other("Kiri isn't set up yet. Open Kiri from the Start menu first"))?;
+    let distro = crate::wsl::distro().ok_or_else(|| io::Error::other("Hangar isn't set up yet. Open Hangar from the Start menu first"))?;
     let args = vec!["engine".to_owned(), "start".to_owned()];
     let status = std::process::Command::new(wsl_exe())
         .args(crate::wsl::wsl_command_args(&distro, &args))
@@ -420,7 +420,7 @@ fn start_silent() -> io::Result<()> {
         .status()
         .map_err(|e| io::Error::other(format!("could not run wsl.exe ({e})")))?;
     if !status.success() {
-        return Err(io::Error::other("could not start Kiri's engine in WSL"));
+        return Err(io::Error::other("could not start Hangar's engine in WSL"));
     }
     Ok(())
 }
@@ -611,7 +611,7 @@ mod tests {
         assert_eq!(running.containers_running, Some(2));
         assert_eq!(running.containers_stopped, Some(1));
         let human = running.format_human();
-        assert!(human.contains("Kiri engine: running"), "{human}");
+        assert!(human.contains("Hangar engine: running"), "{human}");
         assert!(human.contains("4 CPUs, 8 GiB"), "{human}");
         assert!(human.contains("2 running, 1 stopped"), "{human}");
 

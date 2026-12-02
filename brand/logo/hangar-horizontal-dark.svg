@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="420" height="120"><title>Hangar</title><g transform="translate(14 14) scale(2.6)"><path d="M5 29 V15 A11 11 0 0 1 27 15 V29 Z" fill="#E0B420"/>
+  <path d="M10 29 V15 A6.5 6.5 0 0 1 23 15 V29 Z" fill="#0F1419"/>
+  <rect x="11" y="18" width="11" height="3.2" rx="1.6" fill="#F2CF5B"/>
+  <rect x="12.5" y="22.4" width="9" height="3.2" rx="1.6" fill="#F2CF5B"/>
+  <rect x="14" y="26.6" width="6" height="2.4" rx="1.2" fill="#F2CF5B"/>
+</g><text x="112" y="82" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="64" font-weight="700" letter-spacing="-1" fill="#F6F2EA">Hangar</text></svg>

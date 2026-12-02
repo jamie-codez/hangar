@@ -438,7 +438,7 @@ fn route(client: &mut impl ReadWrite, engine: &Engine, scheme: &str) -> io::Resu
             String::new()
         };
         let body = format!(
-            "<!doctype html><meta charset=utf-8><title>Kiri</title><body style=\"font:15px -apple-system,sans-serif;margin:40px\">\
+            "<!doctype html><meta charset=utf-8><title>Hangar</title><body style=\"font:15px -apple-system,sans-serif;margin:40px\">\
              <h1>No running container for {}</h1>{running}",
             escape(&host),
         );
@@ -449,7 +449,7 @@ fn route(client: &mut impl ReadWrite, engine: &Engine, scheme: &str) -> io::Resu
     match engine.relay_to(target.ip, port) {
         Ok(g) => Ok(Some((head, g))),
         Err(e) => {
-            respond(client, 502, "Bad Gateway", &format!("Kiri could not reach the container: {}", escape(&e.to_string())))?;
+            respond(client, 502, "Bad Gateway", &format!("Hangar could not reach the container: {}", escape(&e.to_string())))?;
             Ok(None)
         }
     }
@@ -680,9 +680,9 @@ fn escape(s: &str) -> String {
 mod tests {
     use super::{candidates, choose, default_ports, Kind, Target};
 
-    /// Back to the start: Kiri's routers return to 80 and 443 (or the
+    /// Back to the start: Hangar's routers return to 80 and 443 (or the
     /// environment's ports); a test copy's stop, unless the environment
-    /// gives it ports, so it never takes 80 and 443 from Kiri.
+    /// gives it ports, so it never takes 80 and 443 from Hangar.
     #[test]
     fn reset_puts_back_the_ports_a_start_would_use() {
         let none = |_: Kind| None;
@@ -700,7 +700,7 @@ mod tests {
     /// machine's own names only: a rebinding page's Host is its own domain.
     #[test]
     fn only_this_machines_names_get_the_container_list() {
-        for local in ["localhost", "localhost:80", "localhost:65535", "nope.kiri.localhost", "NOPE.Kiri.Localhost:8080", "web.shop.kiri.local", "api.kiri.local:18780", "127.0.0.1", "127.0.0.1:80", "[::1]", "[::1]:1", "[::1]:443", "[::1]:65535", "anything.localhost."] {
+        for local in ["localhost", "localhost:80", "localhost:65535", "nope.kiri.localhost", "NOPE.Hangar.Localhost:8080", "web.shop.kiri.local", "api.kiri.local:18780", "127.0.0.1", "127.0.0.1:80", "[::1]", "[::1]:1", "[::1]:443", "[::1]:65535", "anything.localhost."] {
             assert!(super::local_host(local), "{local}");
         }
         for foreign in [

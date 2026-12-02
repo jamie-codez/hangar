@@ -46,9 +46,9 @@ public repository.
 
 ## Checking what you download
 
-- **Mac:** `Kiri.app` is signed with our Developer ID and notarized by Apple.
-  Check it with `codesign --verify --deep --strict -v /Applications/Kiri.app`
-  and `spctl -a -vv /Applications/Kiri.app`.
+- **Mac:** `Hangar.app` is signed with our Developer ID and notarized by Apple.
+  Check it with `codesign --verify --deep --strict -v /Applications/Hangar.app`
+  and `spctl -a -vv /Applications/Hangar.app`.
 - **Linux:** every release has `SHA256SUMS-linux` next to its packages.
   Check with `sha256sum -c --ignore-missing SHA256SUMS-linux`.
 - **Windows:** Authenticode signing is being set up. Until it's in place the

@@ -1,5 +1,5 @@
 // lang: de
-// Docstack's own Compose errors come as a key and its values, and the page says
+// Hangar's own Compose errors come as a key and its values, and the page says
 // them in the window's language; Compose's and Docker's own words pass as
 // they are, and a key the page doesn't know (or an object's own name) falls
 // back to the words sent.
@@ -12,8 +12,8 @@ kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] }
 kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, fresh: true, updated: null, services: [], containers: [] }] });
 show("compose"); cmpOpen("shop");
 t("Discard with nothing to put back: said in German", () => {
-  kiri.on({ type: "composerestored", name: "shop", error: "Docstack has nothing to put back", errkey: "nothingToRestore", errargs: {} });
-  eq(lastToast().includes("Docstack hat nichts zum Zurücksetzen"), true, lastToast());
+  kiri.on({ type: "composerestored", name: "shop", error: "Hangar has nothing to put back", errkey: "nothingToRestore", errargs: {} });
+  eq(lastToast().includes("Hangar hat nichts zum Zurücksetzen"), true, lastToast());
 });
 t("a name clash names the project and its folder, in German", () => {
   kiri.on({ type: "composeopened", error: "A project named shop already runs from /w/other.", errkey: "nameClash", errargs: { name: "shop", dir: "/w/other" } });

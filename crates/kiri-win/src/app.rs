@@ -63,14 +63,14 @@ fn page_html() -> String {
 /// Kiri's icon cropped to its artwork for Windows (brand/windows-icons.ps1),
 /// by size: the Mac's has Apple's margin and looks small in the taskbar.
 const ICONS: [(i32, &[u8]); 8] = [
-    (16, include_bytes!("../../../brand/icon/windows/kiri-16.png")),
-    (20, include_bytes!("../../../brand/icon/windows/kiri-20.png")),
-    (24, include_bytes!("../../../brand/icon/windows/kiri-24.png")),
-    (32, include_bytes!("../../../brand/icon/windows/kiri-32.png")),
-    (40, include_bytes!("../../../brand/icon/windows/kiri-40.png")),
-    (48, include_bytes!("../../../brand/icon/windows/kiri-48.png")),
-    (64, include_bytes!("../../../brand/icon/windows/kiri-64.png")),
-    (256, include_bytes!("../../../brand/icon/windows/kiri-256.png")),
+    (16, include_bytes!("../../../brand/icon/windows/hangar-16.png")),
+    (20, include_bytes!("../../../brand/icon/windows/hangar-20.png")),
+    (24, include_bytes!("../../../brand/icon/windows/hangar-24.png")),
+    (32, include_bytes!("../../../brand/icon/windows/hangar-32.png")),
+    (40, include_bytes!("../../../brand/icon/windows/hangar-40.png")),
+    (48, include_bytes!("../../../brand/icon/windows/hangar-48.png")),
+    (64, include_bytes!("../../../brand/icon/windows/hangar-64.png")),
+    (256, include_bytes!("../../../brand/icon/windows/hangar-256.png")),
 ];
 
 /// Before the page's own scripts: its `webkit.messageHandlers.kiri` on WebView2.
@@ -596,9 +596,9 @@ fn tray_menu(hwnd: HWND) {
         };
         let l = crate::lang::resolve(crate::engine::prefs()["lang"].as_str());
         let tr = |en: &str| crate::lang::tr(l, en);
-        item(MF_STRING, ID_OPEN, &tr("Open Kiri"));
+        item(MF_STRING, ID_OPEN, &tr("Open Hangar"));
         item(MF_SEPARATOR, 0, "");
-        item(MF_STRING | MF_GRAYED, 0, &tr("Kiri: {state}").replace("{state}", &if menu.vm.is_empty() { "…".to_owned() } else { tr(&menu.vm) }));
+        item(MF_STRING | MF_GRAYED, 0, &tr("Hangar: {state}").replace("{state}", &if menu.vm.is_empty() { "…".to_owned() } else { tr(&menu.vm) }));
         for (i, (_, name)) in menu.running.iter().enumerate().take(20) {
             item(MF_STRING, ID_CONTAINER + i, &format!("    {name}"));
         }
@@ -607,7 +607,7 @@ fn tray_menu(hwnd: HWND) {
         item(MF_STRING, ID_STOP, &tr("Stop"));
         item(MF_SEPARATOR, 0, "");
         item(MF_STRING, ID_UPDATE, &tr("Check for Updates…"));
-        item(MF_STRING, ID_QUIT, &tr("Quit Kiri"));
+        item(MF_STRING, ID_QUIT, &tr("Quit Hangar"));
         let mut p = POINT::default();
         let _ = GetCursorPos(&mut p);
         // The menu closes when clicking elsewhere only if we are foreground.

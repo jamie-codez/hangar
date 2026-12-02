@@ -28,7 +28,7 @@ fn kiri_host() -> io::Result<String> {
 }
 
 fn buildx_command(args: &[&str]) -> io::Result<Command> {
-    let docker = crate::client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found (Kiri.app bundles one)"))?;
+    let docker = crate::client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found (Hangar.app bundles one)"))?;
     let host = kiri_host()?;
     let mut cmd = Command::new(docker);
     // No console window flashing up from Kiri's window on Windows.
@@ -340,7 +340,7 @@ pub(crate) fn stored_pinned(store: &kiri_image::Store, name: &str) -> io::Result
             let pins = store.hold_image(&found);
             Some((found, pins))
         })?
-        .ok_or_else(|| io::Error::other(format!("no image {name} in Kiri")))?;
+        .ok_or_else(|| io::Error::other(format!("no image {name} in Hangar")))?;
     let manifest = json!({"config": {"digest": i.config_digest}, "layers": i.layers.iter().map(|l| json!({"size": l.size, "digest": l.digest})).collect::<Vec<_>>()});
     let config: Value = serde_json::from_slice(&store.read_config(&i.config_digest)?).map_err(io::Error::other)?;
     Ok((i, manifest, config, pins))
@@ -457,7 +457,7 @@ pub fn builder() -> io::Result<bool> {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     while !crate::client::alive() {
         if std::time::Instant::now() > deadline {
-            return Err(io::Error::other("the Kiri daemon isn't answering yet"));
+            return Err(io::Error::other("the Hangar daemon isn't answering yet"));
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
@@ -470,7 +470,7 @@ pub fn builder() -> io::Result<bool> {
         cmd
     };
     if !new_docker().args(["buildx", "version"]).stdout(quiet()).stderr(quiet()).status()?.success() {
-        println!("docker build: no buildx plugin here, so docker builds with Kiri's classic builder API (the same BuildKit, run by the daemon)");
+        println!("docker build: no buildx plugin here, so docker builds with Hangar's classic builder API (the same BuildKit, run by the daemon)");
         return Ok(false);
     }
     let inspect = new_docker().args(["buildx", "inspect", BUILDER.get()]).stderr(quiet()).output()?;
@@ -484,7 +484,7 @@ pub fn builder() -> io::Result<bool> {
     }
     if !exists {
         // buildx create takes the Kiri context's name; without that context
-        // (Linux makes it only in the optional "docker uses Kiri" step) buildx
+        // (Linux makes it only in the optional "docker uses Hangar" step) buildx
         // reads the name as a host and fails on tcp://kiri:2375.
         ensure_context(&docker)?;
         let made = new_docker()
@@ -519,7 +519,7 @@ fn ensure_context(docker: impl AsRef<std::ffi::OsStr>) -> io::Result<()> {
         return Ok(());
     }
     let host = format!("host=npipe://{}", crate::client::pipe().replace('\\', "/"));
-    let out = new_cmd().args(["context", "create", CONTEXT.get(), "--description", "Kiri (WSL2)", "--docker", &host]).stdout(quiet()).output()?;
+    let out = new_cmd().args(["context", "create", CONTEXT.get(), "--description", "Hangar (WSL2)", "--docker", &host]).stdout(quiet()).output()?;
     if out.status.success() { Ok(()) } else { Err(io::Error::other(failure("docker context create failed", &out.stderr))) }
 }
 

@@ -250,7 +250,7 @@ fn engine(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
                 emit(state("booting", None));
                 match ensure_daemon().and_then(|()| expect_ok(client::request("POST", "/kiri/wake", None))) {
                     Ok(()) => {
-                        // `docker build` through Kiri, if setup ran before the daemon was up.
+                        // `docker build` through Hangar, if setup ran before the daemon was up.
                         std::thread::spawn(setup::ensure_builder);
                         refresh(&mut connected);
                     }
@@ -374,7 +374,7 @@ fn engine(rx: Receiver<Cmd>, tx: Sender<Cmd>) {
             Ok(Cmd::TakeSocket) => spawn_op(|| {
                 match setup::docker_socket() {
                     Ok(()) if setup::docker_sock() == crate::dockerctx::Endpoint::Kiri => {
-                        emit(notice("ok", &tr("/var/run/docker.sock now points to Kiri")));
+                        emit(notice("ok", &tr("/var/run/docker.sock now points to Hangar")));
                     }
                     Ok(()) => {
                         if let Some(note) = setup::docker_socket_note() {
@@ -476,7 +476,7 @@ pub(crate) fn reveal(path: &std::path::Path) {
     }
 }
 
-/// Kiri's folder in the home directory, ~/.kiri: the window's settings and
+/// Hangar's folder in the home directory, ~/.kiri: the window's settings and
 /// files. On the Mac the engine's socket is in it too; on Linux the engine is
 /// a system service with its socket in /run/kiri. `KIRI_SOCKET` moves it, as
 /// on the Mac (the tests use that).
@@ -487,7 +487,7 @@ pub(crate) fn state_dir() -> Option<std::path::PathBuf> {
     client::socket().ok()?.parent()?.parent().map(std::path::Path::to_path_buf)
 }
 
-/// Kiri opening for the first time on this account: no settings were saved
+/// Hangar opening for the first time on this account: no settings were saved
 /// before this run. Worked out on the first read, before anything is saved.
 fn fresh() -> bool {
     static FRESH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -510,7 +510,7 @@ fn prefs_path() -> Option<std::path::PathBuf> {
     Some(dir.join("ui.json"))
 }
 
-/// The settings, with the defaults for what the person hasn't picked: Kiri
+/// The settings, with the defaults for what the person hasn't picked: Hangar
 /// starts dark until Settings → Appearance says otherwise.
 pub(crate) fn prefs() -> serde_json::Value {
     fresh();
@@ -619,8 +619,8 @@ fn stop_daemon_on_quit() {
 /// (crate::usb words it in English; these are its notes).
 fn usb_words(mut v: serde_json::Value) -> serde_json::Value {
     let note = match v["note"].as_str() {
-        Some("A device in Kiri is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).") => {
-            tr("A device in Kiri is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).")
+        Some("A device in Hangar is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).") => {
+            tr("A device in Hangar is gone from the Mac until you detach it. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).")
         }
         Some("Containers run on this computer's own kernel, so they see its USB devices as they are: docker run --device with the path shown.") => {
             tr("Containers run on this computer's own kernel, so they see its USB devices as they are: docker run --device with the path shown.")
@@ -633,8 +633,8 @@ fn usb_words(mut v: serde_json::Value) -> serde_json::Value {
 
 /// Attach's and Detach's word back, in the window's language.
 fn usb_text(text: &str) -> String {
-    match text.strip_suffix(" is in Kiri") {
-        Some(name) => trf("{name} is in Kiri", &[("name", &name)]),
+    match text.strip_suffix(" is in Hangar") {
+        Some(name) => trf("{name} is in Hangar", &[("name", &name)]),
         None if text == "Given back to the Mac" => tr("Given back to the Mac"),
         None => text.to_owned(),
     }
@@ -836,7 +836,7 @@ fn watch_storage_move(tx: Sender<Cmd>) {
                     if let Some(e) = err {
                         emit(notice("error", &e));
                     } else if state == "ok" && !path.is_empty() {
-                        emit(notice("ok", &trf("Kiri's data moved to {path}", &[("path", &path)])));
+                        emit(notice("ok", &trf("Hangar's data moved to {path}", &[("path", &path)])));
                     }
                     let _ = tx.send(Cmd::Refresh);
                     return;
@@ -854,7 +854,7 @@ fn watch_storage_move(tx: Sender<Cmd>) {
     }
 }
 
-/// Starts moving Kiri's data to `path` (or back to default when None).
+/// Starts moving Hangar's data to `path` (or back to default when None).
 fn storage_move(path: Option<String>, fresh: bool, tx: Sender<Cmd>) {
     let mut body = serde_json::json!({"fresh": fresh});
     if let Some(p) = path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
@@ -1056,7 +1056,7 @@ fn shell_path(save: Option<serde_json::Value>) {
     if let Some(body) = save {
         if let Some(enabled) = body["enabled"].as_bool() {
             match crate::setup::set_shell_path(enabled) {
-                Ok(()) => emit(notice("ok", &if enabled { tr("Added Kiri command-line tools to shell profiles") } else { tr("Removed Kiri command-line tools from shell profiles") })),
+                Ok(()) => emit(notice("ok", &if enabled { tr("Added Hangar command-line tools to shell profiles") } else { tr("Removed Hangar command-line tools from shell profiles") })),
                 Err(e) => emit(notice("error", &trf("Could not update shell profiles: {error}", &[("error", &e)]))),
             }
         }
@@ -1079,14 +1079,14 @@ fn run_uninstall() {
             .stderr(std::process::Stdio::null())
             .spawn()
     }) {
-        Ok(_) => emit(notice("ok", &tr("Uninstalling Kiri…"))),
-        Err(e) => emit(notice("error", &trf("Could not uninstall Kiri: {error}", &[("error", &e)]))),
+        Ok(_) => emit(notice("ok", &tr("Uninstalling Hangar…"))),
+        Err(e) => emit(notice("error", &trf("Could not uninstall Hangar: {error}", &[("error", &e)]))),
     }
 }
 
 #[cfg(not(target_os = "macos"))]
 fn run_uninstall() {
-    emit(notice("error", &tr("Uninstall Kiri using your system package manager")));
+    emit(notice("error", &tr("Uninstall Hangar using your system package manager")));
 }
 
 /// Reads (or saves, then reads) the VM's CPUs and memory for Settings.
@@ -1116,7 +1116,7 @@ fn resources(save: Option<serde_json::Value>) {
     }
 }
 
-/// A docker CLI from elsewhere (Docker Desktop, OrbStack, Homebrew): Kiri
+/// A docker CLI from elsewhere (Docker Desktop, OrbStack, Homebrew): Hangar
 /// Lite then has nothing to download. An app opened from Finder has a short
 /// PATH, so the usual places are looked at too.
 fn other_docker_cli() -> bool {
@@ -1126,7 +1126,7 @@ fn other_docker_cli() -> bool {
     dirs.iter().any(|d| d.join("docker").is_file())
 }
 
-/// Downloads Kiri Lite's tools in the background, with progress for the page.
+/// Downloads Hangar Lite's tools in the background, with progress for the page.
 fn setup_tools() {
     std::thread::spawn(|| {
         let mut last = std::time::Instant::now();
@@ -1169,7 +1169,7 @@ fn update_check(manual: bool) {
     if !manual && !crate::flavor::dev()
         && let Some(p) = crate::stale::stale_kiri()
     {
-        emit(notice("error", &trf("{path} comes first on your PATH, so terminals run it instead of this Kiri. If it's an older Kiri, remove it: rm {path}", &[("path", &p.display())])));
+        emit(notice("error", &trf("{path} comes first on your PATH, so terminals run it instead of this Hangar. If it's an older Hangar, remove it: rm {path}", &[("path", &p.display())])));
     }
     if let Some(v) = crate::client::request("GET", "/version", None).ok().filter(|r| r.ok()).and_then(|r| crate::client::kiri_version(&r.json()).map(str::to_owned))
         && update::newer(env!("CARGO_PKG_VERSION"), &v)
@@ -1179,7 +1179,7 @@ fn update_check(manual: bool) {
         if manual {
             emit(serde_json::json!({"type": "enginestale", "version": v}).to_string());
         } else {
-            diag::info!("the engine runs an older Kiri; restarting it", engine = v, app = env!("CARGO_PKG_VERSION"));
+            diag::info!("the engine runs an older Hangar; restarting it", engine = v, app = env!("CARGO_PKG_VERSION"));
             restart_engine_now();
         }
     }
@@ -1210,7 +1210,7 @@ fn restart_engine_now() {
 
 /// Whether the feed has a newer release, and one already staged; the
 /// window's check and the 6-hourly one (recheck.rs).
-fn feed_check(manual: bool) {    // Kiri Dev is rebuilt from source, never updated from the feed, unless
+fn feed_check(manual: bool) {    // Hangar Dev is rebuilt from source, never updated from the feed, unless
     // KIRI_UPDATE_URL names a test feed (to try the update card and What's new).
     if crate::flavor::dev() && std::env::var_os("KIRI_UPDATE_URL").is_none() {
         if manual {
@@ -1223,7 +1223,7 @@ fn feed_check(manual: bool) {    // Kiri Dev is rebuilt from source, never updat
     // from the feed either: it would "update" back to the release it came from.
     if env!("CARGO_PKG_VERSION").contains("-dev") {
         if manual {
-            emit(notice("ok", &trf("Kiri {version} is a test build: it doesn't update itself", &[("version", &env!("CARGO_PKG_VERSION"))])));
+            emit(notice("ok", &trf("Hangar {version} is a test build: it doesn't update itself", &[("version", &env!("CARGO_PKG_VERSION"))])));
         }
         update_state("test", None, None);
         return;
@@ -1253,7 +1253,7 @@ fn feed_check(manual: bool) {    // Kiri Dev is rebuilt from source, never updat
         Ok(_) => {
             update_state("uptodate", None, None);
             if manual {
-                emit(notice("ok", &trf("Kiri {version} is the newest version", &[("version", &env!("CARGO_PKG_VERSION"))])));
+                emit(notice("ok", &trf("Hangar {version} is the newest version", &[("version", &env!("CARGO_PKG_VERSION"))])));
             }
         }
         Err(e) => {
@@ -2276,8 +2276,8 @@ fn handle(text: &str, tx: &Sender<Cmd>, autostart: bool, view: Option<&str>) {
             std::thread::spawn(move || {
                 let result = if on { crate::daemon::tls::trust() } else { crate::daemon::tls::untrust() };
                 match result {
-                    Ok(()) if on => emit(notice("ok", &tr("Kiri's certificate is trusted: containers open over HTTPS"))),
-                    Ok(()) => emit(notice("ok", &tr("Kiri's certificate is no longer trusted"))),
+                    Ok(()) if on => emit(notice("ok", &tr("Hangar's certificate is trusted: containers open over HTTPS"))),
+                    Ok(()) => emit(notice("ok", &tr("Hangar's certificate is no longer trusted"))),
                     Err(e) if e.to_string().contains("canceled") || e.to_string().contains("cancelled") => {}
                     Err(e) => emit(notice("error", &trf("Could not change the certificate's trust: {error}", &[("error", &e)]))),
                 }

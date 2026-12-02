@@ -280,7 +280,7 @@ pub fn distro_source(src: &str, distro: &str, wsl: Option<&Wsl>) -> Result<Strin
     };
     if is_internal_wsl(&lex) {
         return Err(Error::BadRequest(format!(
-            "invalid mount source {src}: cannot mount Kiri's internal WSL directory"
+            "invalid mount source {src}: cannot mount Hangar's internal WSL directory"
         )));
     }
     let mnt = wsl.map_or("/mnt/", |w| w.root.as_str());
@@ -393,7 +393,7 @@ pub fn source_with_roots(src: &str, wsl: &Wsl, distro_root: impl Fn(&str) -> Opt
                 verify_on_disk_confinement(src, distro, Path::new(&root), Path::new(&target))?;
                 return Ok(target);
             }
-            return Err(bad(&format!("it is in the WSL distro {distro}, and Kiri runs in {ours}; use a path on a Windows drive or in {ours}")));
+            return Err(bad(&format!("it is in the WSL distro {distro}, and Hangar runs in {ours}; use a path on a Windows drive or in {ours}")));
         }
         return Ok(clean(&format!("/{inner}")));
     }
@@ -499,8 +499,8 @@ pub fn real(p: &str) -> Option<Real> {
 
 /// What to mount for a bind of `src`, when it is the engine's socket. On a
 /// Mac the VM's relay to this daemon, as Docker Desktop and OrbStack give
-/// the VM's engine. On a Linux host (and WSL) the socket Kiri gives
-/// containers (caller.rs) for a path that is Kiri's socket, by any name,
+/// the VM's engine. On a Linux host (and WSL) the socket Hangar gives
+/// containers (caller.rs) for a path that is Hangar's socket, by any name,
 /// link or hard link (the package's `/var/run/docker.sock` link among
 /// them), and for a missing `/var/run/docker.sock` rather than a new empty
 /// directory. Another engine's socket at that path (Docker's own) is
@@ -519,7 +519,7 @@ pub fn engine_socket(src: &str) -> Option<String> {
 
 /// [`engine_socket`] for a create request that arrived from `wsl_distro`:
 /// inside an integrated WSL distro, `/var/run/docker.sock` (and `/run/docker.sock`)
-/// refers to Kiri's engine socket regardless of whether the host or engine
+/// refers to Hangar's engine socket regardless of whether the host or engine
 /// distro has another socket at `/var/run/docker.sock`.
 pub fn engine_socket_for_distro(src: &str, wsl_distro: Option<&str>) -> Option<String> {
     if wsl_distro.is_some() {
@@ -720,7 +720,7 @@ mod tests {
         assert_eq!(ok("//wsl.localhost/kiri/srv:/srv"), t("/srv", "/srv", ""));
         assert_eq!(ok(r"\\.\pipe\docker_engine:/var/run/docker.sock"), t("/var/run/docker.sock", "/var/run/docker.sock", ""));
         assert_eq!(ok("//var/run/docker.sock:/var/run/docker.sock:rw"), t("/var/run/docker.sock", "/var/run/docker.sock", "rw"));
-        // Distro unknown: taken as Kiri's own.
+        // Distro unknown: taken as Hangar's own.
         let any = Wsl { root: "/mnt/".into(), distro: None };
         assert_eq!(split(r"\\wsl$\Ubuntu\home:/h", Some(&any)).unwrap(), t("/home", "/h", ""));
     }

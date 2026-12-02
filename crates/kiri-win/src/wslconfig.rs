@@ -289,7 +289,7 @@ fn event() -> Value {
         "max_cpus": max_cpus,
         "max_memory_mib": max_mib,
         "overridden": false,
-        "restart_note": "Restarting restarts WSL: every WSL distro stops, not only Kiri's, and Kiri's containers start again as they're set to.",
+        "restart_note": "Restarting restarts WSL: every WSL distro stops, not only Hangar's, and Hangar's containers start again as they're set to.",
         "wsl_distros": wsl_distros,
     })
 }

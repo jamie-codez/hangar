@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn answers_kiri_local_only() {
-        let r = super::answer(&query("Web.Kiri.Local", 1)).unwrap();
+        let r = super::answer(&query("Web.Hangar.Local", 1)).unwrap();
         assert_eq!(&r[0..2], &[0x12, 0x34]);
         assert_eq!(r[3] & 0x0f, 0);
         assert_eq!(&r[r.len() - 4..], &[127, 0, 0, 1]);

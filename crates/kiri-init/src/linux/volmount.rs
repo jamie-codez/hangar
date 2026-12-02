@@ -199,7 +199,7 @@ fn format_ext4_image(img: &Path) -> io::Result<()> {
     let Some((exe, is_mke2fs)) = find_mkfs_ext4_in(&standard, std::env::var_os("PATH").as_deref()) else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            "Kiri Kubernetes on a ZFS host requires `mkfs.ext4` (`e2fsprogs`) to create the ext4 backing image for `kiri-k8s`; install `e2fsprogs` and retry",
+            "Hangar Kubernetes on a ZFS host requires `mkfs.ext4` (`e2fsprogs`) to create the ext4 backing image for `kiri-k8s`; install `e2fsprogs` and retry",
         ));
     };
     let output = Command::new(&exe)
@@ -279,7 +279,7 @@ fn mount_loop_ext4(img_path: &Path, target: &Path) -> io::Result<()> {
         io::Error::new(
             e.kind(),
             format!(
-                "Kiri Kubernetes on a ZFS host needs Linux loop devices (/dev/loop-control: {e}); ensure the `loop` kernel module is loaded (`modprobe loop`) and loop devices are permitted"
+                "Hangar Kubernetes on a ZFS host needs Linux loop devices (/dev/loop-control: {e}); ensure the `loop` kernel module is loaded (`modprobe loop`) and loop devices are permitted"
             ),
         )
     })?;

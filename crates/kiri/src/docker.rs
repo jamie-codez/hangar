@@ -34,7 +34,7 @@ pub fn handles(command: &str) -> bool {
 /// the exit code are docker's own. Returns only if that fails.
 #[cfg(unix)]
 pub fn run(args: &[String]) -> io::Result<()> {
-    let docker = client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found; open Kiri once to set it up"))?;
+    let docker = client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found; open Hangar once to set it up"))?;
     let socket = client::socket()?;
     client::check_alive()?;
     let mut cmd = std::process::Command::new(docker);

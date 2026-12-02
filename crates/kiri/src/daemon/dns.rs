@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(r("corp.example"), ["10.0.0.53:53"]);
         assert_eq!(r("db.eu.corp.example"), ["10.1.0.53:5353"], "the longest domain wins");
         assert_eq!(r("notcorp.example"), ["192.168.1.1:53", "[2001:db8::53]:53"]);
-        assert_eq!(r("web.kiri.local"), ["192.168.1.1:53", "[2001:db8::53]:53"], "Kiri's own resolver is the Mac's loopback");
+        assert_eq!(r("web.kiri.local"), ["192.168.1.1:53", "[2001:db8::53]:53"], "Hangar's own resolver is the Mac's loopback");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

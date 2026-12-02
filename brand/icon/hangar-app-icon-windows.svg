@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Hangar app icon, Windows</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B232C"/>
+      <stop offset="1" stop-color="#0F1419"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#E0B420" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#E0B420" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2CF5B"/>
+      <stop offset="1" stop-color="#CC9A0C"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EDC23A"/>
+      <stop offset="1" stop-color="#B98308"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-124.27 -124.27) scale(1.2427)">
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#glow)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2"/>
+  <!-- the hangar: an arched roof over a bay, with containers stacked inside -->
+  <path d="M254 752 V482 A258 258 0 0 1 770 482 V752 Z" fill="url(#roof)"/>
+  <path d="M322 752 V482 A190 190 0 0 1 702 482 V752 Z" fill="#0F1419" opacity="0.9"/>
+  <g fill="url(#box)">
+    <rect x="352" y="560" width="320" height="50" rx="14"/>
+    <rect x="382" y="624" width="260" height="50" rx="14"/>
+    <rect x="412" y="688" width="200" height="50" rx="14"/>
+  </g>
+  <g fill="#FFFFFF" opacity="0.85">
+    <circle cx="646" cy="585" r="8"/>
+    <circle cx="616" cy="649" r="8"/>
+    <circle cx="586" cy="713" r="8"/>
+  </g>
+  <rect x="226" y="744" width="572" height="16" rx="8" fill="#F6F2EA" opacity="0.9"/>
+  </g>
+</svg>

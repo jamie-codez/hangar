@@ -232,7 +232,7 @@ fn main() -> std::process::ExitCode {
     // a running program itself): docker build handed back as it was before
     // Kiri took it, the choice kept for when Kiri runs again, and Kiri quits.
     appwatch::watch(|exe| {
-        serve::log(&format!("{} is gone from where Kiri started; handing docker build back and quitting", exe.display()));
+        serve::log(&format!("{} is gone from where Hangar started; handing docker build back and quitting", exe.display()));
         if let Err(e) = buildwith::places().and_then(|p| p.give_back()) {
             serve::log(&format!("docker build not handed back: {e}"));
         }

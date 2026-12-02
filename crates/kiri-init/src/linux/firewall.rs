@@ -248,7 +248,7 @@ pub fn foreign_advice(family: u8, table: &str, chain: &str) -> String {
     ];
     let cmds: Vec<String> = rules.iter().map(|r| format!("nft insert rule {fam} {table} {chain} {r}")).collect();
     format!(
-        "the firewall's nftables chain '{fam} {table} {chain}' (policy drop) drops the traffic of Kiri's containers, so they have no internet; Kiri does not change another program's chain. To let them through, run: {} (and add the same rules to that chain in /etc/nftables.conf to keep them)",
+        "the firewall's nftables chain '{fam} {table} {chain}' (policy drop) drops the traffic of Hangar's containers, so they have no internet; Hangar does not change another program's chain. To let them through, run: {} (and add the same rules to that chain in /etc/nftables.conf to keep them)",
         cmds.join("; ")
     )
 }
@@ -363,14 +363,14 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
                 }
                 None => {
                     if let Some(target) = nft_target {
-                        eprintln!("kiri-init: iptables' {target} chain drops forwarded traffic on this host, but there is no {tool} to let Kiri's containers through it");
+                        eprintln!("kiri-init: iptables' {target} chain drops forwarded traffic on this host, but there is no {tool} to let Hangar's containers through it");
                         *rules = Rules::Failed(target);
                     }
                 }
             }
         }
         if rules.failed() {
-            warnings.push(format!("{tool}: Kiri could not add its rules to the filter table, whose FORWARD chain drops the traffic of Kiri's containers; see the engine log"));
+            warnings.push(format!("{tool}: Hangar could not add its rules to the filter table, whose FORWARD chain drops the traffic of Hangar's containers; see the engine log"));
         }
         // iptables-legacy: in x_tables, which only the program reads, and
         // which makes no nf_tables event.
@@ -395,7 +395,7 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
             }
         }
         if rules.failed() {
-            warnings.push(format!("{tool}-legacy: Kiri could not add its rules to the filter table, whose FORWARD chain drops the traffic of Kiri's containers; see the engine log"));
+            warnings.push(format!("{tool}-legacy: Hangar could not add its rules to the filter table, whose FORWARD chain drops the traffic of Hangar's containers; see the engine log"));
         }
     }
     firewalld(st, hook.firewalld, hook.firewalld_policies, why, &mut warnings);
@@ -424,7 +424,7 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
     // IPv6 network, which `rebuild` knows.
     let gone = [why == Why::Event && !hook.kiri[0], why == Why::Event && !hook.kiri[1]];
     if gone[0] {
-        eprintln!("kiri-init: Kiri's nftables table was removed (a flush of the whole ruleset?); building it again");
+        eprintln!("kiri-init: Hangar's nftables table was removed (a flush of the whole ruleset?); building it again");
     }
     write_warnings(st, warnings.join("\n"));
     drop(guard);
@@ -446,7 +446,7 @@ fn iptables_sync(tool: &Path, listing: Option<&str>, target: Option<&'static str
                 &listed
             }
             None => {
-                eprintln!("kiri-init: {} cannot list the filter table, so Kiri's containers may not pass the host's firewall", tool.display());
+                eprintln!("kiri-init: {} cannot list the filter table, so Hangar's containers may not pass the host's firewall", tool.display());
                 return (target.map_or(Rules::None, Rules::Failed), false);
             }
         },
@@ -458,16 +458,16 @@ fn iptables_sync(tool: &Path, listing: Option<&str>, target: Option<&'static str
     }
     let r = match (target, ok) {
         (Some(t), true) => {
-            eprintln!("kiri-init: the host's firewall drops forwarded traffic: Kiri's containers pass it by rules in iptables' {t} chain ({})", tool.display());
+            eprintln!("kiri-init: the host's firewall drops forwarded traffic: Hangar's containers pass it by rules in iptables' {t} chain ({})", tool.display());
             Rules::In(t)
         }
         (Some(t), false) => {
-            eprintln!("kiri-init: {} rules for Kiri's containers could not be added to {t}", tool.display());
+            eprintln!("kiri-init: {} rules for Hangar's containers could not be added to {t}", tool.display());
             Rules::Failed(t)
         }
         (None, ok) => {
             if !ok {
-                eprintln!("kiri-init: {} rules for Kiri's containers could not all be removed", tool.display());
+                eprintln!("kiri-init: {} rules for Hangar's containers could not all be removed", tool.display());
             }
             Rules::None
         }
@@ -539,16 +539,16 @@ fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
     match firewall_cmd_out(cmd, &[&add_arg, "--add-interface=kiri+"]) {
         Ok(_) => {
             let blocked = policies_hook && (!zone_ready || !policy_ready);
-            eprintln!("kiri-init: firewalld runs: Kiri's bridges (kiri+) are in its {target_zone} zone until the engine stops");
+            eprintln!("kiri-init: firewalld runs: Hangar's bridges (kiri+) are in its {target_zone} zone until the engine stops");
             (Rules::In(target_zone), blocked)
         }
         Err(why) if why.contains("ZONE_CONFLICT") => {
-            eprintln!("kiri-init: firewalld runs, and Kiri's bridges (kiri+) are in a zone of the administrator's already, which decides what Kiri's containers may reach");
+            eprintln!("kiri-init: firewalld runs, and Hangar's bridges (kiri+) are in a zone of the administrator's already, which decides what Hangar's containers may reach");
             let blocked = policies_hook && netlink::rules_with(NFPROTO_INET, "firewalld", "filter_FORWARD_POLICIES", b"kiri").unwrap_or(0) == 0;
             (Rules::None, blocked)
         }
         Err(why) => {
-            eprintln!("kiri-init: firewalld runs, but Kiri's bridges could not be put in its {target_zone} zone: {why}");
+            eprintln!("kiri-init: firewalld runs, but Hangar's bridges could not be put in its {target_zone} zone: {why}");
             (Rules::Failed(target_zone), true)
         }
     }
@@ -568,7 +568,7 @@ fn firewalld(st: &mut State, seen: Option<u64>, policies_hook: bool, why: Why, w
         st.firewalld_seen = seen;
         match sbin("firewall-cmd") {
             None => {
-                eprintln!("kiri-init: firewalld runs, but there is no firewall-cmd to put Kiri's bridges in a Kiri zone");
+                eprintln!("kiri-init: firewalld runs, but there is no firewall-cmd to put Hangar's bridges in a Hangar zone");
                 st.firewalld = Rules::Failed(ZONE_KIRI);
                 st.firewalld_blocked = true;
             }
@@ -580,9 +580,9 @@ fn firewalld(st: &mut State, seen: Option<u64>, policies_hook: bool, why: Why, w
         }
     }
     if st.firewalld.failed() {
-        warnings.push("firewalld: Kiri could not put its bridges (kiri+) in a firewalld zone, so firewalld may reject its containers' traffic; see the engine log".into());
+        warnings.push("firewalld: Hangar could not put its bridges (kiri+) in a firewalld zone, so firewalld may reject its containers' traffic; see the engine log".into());
     } else if st.firewalld_blocked {
-        warnings.push("firewalld: Kiri could not install an ingress forwarding policy for kiri+, so published ports will be relayed in user space".into());
+        warnings.push("firewalld: Hangar could not install an ingress forwarding policy for kiri+, so published ports will be relayed in user space".into());
     }
 }
 
@@ -606,7 +606,7 @@ fn stop(st: &mut State) {
     {
         let kept = run(&cmd, &["--permanent", &format!("--zone={zone}"), "--query-interface=kiri+"]).is_some_and(|o| o.trim() == "yes");
         if !kept && run(&cmd, &[&format!("--zone={zone}"), "--remove-interface=kiri+"]).is_none() {
-            eprintln!("kiri-init: Kiri's bridges could not be taken out of firewalld's {zone} zone");
+            eprintln!("kiri-init: Hangar's bridges could not be taken out of firewalld's {zone} zone");
         }
     }
     st.firewalld = Rules::None;

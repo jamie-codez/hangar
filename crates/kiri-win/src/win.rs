@@ -207,7 +207,7 @@ pub fn arch_mismatch() -> Option<String> {
 fn mismatch(build: &str, native: &str) -> Option<String> {
     (build != native).then(|| {
         let v = env!("CARGO_PKG_VERSION");
-        format!("This is Kiri for {build} PCs, and this PC is {native}: its Linux cannot run Kiri's {build} engine. Install Kiri-{v}-{}.msi instead.", if native == "arm64" { "arm64" } else { "x86_64" })
+        format!("This is Hangar for {build} PCs, and this PC is {native}: its Linux cannot run Hangar's {build} engine. Install Kiri-{v}-{}.msi instead.", if native == "arm64" { "arm64" } else { "x86_64" })
     })
 }
 

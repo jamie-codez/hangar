@@ -47,7 +47,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
     let arg = |i: usize| args.get(i).map(String::as_str);
     if !client::alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Kiri or run `kiri daemon`"));
+        return Err(io::Error::other("kiri daemon is not running: open Hangar or run `kiri daemon`"));
     }
     let (key, check): (&str, Check) = match arg(0) {
         None => return show(&client::get("/kiri/registries")?, json),

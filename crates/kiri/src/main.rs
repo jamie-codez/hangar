@@ -115,10 +115,10 @@ mod tools;
 mod update;
 
 const USAGE_LINES: &[&str] = &[
-    "usage: kiri COMMAND          docker's commands, on Kiri: kiri run, ps, exec,",
+    "usage: kiri COMMAND          docker's commands, on Hangar: kiri run, ps, exec,",
     "                             logs, stop, rm, images, pull, build, compose…",
-    "       kiri start                 start Kiri after a Stop (the window's Start)",
-    "       kiri engine start | stop | restart | status [--json]   start, stop, restart or inspect Kiri's engine",
+    "       kiri start                 start Hangar after a Stop (the window's Start)",
+    "       kiri engine start | stop | restart | status [--json]   start, stop, restart or inspect Hangar's engine",
     #[cfg(unix)]
     "       kiri daemon",
     #[cfg(target_os = "linux")]
@@ -128,7 +128,7 @@ const USAGE_LINES: &[&str] = &[
     #[cfg(target_os = "macos")]
     "       kiri setup [--use] [--no-agent] [--no-profiles] | kiri setup --uninstall",
     #[cfg(windows)]
-    "       kiri setup [--use]         ensure Kiri's docker context and CLI plugins in ~/.docker",
+    "       kiri setup [--use]         ensure Hangar's docker context and CLI plugins in ~/.docker",
     #[cfg(any(unix, windows))]
     "       kiri build-with [docker|kiri|status]   which builder docker build uses",
     "       kiri domains [set [--http N] [--https N] | reset]   the *.kiri.local routers' ports",
@@ -136,10 +136,10 @@ const USAGE_LINES: &[&str] = &[
     "       kiri registry [insecure|mirror] [list | add X... | remove X...]   daemon.json's insecure registries and Docker Hub mirrors",
     "       kiri scan [--json] [--history] <image>   known vulnerabilities in an image, found by Grype",
     #[cfg(target_os = "macos")]
-    "       kiri update [--check]      update Kiri (with a container: docker's update)",
+    "       kiri update [--check]      update Hangar (with a container: docker's update)",
     #[cfg(target_os = "linux")]
-    "       kiri update --check        check for a newer Kiri (with a container: docker's update)",
-    "       kiri doctor [--json]       whether Kiri works here, and what to run when a part doesn't",
+    "       kiri update --check        check for a newer Hangar (with a container: docker's update)",
+    "       kiri doctor [--json]       whether Hangar works here, and what to run when a part doesn't",
     "       kiri diag logs [-f] [--ui|--engine|--cli] [--errors] [-n N]",
     "       kiri diag report [--out PATH] [--send]   (a file to send us, tokens taken out)",
     "       kiri PORT [NAME]           share a local port on the internet (same as kiri share PORT)",
@@ -168,9 +168,9 @@ fn usage() -> String {
 }
 
 #[cfg(any(windows, test))]
-const WINDOWS_DAEMON_ERROR: &str = "on Windows, Kiri's engine runs in WSL without `kiri daemon`: run `kiri start` or open Kiri";
+const WINDOWS_DAEMON_ERROR: &str = "on Windows, Hangar's engine runs in WSL without `kiri daemon`: run `kiri start` or open Hangar";
 
-const START_USAGE: &str = "usage: kiri start                 start Kiri after a Stop (the window's Start)";
+const START_USAGE: &str = "usage: kiri start                 start Hangar after a Stop (the window's Start)";
 #[cfg(unix)]
 const DAEMON_USAGE: &str = "usage: kiri daemon";
 #[cfg(unix)]
@@ -523,7 +523,7 @@ fn main() -> ExitCode {
         }
         #[cfg(windows)]
         Some(Command::Wsl(all)) => wsl::run(all),
-        // Opening Kiri.app: set up on first launch, then the window.
+        // Opening Hangar.app: set up on first launch, then the window.
         #[cfg(target_os = "macos")]
         None if args.is_empty() && setup::launched_from_app() => {
             setup::first_launch();
@@ -560,7 +560,7 @@ fn window(args: &[String]) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
     if !std::path::Path::new(WINDOW).exists() {
         return Err(std::io::Error::other(
-            "this Kiri has no window. It comes with the kiri package for x86-64 (Debian, Ubuntu, Fedora); \
+            "this Hangar has no window. It comes with the kiri package for x86-64 (Debian, Ubuntu, Fedora); \
              kiri-lite and the ARM packages are the engine and CLI only",
         ));
     }
@@ -583,7 +583,7 @@ fn engine_version_check() {
     let Some(engine) = client::request("GET", "/version", None).ok().filter(|r| r.ok()).and_then(|r| client::kiri_version(&r.json()).map(str::to_owned)) else { return };
     if engine != me && engine != "0.0.0" {
         let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "kiri".into());
-        eprintln!("kiri: this kiri ({exe}) is {me}, but the engine runs {engine}. Restart the engine to use one version (Kiri → Restart engine), or remove the older kiri.");
+        eprintln!("kiri: this kiri ({exe}) is {me}, but the engine runs {engine}. Restart the engine to use one version (Hangar → Restart engine), or remove the older kiri.");
     }
 }
 
@@ -765,7 +765,7 @@ mod tests {
         }
         assert_eq!(
             super::WINDOWS_DAEMON_ERROR,
-            "on Windows, Kiri's engine runs in WSL without `kiri daemon`: run `kiri start` or open Kiri"
+            "on Windows, Hangar's engine runs in WSL without `kiri daemon`: run `kiri start` or open Hangar"
         );
     }
 

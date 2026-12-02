@@ -143,7 +143,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   `kiri machine shell dev` — your user, sudo, and `/Users` at the same path;
   `docker container prune` and `docker system prune` leave a stopped machine
   alone (`kiri machine delete` removes it)
-- **The app**: `cargo xtask app` builds `Kiri.app` with the `docker` CLI,
+- **The app**: `cargo xtask app` builds `Hangar.app` with the `docker` CLI,
   Compose and buildx inside; opening it runs `kiri setup` (docker context,
   LaunchAgent, build builder) and the window; `kiri update` installs new
   releases after checking their SHA-256 and signature

@@ -98,9 +98,9 @@ stage_window() { # root
   install -m 644 "$root/contrib/linux/kiri.desktop" "$1/usr/share/applications/kiri.desktop"
   metainfo "$1/usr/share/metainfo/dev.kiri.Kiri.metainfo.xml"
   for s in 16 32 64 128 256 512; do
-    install -D -m 644 "$root/brand/icon/png/kiri-app-icon-$s.png" "$1/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
+    install -D -m 644 "$root/brand/icon/png/hangar-app-icon-$s.png" "$1/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
   done
-  install -D -m 644 "$root/brand/icon/kiri-app-icon.svg" "$1/usr/share/icons/hicolor/scalable/apps/kiri.svg"
+  install -D -m 644 "$root/brand/icon/hangar-app-icon.svg" "$1/usr/share/icons/hicolor/scalable/apps/kiri.svg"
 }
 
 # ---- .deb (plain dpkg-deb: no debhelper, no build dependencies) ----
@@ -155,7 +155,7 @@ Description: Tiny, fast container runtime (Docker API)$([ "$full" = 1 ] || echo 
  this machine; treat it like the docker group.
 $(if [ "$full" = 1 ]; then echo " .
  This package brings the docker CLI, Compose and buildx with it, as
- Kiri.app does on the Mac: \`docker run\` works right after installing.
+ Hangar.app does on the Mac: \`docker run\` works right after installing.
  A docker CLI from another package keeps precedence on PATH."; [ -n "$window" ] && echo " .
  Kiri's window is in the app menu, or: kiri ui"; else echo " .
  Engine only: point any docker CLI at it with
@@ -182,9 +182,9 @@ build_rpm() { # name full(0|1)
     with=(--define "with_cli 1")
     if [ -n "$window" ]; then
       cp "$window" "$top/SOURCES/kiri-window"
-      cp "$root/contrib/linux/kiri.desktop" "$root/brand/icon/kiri-app-icon.svg" "$top/SOURCES/"
+      cp "$root/contrib/linux/kiri.desktop" "$root/brand/icon/hangar-app-icon.svg" "$top/SOURCES/"
       metainfo "$top/SOURCES/dev.kiri.Kiri.metainfo.xml"
-      for s in 16 32 64 128 256 512; do cp "$root/brand/icon/png/kiri-app-icon-$s.png" "$top/SOURCES/"; done
+      for s in 16 32 64 128 256 512; do cp "$root/brand/icon/png/hangar-app-icon-$s.png" "$top/SOURCES/"; done
       with+=(--define "with_window 1")
     fi
   fi

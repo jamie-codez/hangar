@@ -280,7 +280,7 @@ fn command_line(id: &str) -> String {
 /// CreateProcessW block: `name=value` UTF-16 strings, sorted, each ending
 /// in a NUL, and one more NUL at the end.
 fn environment() -> Vec<u16> {
-    let ours = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"Kiri\bin")).filter(|d| d.is_dir());
+    let ours = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(r"Hangar\bin")).filter(|d| d.is_dir());
     let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf()));
     let mut vars: Vec<(String, String)> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
     let path_at = vars.iter().position(|(k, _)| k.eq_ignore_ascii_case("PATH"));

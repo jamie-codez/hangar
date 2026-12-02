@@ -57,7 +57,7 @@ const IGNORED: &[&str] = &[".DS_Store", "lost+found", MOVING, REPLACED, MARKER];
 const RESTART_ENV: &str = "KIRI_STORAGE_RESTART";
 
 /// What other requests get while the data moves.
-const MOVING_TEXT: &str = "Kiri is moving its data to another folder: try again when Settings → Storage says it's done";
+const MOVING_TEXT: &str = "Hangar is moving its data to another folder: try again when Settings → Storage says it's done";
 
 /// The agent's folder on this system, if it has one apart from the data
 /// folder.
@@ -147,13 +147,13 @@ pub fn check_with(parts: &[Part], copy: bool) -> Result<Checked, String> {
         for q in parts {
             let (from, dest) = (real(&q.from), real(to));
             if from == dest {
-                return Err(format!("Kiri's data is already in {}", to.display()));
+                return Err(format!("Hangar's data is already in {}", to.display()));
             }
             if dest.starts_with(&from) {
-                return Err(format!("{} is inside Kiri's data folder {}: choose a folder outside it", to.display(), q.from.display()));
+                return Err(format!("{} is inside Hangar's data folder {}: choose a folder outside it", to.display(), q.from.display()));
             }
             if from.starts_with(&dest) {
-                return Err(format!("Kiri's data folder {} is inside {}: choose another folder", q.from.display(), to.display()));
+                return Err(format!("Hangar's data folder {} is inside {}: choose another folder", q.from.display(), to.display()));
             }
         }
         if to.symlink_metadata().is_ok() {
@@ -167,16 +167,16 @@ pub fn check_with(parts: &[Part], copy: bool) -> Result<Checked, String> {
             if chosen::has_marker(to) {
                 replaces |= others;
             } else if others {
-                return Err(format!("{} isn't empty and doesn't hold Kiri's data: choose an empty folder, or make a new one", to.display()));
+                return Err(format!("{} isn't empty and doesn't hold Hangar's data: choose an empty folder, or make a new one", to.display()));
             }
         }
         let near = treecopy::existing_ancestor(to).ok_or_else(|| format!("{} isn't on any disk", to.display()))?;
         let fs = treecopy::fs_name(near).map_err(|e| format!("{}: {e}", near.display()))?;
         if treecopy::refused_fs(&fs) {
             let name = if fs == "exfat" { "exFAT" } else { "FAT" };
-            return Err(format!("{} is on a {name} drive, which can't hold Kiri's data (no sparse files, owners or links): choose a folder on another drive", to.display()));
+            return Err(format!("{} is on a {name} drive, which can't hold Hangar's data (no sparse files, owners or links): choose a folder on another drive", to.display()));
         }
-        treecopy::probe_writable(near).map_err(|e| format!("Kiri can't write in {}: {e}", near.display()))?;
+        treecopy::probe_writable(near).map_err(|e| format!("Hangar can't write in {}: {e}", near.display()))?;
         let bytes = if copy { treecopy::allocated(&p.from, &p.skip) } else { 0 };
         let dev = treecopy::device(near).map_err(|e| format!("{}: {e}", near.display()))?;
         match needs.iter_mut().find(|(d, _, _)| *d == dev) {
@@ -189,7 +189,7 @@ pub fn check_with(parts: &[Part], copy: bool) -> Result<Checked, String> {
         let want = bytes + headroom(*bytes);
         let have = treecopy::free_space(near).map_err(|e| format!("{}: {e}", near.display()))?;
         if have < want {
-            return Err(format!("{} has {} free, and Kiri's data needs {} there", near.display(), size(have), size(want)));
+            return Err(format!("{} has {} free, and Hangar's data needs {} there", near.display(), size(have), size(want)));
         }
         needed += want;
         free = free.min(have);
@@ -715,7 +715,7 @@ pub fn reclaim(_engine: &Engine) -> Result<Value, Error> {
 /// parts moving there would copy.
 fn plan(root: &Path, requested: Option<&str>) -> Result<(PathBuf, Vec<Part>), Error> {
     if let Some(dir) = std::env::var_os("KIRI_DATA_DIR") {
-        return Err(Error::Conflict(format!("KIRI_DATA_DIR sets Kiri's data folder ({}): change it there", Path::new(&dir).display())));
+        return Err(Error::Conflict(format!("KIRI_DATA_DIR sets Hangar's data folder ({}): change it there", Path::new(&dir).display())));
     }
     let default = kiri_image::Store::os_default_root()?;
     let target: PathBuf = match requested.map(str::trim).filter(|s| !s.is_empty()) {
@@ -723,7 +723,7 @@ fn plan(root: &Path, requested: Option<&str>) -> Result<(PathBuf, Vec<Part>), Er
         None => default.clone(),
     };
     if target == root {
-        return Err(Error::BadRequest(format!("Kiri's data is already in {}", root.display())));
+        return Err(Error::BadRequest(format!("Hangar's data is already in {}", root.display())));
     }
     let parts = parts(root, &target, &default, agent_default());
     Ok((target, parts))
@@ -763,7 +763,7 @@ fn start_to(requested: Option<&str>, fresh: bool, engine: &Arc<Engine>) -> Resul
     let (target, parts) = plan(&root, requested)?;
     check_with(&parts, !fresh).map_err(Error::BadRequest)?;
     if ACTIVE.swap(true, Ordering::SeqCst) {
-        return Err(Error::Conflict("Kiri's data is moving already".into()));
+        return Err(Error::Conflict("Hangar's data is moving already".into()));
     }
     let total = if fresh { 0 } else { parts.iter().map(|p| treecopy::allocated(&p.from, &p.skip)).sum() };
     *moving_state() = Moving { to: Some(target.clone()), phase: "stopping", done: 0, total, error: None };
@@ -774,9 +774,9 @@ fn start_to(requested: Option<&str>, fresh: bool, engine: &Arc<Engine>) -> Resul
 }
 
 fn run_move(engine: &Engine, root: &Path, target: &Path, parts: &[Part], fresh: bool) {
-    crate::diag::info!("moving Kiri's data", from = root.display(), to = target.display(), fresh = fresh);
+    crate::diag::info!("moving Hangar's data", from = root.display(), to = target.display(), fresh = fresh);
     let fail = |e: String, resume: Option<(Vec<String>, bool)>| {
-        crate::diag::error!("Kiri's data did not move; it stays where it was", to = target.display(), error = &e);
+        crate::diag::error!("Hangar's data did not move; it stays where it was", to = target.display(), error = &e);
         {
             let mut m = moving_state();
             m.to = None;
@@ -822,7 +822,7 @@ fn run_move(engine: &Engine, root: &Path, target: &Path, parts: &[Part], fresh: 
     }
     moving_state().phase = "restarting";
     let restart_ids = if fresh { Vec::new() } else { running };
-    crate::diag::info!("Kiri's data moved; the engine starts again on it", to = target.display(), containers = restart_ids.len());
+    crate::diag::info!("Hangar's data moved; the engine starts again on it", to = target.display(), containers = restart_ids.len());
     after_commit(root);
     let e = restart(&restart_ids);
     crate::diag::error!("the engine did not start again after the move; it exits for launchd or systemd to start it", error = e);
@@ -913,7 +913,7 @@ fn restart(running: &[String]) -> io::Error {
 pub fn after_restart(engine: &Arc<Engine>) {
     let Ok(list) = std::env::var(RESTART_ENV) else { return };
     let ids: Vec<String> = list.split(',').filter(|s| !s.is_empty()).map(str::to_owned).collect();
-    crate::diag::info!("Kiri's data is in its new folder", folder = engine.store.root().display(), containers = ids.len());
+    crate::diag::info!("Hangar's data is in its new folder", folder = engine.store.root().display(), containers = ids.len());
     if !ids.is_empty() {
         let engine = engine.clone();
         std::thread::spawn(move || engine.start_again(&ids));
@@ -944,13 +944,13 @@ pub fn remove_old(engine: &Engine) -> Result<Value, Error> {
 fn remove_old_folder(old: &Path, root: &Path) -> Result<(), String> {
     let (o, r) = (real(old), real(root));
     if o == r || o.starts_with(&r) || r.starts_with(&o) {
-        return Err(format!("{} holds Kiri's data now", old.display()));
+        return Err(format!("{} holds Hangar's data now", old.display()));
     }
     if !old.exists() {
         return Ok(());
     }
     if !chosen::has_marker(old) {
-        return Err(format!("{} doesn't look like Kiri's old data; remove it yourself if you're sure", old.display()));
+        return Err(format!("{} doesn't look like Hangar's old data; remove it yourself if you're sure", old.display()));
     }
     std::fs::remove_dir_all(old).map_err(|e| format!("{}: {e}", old.display()))
 }
@@ -1103,7 +1103,7 @@ mod tests {
         let root = d.join("kiri");
         data(&root);
         let e = check(&one(&root, &root.join("vm/elsewhere"))).unwrap_err();
-        assert!(e.contains("is inside Kiri's data folder"), "{e}");
+        assert!(e.contains("is inside Hangar's data folder"), "{e}");
         let e = check(&one(&root, &d)).unwrap_err();
         assert!(e.contains("is inside"), "{e}");
         let e = check(&one(&root, &root)).unwrap_err();
@@ -1198,7 +1198,7 @@ mod tests {
         assert!(migrate(&one(&root, &target), &config, &choice, &mut |_, _| Ok(())).is_err());
         assert_eq!(std::fs::read(target.join("images.json")).unwrap(), b"[\"old\"]");
         assert!(!target.join("vm").exists() && !target.join(REPLACED).exists() && !target.join(MOVING).exists());
-        assert!(chosen::has_marker(&target), "it held Kiri data before, and still does");
+        assert!(chosen::has_marker(&target), "it held Hangar data before, and still does");
         let _ = std::fs::remove_dir_all(&d);
     }
 

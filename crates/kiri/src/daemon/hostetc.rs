@@ -127,7 +127,7 @@ fn contents(name: &str, who: &Who) -> Option<String> {
         "resolv.conf" => format!("nameserver {}\n", super::ports::HOST_ADDR),
         "os-release" => {
             let v = env!("CARGO_PKG_VERSION");
-            format!("NAME=\"Kiri\"\nID=kiri\nID_LIKE=linux\nVERSION_ID=\"{v}\"\nPRETTY_NAME=\"Kiri {v}\"\n")
+            format!("NAME=\"Hangar\"\nID=kiri\nID_LIKE=linux\nVERSION_ID=\"{v}\"\nPRETTY_NAME=\"Hangar {v}\"\n")
         }
         _ => return None,
     })
@@ -163,7 +163,7 @@ mod tests {
     fn the_rest_say_what_a_linux_host_would() {
         assert_eq!(contents("resolv.conf", &me()).unwrap(), format!("nameserver {}\n", super::super::ports::HOST_ADDR));
         let os = contents("os-release", &me()).unwrap();
-        assert!(os.contains("ID=kiri\n") && os.contains("PRETTY_NAME=\"Kiri "), "{os}");
+        assert!(os.contains("ID=kiri\n") && os.contains("PRETTY_NAME=\"Hangar "), "{os}");
         assert_eq!(contents("hosts", &me()), None);
         assert_eq!(zone_of(Some(Path::new("/var/db/timezone/zoneinfo/Africa/Lagos"))), "Africa/Lagos");
         assert_eq!(zone_of(Some(Path::new("/usr/share/zoneinfo/UTC"))), "UTC");

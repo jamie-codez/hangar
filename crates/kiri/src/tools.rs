@@ -1,4 +1,4 @@
-//! Kiri Lite's docker CLI, Compose and buildx. Kiri.app bundles them; Kiri
+//! Kiri Lite's docker CLI, Compose and buildx. Hangar.app bundles them; Kiri
 //! Lite downloads the same pinned versions (cli_pins.rs) on first launch
 //! into `~/Library/Application Support/Kiri/cli`, checks each against its
 //! SHA-256 before anything is put in place, and moves it there atomically.

@@ -145,7 +145,7 @@ pub fn set_setup_pending(pending: bool) {
     SETUP_PENDING.store(pending, Ordering::SeqCst);
 }
 
-const SETUP_UNFINISHED: &str = "Kiri's setup isn't finished: open Kiri to finish it";
+const SETUP_UNFINISHED: &str = "Hangar's setup isn't finished: open Hangar to finish it";
 
 fn setup_pending() -> bool {
     SETUP_PENDING.load(Ordering::SeqCst)
@@ -1460,7 +1460,7 @@ impl Hub {
     fn stop(&self) -> bool {
         let Some(b) = self.current.lock().unwrap_or_else(PoisonError::into_inner).take() else { return false };
         b.retired.store(true, Ordering::SeqCst);
-        b.kill("Kiri stopped");
+        b.kill("Hangar stopped");
         true
     }
 
@@ -1475,11 +1475,11 @@ impl Hub {
         let cfg = self.cfg.lock().unwrap_or_else(PoisonError::into_inner).clone();
         // Until setup has made Kiri's Linux there is nothing to bridge to.
         if cfg.distro.is_none() {
-            return Err(io::Error::new(io::ErrorKind::NotConnected, "Kiri is not set up yet"));
+            return Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar is not set up yet"));
         }
         // Never boot WSL while storage is moving or its custom drive is offline.
         if crate::storage::moving() {
-            return Err(io::Error::new(io::ErrorKind::NotConnected, "Kiri is moving its data"));
+            return Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar is moving its data"));
         }
         if let Some(missing) = crate::storage::unavailable() {
             return Err(io::Error::new(io::ErrorKind::NotConnected, crate::storage::unavailable_message(&missing)));
@@ -1789,7 +1789,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
     let flush = FlushOnDrop(pipe);
     let pipe = &flush.0;
     if crate::storage::moving() {
-        if refuse_new(pipe, "Kiri is moving its data to another folder: try again when Settings → Storage says it's done") {
+        if refuse_new(pipe, "Hangar is moving its data to another folder: try again when Settings → Storage says it's done") {
             linger(pipe);
         }
         return;
@@ -1811,7 +1811,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
         first.truncate(n);
         match STOPPED.inspect_request(&first, stopped_marker().as_deref()) {
             crate::refuse::GateDecision::Wake => {
-                log("pipe: POST /kiri/wake received while stopped; waking Kiri");
+                log("pipe: POST /kiri/wake received while stopped; waking Hangar");
                 *hub.silent.lock().unwrap_or_else(PoisonError::into_inner) = None;
                 prefetched = Some(first);
                 woke = true;
@@ -1882,7 +1882,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
                     }
                 } else {
                     log(&format!("bridge: {e}"));
-                    refuse_client(pipe, prefetched.as_deref(), &message(Some(&format!("WSL did not start Kiri's Linux ({e})"))))
+                    refuse_client(pipe, prefetched.as_deref(), &message(Some(&format!("WSL did not start Hangar's Linux ({e})"))))
                 };
                 if answered {
                     linger(pipe);
@@ -1969,7 +1969,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
         }
         if gave_up(dying_since.elapsed()) {
             log(&format!("bridge: kept stopping as soon as it started, for {} s; told the docker client", BRIDGE_WAIT.as_secs()));
-            if refuse_client(pipe, prefetched.as_deref(), &message(Some("Kiri's Linux in WSL kept stopping as the command came in"))) {
+            if refuse_client(pipe, prefetched.as_deref(), &message(Some("Hangar's Linux in WSL kept stopping as the command came in"))) {
                 linger(pipe);
             }
             return;

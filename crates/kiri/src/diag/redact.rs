@@ -507,7 +507,7 @@ fn flags(s: &str) -> String {
     out
 }
 
-/// What starts a token that says what it is: Kiri share's, GitHub's,
+/// What starts a token that says what it is: Hangar share's, GitHub's,
 /// GitLab's, Docker Hub's, an AWS access key id, Stripe's, Slack's,
 /// Anthropic's, OpenAI's, Google's, npm's and PyPI's.
 const TOKEN_PREFIXES: [&str; 26] = [

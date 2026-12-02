@@ -392,7 +392,7 @@ pub fn drain_netns_lock(fd: std::os::fd::RawFd) {
 }
 
 const NETNS_BUSY_MSG: &str =
-    "another Kiri engine is already running in this network namespace (for example in another WSL 2 distribution): stop it first";
+    "another Hangar engine is already running in this network namespace (for example in another WSL 2 distribution): stop it first";
 const MAX_NETNS_LOCK_SLOTS: usize = 64;
 
 fn netns_slot_name(base: &[u8], idx: usize) -> Vec<u8> {
@@ -809,14 +809,14 @@ fn lab_name_ok(name: &str, vxlan: bool) -> bool {
 pub fn lab_link(name: &str, master: &str, parent: &str, kind: netlink::LabLinkKind) -> io::Result<()> {
     let vxlan = matches!(kind, netlink::LabLinkKind::Vxlan { .. });
     if !lab_name_ok(name, vxlan) {
-        return Err(io::Error::other(format!("{name} is not a link name Kiri makes")));
+        return Err(io::Error::other(format!("{name} is not a link name Hangar makes")));
     }
     let mut nl = Netlink::open(libc::NETLINK_ROUTE)?;
     // A network's bridge is made when its first container joins; a segment's
     // link can come first, so the bridge is made here, under Kiri's own name.
     if !master.is_empty() && netlink::index_of(master).is_err() {
         if !master.starts_with("kiri") || master.len() > 15 {
-            return Err(io::Error::other(format!("{master} is not a bridge Kiri makes")));
+            return Err(io::Error::other(format!("{master} is not a bridge Hangar makes")));
         }
         netlink::create_bridge(&mut nl, master)?;
         netlink::set_up(&mut nl, netlink::index_of(master)?)?;
@@ -827,7 +827,7 @@ pub fn lab_link(name: &str, master: &str, parent: &str, kind: netlink::LabLinkKi
 /// Removes a link made by `lab_link`.
 pub fn lab_link_remove(name: &str) -> io::Result<()> {
     if !lab_name_ok(name, true) && !lab_name_ok(name, false) {
-        return Err(io::Error::other(format!("{name} is not a link name Kiri makes")));
+        return Err(io::Error::other(format!("{name} is not a link name Hangar makes")));
     }
     let mut nl = Netlink::open(libc::NETLINK_ROUTE)?;
     netlink::delete_link(&mut nl, name)

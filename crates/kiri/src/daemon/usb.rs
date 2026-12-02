@@ -337,7 +337,7 @@ fn left(ident: Ident, name: &str, lasted: Duration) {
         return;
     }
     drop(w);
-    crate::diag::info!("USB device left the Mac's bus while attached; Kiri attaches it again when it comes back", name = name);
+    crate::diag::info!("USB device left the Mac's bus while attached; Hangar attaches it again when it comes back", name = name);
     watch();
 }
 

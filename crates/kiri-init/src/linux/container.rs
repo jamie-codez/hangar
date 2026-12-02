@@ -900,9 +900,9 @@ pub fn spawn(spec: &RunSpec<'_>, paths: &Paths, net: NetCtx<'_>) -> io::Result<P
             if let Some(e) = in_err {
                 net.dns.drop_container(pid);
                 match resolver {
-                    Some(at) => eprintln!("kiri-init: dns: {}: no resolver in its own network ({e}); it asks Kiri's at the gateway, {}", spec.id, net::ip_str(at)),
+                    Some(at) => eprintln!("kiri-init: dns: {}: no resolver in its own network ({e}); it asks Hangar's at the gateway, {}", spec.id, net::ip_str(at)),
                     None => eprintln!(
-                        "kiri-init: dns: {}: no resolver of Kiri's could listen for it ({e}); it asks the host's resolvers directly, so names of other containers on its network will not resolve",
+                        "kiri-init: dns: {}: no resolver of Hangar's could listen for it ({e}); it asks the host's resolvers directly, so names of other containers on its network will not resolve",
                         spec.id
                     ),
                 }
@@ -4170,7 +4170,7 @@ mod tests {
         let kiri = |a: [u8; 4]| a == [172, 17, 0, 1] || a == [192, 168, 64, 1];
         let (text, fwd) = super::joined_user_network("nameserver 172.17.0.1\nsearch corp.example\noptions ndots:2\n", kiri).expect("rewritten");
         assert_eq!(text, "nameserver 127.0.0.11\nsearch corp.example\noptions ndots:2\n");
-        assert!(fwd.is_empty(), "the bridge gateway is Kiri's own resolver");
+        assert!(fwd.is_empty(), "the bridge gateway is Hangar's own resolver");
         let (text, fwd) = super::joined_user_network("nameserver 8.8.8.8\nnameserver 192.168.64.1\n", kiri).expect("rewritten");
         assert_eq!(text, "nameserver 127.0.0.11\n");
         assert_eq!(fwd, [[8, 8, 8, 8]], "--dns servers are forwarded to");

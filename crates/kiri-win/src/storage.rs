@@ -250,13 +250,13 @@ pub fn validate_target(
     }
     let target = PathBuf::from(trimmed);
     if same_path(current, &target) {
-        return Err(format!("Kiri's data is already in {}", target.display()));
+        return Err(format!("Hangar's data is already in {}", target.display()));
     }
     if is_within(&target, current) {
-        return Err(format!("{} is inside Kiri's data folder {}: choose a folder outside it", target.display(), current.display()));
+        return Err(format!("{} is inside Hangar's data folder {}: choose a folder outside it", target.display(), current.display()));
     }
     if is_within(current, &target) {
-        return Err(format!("Kiri's data folder {} is inside {}: choose another folder", current.display(), target.display()));
+        return Err(format!("Hangar's data folder {} is inside {}: choose another folder", current.display(), target.display()));
     }
     let mut replaces = false;
     if target.symlink_metadata().is_ok() {
@@ -273,19 +273,19 @@ pub fn validate_target(
         if has_marker(&target) {
             replaces = others;
         } else if others {
-            return Err(format!("{} isn't empty and doesn't hold Kiri's data: choose an empty folder, or make a new one", target.display()));
+            return Err(format!("{} isn't empty and doesn't hold Hangar's data: choose an empty folder, or make a new one", target.display()));
         }
     }
     let near = target.ancestors().find(|p| p.is_dir()).ok_or_else(|| format!("{} isn't on any connected drive", target.display()))?;
     let fs = fs_type(near).map_err(|e| format!("{}: {e}", near.display()))?;
     if refused_fs(&fs) {
-        return Err(format!("{} is on a {fs} drive, which can't hold Kiri's WSL disk: choose a folder on an NTFS drive", target.display()));
+        return Err(format!("{} is on a {fs} drive, which can't hold Hangar's WSL disk: choose a folder on an NTFS drive", target.display()));
     }
-    probe_write(near).map_err(|e| format!("Kiri can't write in {}: {e}", near.display()))?;
+    probe_write(near).map_err(|e| format!("Hangar can't write in {}: {e}", near.display()))?;
     let needed = if copy { used_bytes + headroom(used_bytes) } else { headroom(0) };
     let free = free_bytes(near).map_err(|e| format!("{}: {e}", near.display()))?;
     if free < needed {
-        return Err(format!("{} has {} free, and Kiri's data needs {} there", near.display(), format_gb(free), format_gb(needed)));
+        return Err(format!("{} has {} free, and Hangar's data needs {} there", near.display(), format_gb(free), format_gb(needed)));
     }
     Ok(Checked { needed, free, replaces })
 }
@@ -374,7 +374,7 @@ mod imp {
     }
 
     pub fn unavailable_message(missing: &Path) -> String {
-        format!("Kiri's data folder {} isn't available: connect its drive, or choose Settings → Storage → Reset to default", missing.display())
+        format!("Hangar's data folder {} isn't available: connect its drive, or choose Settings → Storage → Reset to default", missing.display())
     }
 
     fn current_root() -> PathBuf {
@@ -564,7 +564,7 @@ mod imp {
         }
         let target = PathBuf::from(&target_str);
         if ACTIVE.swap(true, Ordering::SeqCst) {
-            emit(notice("error", &tr("Kiri's data is moving already")));
+            emit(notice("error", &tr("Hangar's data is moving already")));
             return;
         }
         *state() = Moving { to: Some(target.clone()), phase: "stopping", done: 0, total: used, error: None };
@@ -631,7 +631,7 @@ mod imp {
                 for id in &running {
                     let _ = crate::client::request("POST", &format!("/containers/{id}/start"), None);
                 }
-                emit(notice("ok", &trf("Kiri's data moved to {path}", &[("path", &target.display().to_string())])));
+                emit(notice("ok", &trf("Hangar's data moved to {path}", &[("path", &target.display().to_string())])));
                 emit_report();
                 send(Cmd::Refresh);
             }
@@ -752,19 +752,19 @@ mod imp {
     pub fn remove_old() {
         std::thread::spawn(|| {
             if moving() {
-                emit(notice("error", &tr("Kiri's data is moving already")));
+                emit(notice("error", &tr("Hangar's data is moving already")));
                 return;
             }
             let Some(mut choice) = read() else { return };
             let Some(old) = choice.previous.clone() else { return };
             let current = current_root();
             if same_path(&old, &current) || is_within(&old, &current) || is_within(&current, &old) {
-                emit(notice("error", &format!("{} holds Kiri's data now", old.display())));
+                emit(notice("error", &format!("{} holds Hangar's data now", old.display())));
                 return;
             }
             if old.exists() {
                 if !has_marker(&old) {
-                    emit(notice("error", &format!("{} doesn't look like Kiri's old data; remove it yourself if you're sure", old.display())));
+                    emit(notice("error", &format!("{} doesn't look like Hangar's old data; remove it yourself if you're sure", old.display())));
                     return;
                 }
                 if let Err(e) = fs::remove_dir_all(&old) {
@@ -826,7 +826,7 @@ mod imp {
             .name("kiri-storage-reclaim".into())
             .spawn(|| {
                 if moving() {
-                    emit(json!({"type": "storagereclaimed", "error": tr("Kiri's data is moving already")}).to_string());
+                    emit(json!({"type": "storagereclaimed", "error": tr("Hangar's data is moving already")}).to_string());
                     return;
                 }
                 if RECLAIMING.swap(true, Ordering::SeqCst) {
@@ -966,13 +966,13 @@ mod tests {
 
     #[test]
     fn validates_windows_paths_case_insensitively_and_refuses_fat_exfat_unc() {
-        assert!(is_local_windows_path(r"D:\Kiri"));
+        assert!(is_local_windows_path(r"D:\Hangar"));
         assert!(is_local_windows_path("E:/kiri/data"));
         assert!(!is_local_windows_path(r"\\nas\share\kiri"));
         assert!(!is_local_windows_path(r"relative\kiri"));
-        assert!(!is_local_windows_path(r"D:\Kiri\..\Other"));
-        assert!(same_path(Path::new(r"C:\Users\Me\Kiri"), Path::new(r"c:\users\me\kiri\")));
-        assert!(is_within(Path::new(r"D:\Kiri\sub"), Path::new(r"d:\kiri")));
+        assert!(!is_local_windows_path(r"D:\Hangar\..\Other"));
+        assert!(same_path(Path::new(r"C:\Users\Me\Hangar"), Path::new(r"c:\users\me\kiri\")));
+        assert!(is_within(Path::new(r"D:\Hangar\sub"), Path::new(r"d:\kiri")));
         assert!(!is_within(Path::new(r"D:\Kiri2"), Path::new(r"d:\kiri")));
         assert!(refused_fs("FAT32") && refused_fs("exFAT") && refused_fs("FAT"));
         assert!(!refused_fs("NTFS") && !refused_fs("ReFS"));
@@ -982,7 +982,7 @@ mod tests {
     fn choice_round_trips_atomically_and_clears() {
         let d = scratch("roundtrip");
         let file = d.join(FILE);
-        let c = Choice { path: PathBuf::from(r"E:\Kiri"), previous: Some(PathBuf::from(r"C:\Users\u\AppData\Local\Kiri\wsl\kiri")) };
+        let c = Choice { path: PathBuf::from(r"E:\Hangar"), previous: Some(PathBuf::from(r"C:\Users\u\AppData\Local\Hangar\wsl\kiri")) };
         write_at(&file, &c).unwrap();
         assert_eq!(read_at(&file).unwrap(), Some(c));
         clear_at(&file).unwrap();
@@ -995,19 +995,19 @@ mod tests {
         let ok_fs = |_: &Path| Ok("NTFS".to_owned());
         let plenty = |_: &Path| Ok(100_000_000_000u64);
         let writable = |_: &Path| Ok(());
-        let cur = Path::new(r"C:\Users\u\AppData\Local\Kiri\wsl\kiri");
+        let cur = Path::new(r"C:\Users\u\AppData\Local\Hangar\wsl\kiri");
         assert!(validate_target(cur, r"relative\path", 0, true, ok_fs, plenty, writable).unwrap_err().contains("local drive path"));
         assert!(validate_target(cur, r"\\nas\share\kiri", 0, true, ok_fs, plenty, writable).unwrap_err().contains("local drive path"));
         assert!(validate_target(cur, r"c:\users\u\appdata\local\kiri\wsl\kiri", 0, true, ok_fs, plenty, writable).unwrap_err().contains("already in"));
-        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Kiri\wsl\kiri\sub", 0, true, ok_fs, plenty, writable).unwrap_err().contains("inside Kiri's data folder"));
-        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Kiri", 0, true, ok_fs, plenty, writable).unwrap_err().contains("is inside"));
+        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Hangar\wsl\kiri\sub", 0, true, ok_fs, plenty, writable).unwrap_err().contains("inside Hangar's data folder"));
+        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Hangar", 0, true, ok_fs, plenty, writable).unwrap_err().contains("is inside"));
         assert_eq!(headroom(10_000_000_000), 2_000_000_000);
         assert_eq!(reclaimable_bytes(Some(10_000_000_000), Some(10_000_000_000)), Some(0));
         assert_eq!(reclaimable_bytes(Some(100 + RECLAIM_THRESHOLD), Some(100)), Some(0));
         assert_eq!(reclaimable_bytes(Some(100 + RECLAIM_THRESHOLD + 1), Some(100)), Some(RECLAIM_THRESHOLD + 1));
         assert_eq!(reclaimable_bytes(None, Some(100)), None);
         // On non-Windows hosts a Windows drive path like D:\ has no existing ancestor, so check the error cleanly.
-        let r = validate_target(cur, r"D:\Kiri", 5_000_000_000, true, |_| Ok("exFAT".into()), plenty, writable);
+        let r = validate_target(cur, r"D:\Hangar", 5_000_000_000, true, |_| Ok("exFAT".into()), plenty, writable);
         assert!(r.is_err());
         let _ = (Checked { needed: 0, free: 0, replaces: false }, IGNORED, MOVING, format_gb(1_000_000_000));
     }

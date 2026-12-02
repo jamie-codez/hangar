@@ -1,5 +1,5 @@
 //! The docker CLI, Compose and buildx versions Kiri ships (bundled in
-//! Kiri.app, downloaded by Kiri Lite), each with the SHA-256 it must match.
+//! Hangar.app, downloaded by Kiri Lite), each with the SHA-256 it must match.
 //! Shared with xtask, so both always agree.
 
 #![allow(dead_code)]
@@ -42,7 +42,7 @@ pub fn buildx_url(v: &str) -> String {
     format!("https://github.com/docker/buildx/releases/download/{v}/{}", buildx_name(v))
 }
 
-/// The same versions for Intel Macs, bundled in the Intel Kiri.app
+/// The same versions for Intel Macs, bundled in the Intel Hangar.app
 /// (`cargo xtask app --arch x86_64`). Compose and buildx are GitHub's asset
 /// digests; the docker tarball as download.docker.com served it.
 pub const X86_DOCKER_CLI: (&str, &str) = ("29.9.2", "089c3f618df88bdef4f1257d9d604499136a1ec5168b67d194c260acad2b522f");

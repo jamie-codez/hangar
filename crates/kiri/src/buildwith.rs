@@ -28,7 +28,7 @@
 //!   context, so an image built this way is in Kiri, not in Docker
 //!   Desktop's store.
 //!
-//! What Kiri changes for "Build with Kiri" (the alias and buildx's current
+//! What Kiri changes for "Build with Hangar" (the alias and buildx's current
 //! builder) is kept as it was in `build.json` first, and choosing Docker
 //! puts it back exactly, unless something else has changed it since.
 //! `kiri build` always builds on Kiri, whichever is chosen.
@@ -466,11 +466,11 @@ pub fn cli(args: &[String]) -> io::Result<()> {
     let s = p.status(other);
     let builder = &p.builder;
     match (s["with"].as_str(), other) {
-        (Some("kiri"), _) if !p.ready() => println!("docker build builds on Kiri once its builder `{builder}` is made (the window or `kiri setup` makes it while Kiri runs)"),
-        (Some("kiri"), Some(o)) => println!("docker build and docker compose build run on Kiri, whatever docker context is in use; the images are in Kiri, not {o}. `kiri build-with docker` switches back"),
-        (Some("kiri"), None) => println!("docker build and docker compose build run on Kiri (builder `{builder}`)"),
+        (Some("kiri"), _) if !p.ready() => println!("docker build builds on Hangar once its builder `{builder}` is made (the window or `kiri setup` makes it while Hangar runs)"),
+        (Some("kiri"), Some(o)) => println!("docker build and docker compose build run on Hangar, whatever docker context is in use; the images are in Hangar, not {o}. `kiri build-with docker` switches back"),
+        (Some("kiri"), None) => println!("docker build and docker compose build run on Hangar (builder `{builder}`)"),
         (_, o) => println!(
-            "docker build follows docker's context{}: on Kiri when docker uses Kiri. `kiri build` always builds on Kiri; `kiri build-with kiri` sends every build to Kiri",
+            "docker build follows docker's context{}: on Hangar when docker uses Hangar. `kiri build` always builds on Hangar; `kiri build-with kiri` sends every build to Hangar",
             o.map(|o| format!(" ({o}'s builds stay {o}'s)")).unwrap_or_default()
         ),
     }
@@ -542,7 +542,7 @@ mod tests {
         assert!(dev.taken() && !main.taken());
         // Its app deleted: the daemon hands back (daemon/mod.rs).
         dev.give_back().unwrap();
-        assert!(main.taken(), "builds go to the first Kiri again");
+        assert!(main.taken(), "builds go to the first Hangar again");
         assert_eq!(dev.saved(), Some(With::Kiri), "the choice stays");
         // Taken up again, it takes them again.
         dev.apply(None).unwrap();

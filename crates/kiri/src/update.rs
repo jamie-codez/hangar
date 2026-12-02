@@ -121,19 +121,19 @@ fn latest_from(url: &str) -> io::Result<Release> {
     release
 }
 
-/// The running Kiri.app.
+/// The running Hangar.app.
 #[cfg(target_os = "macos")]
 pub fn app() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?.canonicalize()?;
     let app = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(Path::to_path_buf);
-    app.ok_or_else(|| io::Error::other("Kiri updates replace Kiri.app; this binary is not running from one"))
+    app.ok_or_else(|| io::Error::other("Hangar updates replace Hangar.app; this binary is not running from one"))
 }
 
 /// `.kiri-update/` beside the app: on the same volume, so installing is a
 /// rename.
 #[cfg(target_os = "macos")]
 fn stage_dir(app: &Path) -> io::Result<PathBuf> {
-    Ok(app.parent().ok_or_else(|| io::Error::other("Kiri.app has no parent directory"))?.join(".kiri-update"))
+    Ok(app.parent().ok_or_else(|| io::Error::other("Hangar.app has no parent directory"))?.join(".kiri-update"))
 }
 
 /// Downloads `release`, checks it and stages it for `install_staged`.
@@ -143,7 +143,7 @@ fn stage_dir(app: &Path) -> io::Result<PathBuf> {
 pub fn download(release: &Release, progress: &mut dyn FnMut(u64, Option<u64>), cancel: &AtomicBool) -> io::Result<()> {
     let app = app()?;
     if !newer(&release.version, env!("CARGO_PKG_VERSION")) {
-        return Err(io::Error::other(format!("Kiri {} is not newer than this {}", release.version, env!("CARGO_PKG_VERSION"))));
+        return Err(io::Error::other(format!("Hangar {} is not newer than this {}", release.version, env!("CARGO_PKG_VERSION"))));
     }
     let dir = stage_dir(&app)?;
     let _ = std::fs::remove_dir_all(&dir);
@@ -164,7 +164,7 @@ pub fn download(release: &Release, progress: &mut dyn FnMut(u64, Option<u64>), c
 #[cfg(target_os = "macos")]
 fn fetch_and_check(release: &Release, app: &Path, dir: &Path, progress: &mut dyn FnMut(u64, Option<u64>), cancel: &AtomicBool) -> io::Result<()> {
     // Download, hashing as it streams to disk.
-    let tgz = dir.join("Kiri.tar.gz");
+    let tgz = dir.join("Hangar.tar.gz");
     let mut resp = agent().get(&release.url).call().map_err(io::Error::other)?;
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
     let mut body = resp.body_mut().with_config().limit(MAX_DOWNLOAD).reader();
@@ -197,9 +197,9 @@ fn fetch_and_check(release: &Release, app: &Path, dir: &Path, progress: &mut dyn
         return Err(io::Error::other("could not unpack the update"));
     }
     let _ = std::fs::remove_file(&tgz);
-    let new_app = unpacked.join("Kiri.app");
+    let new_app = unpacked.join("Hangar.app");
     check(&new_app, app, &release.version)?;
-    std::fs::rename(&new_app, dir.join("Kiri.app"))?;
+    std::fs::rename(&new_app, dir.join("Hangar.app"))?;
     let _ = std::fs::remove_dir_all(&unpacked);
     std::fs::write(dir.join("version"), &release.version)?;
     Ok(())
@@ -210,7 +210,7 @@ fn fetch_and_check(release: &Release, app: &Path, dir: &Path, progress: &mut dyn
 pub fn staged() -> Option<String> {
     let dir = stage_dir(&app().ok()?).ok()?;
     let version = std::fs::read_to_string(dir.join("version")).ok()?.trim().to_owned();
-    (dir.join("Kiri.app").is_dir() && newer(&version, env!("CARGO_PKG_VERSION"))).then_some(version)
+    (dir.join("Hangar.app").is_dir() && newer(&version, env!("CARGO_PKG_VERSION"))).then_some(version)
 }
 
 /// Swaps the staged app in for the running one, checking it again first:
@@ -222,11 +222,11 @@ pub fn install_staged() -> io::Result<String> {
     let Some(version) = staged() else {
         return Err(io::Error::other("no update is staged"));
     };
-    let new_app = dir.join("Kiri.app");
+    let new_app = dir.join("Hangar.app");
     check(&new_app, &app, &version).inspect_err(|e| crate::diag::error!("staged update failed its checks", version = version, error = e))?;
     // The old app moves aside, the new one takes its place, and the old one
     // is only deleted once the new one is there.
-    let old = dir.join("Kiri.old.app");
+    let old = dir.join("Hangar.old.app");
     let _ = std::fs::remove_dir_all(&old);
     std::fs::rename(&app, &old)?;
     if let Err(e) = std::fs::rename(&new_app, &app) {
@@ -409,7 +409,7 @@ fn check(new_app: &Path, app: &Path, promised: &str) -> io::Result<()> {
     let mut verify = Command::new("/usr/bin/codesign");
     verify.args(["--verify", "--deep", "--strict"]).arg(format!("-R={requirement}"));
     if !verify.arg(new_app).status()?.success() {
-        return Err(io::Error::other("the update is not signed by Kiri's own signing identity"));
+        return Err(io::Error::other("the update is not signed by Hangar's own signing identity"));
     }
     if !Command::new("/usr/sbin/spctl").args(["-a", "-t", "exec"]).arg(new_app).status()?.success() {
         return Err(io::Error::other("the update is not notarized"));
@@ -431,10 +431,10 @@ fn check(new_app: &Path, app: &Path, promised: &str) -> io::Result<()> {
     };
     let promised = promised.trim_start_matches('v');
     if version != promised {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Kiri {version}, but the feed promised {promised}")));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Hangar {version}, but the feed promised {promised}")));
     }
     if !newer(&version, env!("CARGO_PKG_VERSION")) {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Kiri {version}, which is not newer than this {}", env!("CARGO_PKG_VERSION"))));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is Hangar {version}, which is not newer than this {}", env!("CARGO_PKG_VERSION"))));
     }
     Ok(())
 }
@@ -491,10 +491,10 @@ fn run_with_lookup(args: &[String], dev: bool, current: &str, out: &mut dyn Writ
 
 fn run_release(args: &[String], release: &Release, current: &str, out: &mut dyn Write) -> io::Result<()> {
     if !newer(&release.version, current) {
-        writeln!(out, "Kiri {current} is up to date")?;
+        writeln!(out, "Hangar {current} is up to date")?;
         return Ok(());
     }
-    writeln!(out, "Kiri {} is available (this is {current}){}", release.version, if release.notes.is_empty() { String::new() } else { format!(": {}", release.notes) })?;
+    writeln!(out, "Hangar {} is available (this is {current}){}", release.version, if release.notes.is_empty() { String::new() } else { format!(": {}", release.notes) })?;
     #[cfg(target_os = "linux")]
     {
         let _ = args;
@@ -510,7 +510,7 @@ fn run_release(args: &[String], release: &Release, current: &str, out: &mut dyn 
         let version = install_staged()?;
         // The daemon runs from the app: restart it on the new binary.
         restart_engine(&version)?;
-        writeln!(out, "updated to Kiri {version}, and the engine runs it")?;
+        writeln!(out, "updated to Hangar {version}, and the engine runs it")?;
         Ok(())
     }
 }
@@ -662,12 +662,12 @@ mod tests {
         let url = serve_feed("200 OK", r#"{"version":"0.0.1","url":"https://runkiri.com/download","sha256":""}"#);
         let mut out = Vec::new();
         run_with(&["--check".into()], &url, "0.2.0", &mut out).unwrap();
-        assert_eq!(String::from_utf8(out).unwrap(), "Kiri 0.2.0 is up to date\n");
+        assert_eq!(String::from_utf8(out).unwrap(), "Hangar 0.2.0 is up to date\n");
 
         let url = serve_feed("200 OK", r#"{"version":"0.0.0","url":"https://runkiri.com/download","sha256":""}"#);
         let mut out = Vec::new();
         run_with(&["--check".into()], &url, env!("CARGO_PKG_VERSION"), &mut out).unwrap();
-        assert_eq!(String::from_utf8(out).unwrap(), format!("Kiri {} is up to date\n", env!("CARGO_PKG_VERSION")));
+        assert_eq!(String::from_utf8(out).unwrap(), format!("Hangar {} is up to date\n", env!("CARGO_PKG_VERSION")));
     }
 
     #[test]
@@ -676,7 +676,7 @@ mod tests {
         let mut out = Vec::new();
         run_with(&["--check".into()], &url, env!("CARGO_PKG_VERSION"), &mut out).unwrap();
         let text = String::from_utf8(out).unwrap();
-        assert!(text.starts_with(&format!("Kiri 99.0.0 is available (this is {})\n", env!("CARGO_PKG_VERSION"))), "got {text:?}");
+        assert!(text.starts_with(&format!("Hangar 99.0.0 is available (this is {})\n", env!("CARGO_PKG_VERSION"))), "got {text:?}");
         if cfg!(target_os = "linux") {
             assert!(text.contains("download the new .deb or .rpm from https://runkiri.com/releases/ and install it as before\n"), "got {text:?}");
             let url = serve_feed("200 OK", r#"{"version":"99.0.0","url":"https://runkiri.com/download","sha256":""}"#);

@@ -29,13 +29,13 @@ Conflicts:      kiri-lite
 %if 0%{?with_window}
 Source9:        kiri-window
 Source10:       kiri.desktop
-Source11:       kiri-app-icon.svg
-Source12:       kiri-app-icon-16.png
-Source13:       kiri-app-icon-32.png
-Source14:       kiri-app-icon-64.png
-Source15:       kiri-app-icon-128.png
-Source16:       kiri-app-icon-256.png
-Source17:       kiri-app-icon-512.png
+Source11:       hangar-app-icon.svg
+Source12:       hangar-app-icon-16.png
+Source13:       hangar-app-icon-32.png
+Source14:       hangar-app-icon-64.png
+Source15:       hangar-app-icon-128.png
+Source16:       hangar-app-icon-256.png
+Source17:       hangar-app-icon-512.png
 Source19:       dev.kiri.Kiri.metainfo.xml
 Requires:       gtk3
 Requires:       webkit2gtk4.1
@@ -62,7 +62,7 @@ Kiri runs containers on this machine's kernel and speaks the Docker API on
 than kiri itself. Members of the kiri group can run containers as root on
 this machine; treat it like the docker group.
 %if 0%{?with_cli}
-This package brings the docker CLI, Compose and buildx with it, as Kiri.app
+This package brings the docker CLI, Compose and buildx with it, as Hangar.app
 does on the Mac: `docker run` works right after installing. A docker CLI from
 another package keeps precedence on PATH.
 %if 0%{?with_window}
@@ -97,7 +97,7 @@ install -D -m 644 %{SOURCE10} %{buildroot}%{_datadir}/applications/kiri.desktop
 install -D -m 644 %{SOURCE19} %{buildroot}%{_datadir}/metainfo/dev.kiri.Kiri.metainfo.xml
 install -D -m 644 %{SOURCE11} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/kiri.svg
 for s in 16 32 64 128 256 512; do
-  install -D -m 644 %{_sourcedir}/kiri-app-icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/kiri.png
+  install -D -m 644 %{_sourcedir}/hangar-app-icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/kiri.png
 done
 %endif
 

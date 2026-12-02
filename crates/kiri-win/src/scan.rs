@@ -19,7 +19,7 @@ static LINKS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 /// What a 404 means here: the engine in WSL predates these requests.
 fn failed(r: &Response) -> io::Error {
-    io::Error::other(if r.status == 404 { "Kiri's engine in WSL is older than this window: update Kiri".to_owned() } else { r.error() })
+    io::Error::other(if r.status == 404 { "Hangar's engine in WSL is older than this window: update Hangar".to_owned() } else { r.error() })
 }
 
 /// `/kiri/images/<what>?name=…[&at=…]`, as the window's own request.

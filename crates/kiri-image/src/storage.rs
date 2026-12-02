@@ -40,7 +40,7 @@ pub struct Unavailable(pub PathBuf);
 
 impl std::fmt::Display for Unavailable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Kiri's data folder {} isn't available: connect its drive, or choose Settings → Storage → Reset to default", self.0.display())
+        write!(f, "Hangar's data folder {} isn't available: connect its drive, or choose Settings → Storage → Reset to default", self.0.display())
     }
 }
 

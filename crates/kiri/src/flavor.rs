@@ -1,8 +1,8 @@
 //! Kiri Dev: a second Kiri beside the installed one, for trying changes
-//! without touching it (`cargo xtask app-dev` builds `Kiri Dev.app`).
+//! without touching it (`cargo xtask app-dev` builds `Hangar Dev.app`).
 //!
 //! It is the same binary; running from a bundle whose identifier is
-//! `dev.kiri.app.dev` makes it Dev. Everything two Kiris would share gets
+//! `dev.hangar.app.dev` makes it Dev. Everything two Kiris would share gets
 //! its own name: `~/.kiri-dev` (socket, settings, logs),
 //! `~/Library/Application Support/Kiri Dev` (images, volumes, the VM's
 //! disk), the `dev.kiri.daemon.dev` LaunchAgent, the `kiri-dev` docker and
@@ -11,8 +11,8 @@
 //! routers on ports 80 and 443, docker's default context, the shell PATH
 //! and updates.
 //!
-//! A feature app (`cargo xtask app-dev builds` builds `Kiri Builds.app`,
-//! identifier `dev.kiri.app.builds`) is a Kiri Dev of its own, for
+//! A feature app (`cargo xtask app-dev builds` builds `Hangar Builds.app`,
+//! identifier `dev.hangar.app.builds`) is a Kiri Dev of its own, for
 //! trying one unreleased feature: every Dev name with `dev` swapped for the
 //! feature's (`~/.kiri-builds`, the `kiri-builds` context, and so on).
 
@@ -22,12 +22,12 @@
 use std::fmt;
 use std::sync::OnceLock;
 
-/// Kiri Dev.app's bundle identifier.
-pub const DEV_APP_ID: &str = "dev.kiri.app.dev";
+/// Hangar Dev.app's bundle identifier.
+pub const DEV_APP_ID: &str = "dev.hangar.app.dev";
 
 /// Whether this binary is Kiri Dev (or a feature app): it runs from a
 /// bundle (directly, or through `~/.kiri-dev/bin/kiri`, a link into it)
-/// whose identifier is `DEV_APP_ID`, or `dev.kiri.app.<feature>`.
+/// whose identifier is `DEV_APP_ID`, or `dev.hangar.app.<feature>`.
 pub fn dev() -> bool {
     flavor().is_some()
 }
@@ -43,7 +43,7 @@ fn flavor() -> Option<&'static str> {
             if id == DEV_APP_ID {
                 return Some(String::new());
             }
-            let f = id.strip_prefix("dev.kiri.app.")?;
+            let f = id.strip_prefix("dev.hangar.app.")?;
             (!f.is_empty() && f.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())).then(|| f.to_owned())
         })
         .as_deref()
@@ -88,13 +88,13 @@ impl fmt::Display for Name {
 }
 
 /// The app's name, as the window and Finder show it.
-pub const APP: Name = Name("Kiri", "Kiri Dev");
+pub const APP: Name = Name("Hangar", "Hangar Dev");
 /// Under HOME: the daemon's socket and state, the window's settings.
 pub const STATE: Name = Name(".kiri", ".kiri-dev");
 /// The docker context, and the kubectl one.
 pub const CONTEXT: Name = Name("kiri", "kiri-dev");
 pub const AGENT: Name = Name("dev.kiri.daemon", "dev.kiri.daemon.dev");
-pub const APP_ID: Name = Name("dev.kiri.app", DEV_APP_ID);
+pub const APP_ID: Name = Name("dev.hangar.app", DEV_APP_ID);
 
 /// Kiri Dev keeps its images, volumes and VM disk apart: `KIRI_DATA_DIR`,
 /// which `Store::default_root` reads, set before any thread starts.
@@ -118,11 +118,11 @@ mod tests {
     #[test]
     fn a_feature_renames_every_dev_name() {
         use super::featured;
-        assert_eq!(featured("Kiri Dev", "builds"), "Kiri Builds");
+        assert_eq!(featured("Hangar Dev", "builds"), "Hangar Builds");
         assert_eq!(featured(".kiri-dev", "builds"), ".kiri-builds");
         assert_eq!(featured("kiri-dev", "builds"), "kiri-builds");
         assert_eq!(featured("kiri-dev-build", "builds"), "kiri-builds-build");
         assert_eq!(featured("dev.kiri.daemon.dev", "builds"), "dev.kiri.daemon.builds");
-        assert_eq!(featured("dev.kiri.app.dev", "builds"), "dev.kiri.app.builds");
+        assert_eq!(featured("dev.hangar.app.dev", "builds"), "dev.hangar.app.builds");
     }
 }

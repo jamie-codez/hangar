@@ -60,7 +60,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
         return Err(io::Error::other(USAGE));
     }
     if !client::alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Kiri.app or run `kiri daemon`"));
+        return Err(io::Error::other("kiri daemon is not running: open Hangar.app or run `kiri daemon`"));
     }
     let name = args.get(1).map(String::as_str).unwrap_or_default();
     let need_name = || if name.is_empty() || name.starts_with('-') { Err(io::Error::other("name a machine")) } else { Ok(()) };
@@ -466,7 +466,7 @@ fn urlish(s: &str) -> String {
 /// it is under HOMES, else in the user's home. The docker CLI handles the
 /// terminal.
 fn shell(name: &str, cmd: &[&str]) -> io::Result<()> {
-    let docker = client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found (Kiri.app bundles one)"))?;
+    let docker = client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found (Hangar.app bundles one)"))?;
     let (user, _, _) = user();
     let home = home(&user);
     let cwd = std::env::current_dir().ok().filter(|d| d.starts_with(HOMES)).map_or_else(|| home.clone(), |d| d.display().to_string());
