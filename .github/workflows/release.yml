@@ -133,7 +133,7 @@ jobs:
       - name: The packages install and run on Ubuntu and Fedora
         run: |
           set -eu
-          sudo sh packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
+          sudo bash packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
       - name: The Windows engine and Hangar Linux, for the Windows build
         run: |
           set -eu
