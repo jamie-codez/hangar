@@ -73,7 +73,11 @@ test_package() { # name full(0|1)
   if [ -n "${cli:-}" ]; then
     # Nested in a container, overlay on overlay: the engine may answer the API
     # yet not run a container. test-host.sh proves that on a real host.
-    step "$c" "docker run alpine on the packaged engine (nested; may be denied by the host)" "timeout -s KILL 120 $cli run --rm alpine cat /etc/alpine-release | grep -q '^3\.'"
+    if [ "${HANGAR_NESTED_RUN:-1}" = 1 ]; then
+      step "$c" "docker run alpine on the packaged engine (nested; may be denied by the host)" "timeout -s KILL 120 $cli run --rm alpine cat /etc/alpine-release | grep -q '^3\.'"
+    else
+      echo "  [skip] docker run in the nested container (HANGAR_NESTED_RUN=0: this host nests overlayfs)"
+    fi
   else
     echo "  [skip] docker run (pass a static docker CLI dir as the 3rd argument)"
   fi

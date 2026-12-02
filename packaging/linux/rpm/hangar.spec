@@ -106,6 +106,8 @@ getent group hangar >/dev/null || groupadd --system hangar
 exit 0
 
 %post
+# Images and containers: root and the hangar group, 0710 (packaging/README.md).
+install -d -m 0710 -o root -g hangar /var/lib/hangar
 # NetworkManager reads conf.d when it starts or is told to: without this,
 # hangar.conf there would wait for the next boot. Guarded so installroots and
 # containers without a live NetworkManager don't block on D-Bus.

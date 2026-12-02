@@ -4,6 +4,8 @@
 set -e
 if [ "$1" = configure ]; then
     getent group hangar >/dev/null || addgroup --system hangar
+    # Images and containers: root and the hangar group, 0710 (packaging/README.md).
+    install -d -m 0710 -o root -g hangar /var/lib/hangar
     if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != root ] && id "$SUDO_USER" >/dev/null 2>&1; then
         adduser "$SUDO_USER" hangar >/dev/null || true
         # The CLI's context, made as that person so it lands in their ~/.docker.

@@ -131,6 +131,10 @@ jobs:
           test -x "$bin" || { echo "no window binary at $bin"; exit 1; }
           bash packaging/linux/appimage.sh "$bin" "$VERSION" target/packages
       - name: The packages install and run on Ubuntu and Fedora
+        env:
+          # GitHub's runners nest overlayfs in the test container, so a container run
+          # there cannot mount its image. Run on a host where it can, by hand.
+          HANGAR_NESTED_RUN: "0"
         run: |
           set -eu
           sudo bash packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
