@@ -13,15 +13,15 @@
 # removes unused unnamed volumes that appeared while it ran.
 #
 # The crash part runs only when the engine can be killed and started from here:
-#   EDGE_KILL='sudo systemctl kill -s KILL kiri'
-#   EDGE_START='sudo systemctl reset-failed kiri; sudo systemctl start kiri'
+#   EDGE_KILL='sudo systemctl kill -s KILL hangar'
+#   EDGE_START='sudo systemctl reset-failed hangar; sudo systemctl start hangar'
 # (systemd stops restarting a service that dies five times in ten seconds.)
 # EDGE_VM names a command that runs `sh -c` where the engine keeps its data
-# (/var/lib/kiri): unset, it is found by itself (here on a Linux host; inside
+# (/var/lib/hangar): unset, it is found by itself (here on a Linux host; inside
 # the VM, through a privileged container, on a Mac or Windows).
 #
 # Images never come from Docker Hub, so a run does not use up its pull limit:
-# the ones the checks run from KIRI_TEST_REGISTRY (tests/lib/images.sh, then
+# the ones the checks run from HANGAR_TEST_REGISTRY (tests/lib/images.sh, then
 # EDGE_MIRROR), the ones the checks pull from EDGE_MIRROR (default
 # mirror.gcr.io/library, the same images as Docker Hub's).
 #
@@ -54,7 +54,7 @@ sum256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum 
 export -f sum256
 M=${EDGE_MIRROR:-mirror.gcr.io/library}
 # shellcheck disable=SC2034 # read by lib/images.sh
-KIRI_REG_FALLBACK=$M
+HANGAR_REG_FALLBACK=$M
 # shellcheck source=SCRIPTDIR/lib/images.sh
 . "$(dirname "$0")/lib/images.sh"
 # An image that is here already, or fetched without Docker Hub.
@@ -67,11 +67,11 @@ export SOCK
 # Where the engine keeps its data, to count what is left behind.
 vm() {
   if [ -n "${EDGE_VM:-}" ]; then $EDGE_VM "$1"
-  elif [ -d /var/lib/kiri/containers ] && [ -r /var/lib/kiri/containers ]; then sh -c "$1"
-  elif [ -d /var/lib/kiri/containers ] && sudo -n true 2>/dev/null; then sudo sh -c "$1"
+  elif [ -d /var/lib/hangar/containers ] && [ -r /var/lib/hangar/containers ]; then sh -c "$1"
+  elif [ -d /var/lib/hangar/containers ] && sudo -n true 2>/dev/null; then sudo sh -c "$1"
   else $D run --rm --privileged --pid=host --label edge=1 alpine:3.21 nsenter -t 1 -m sh -c "$1"; fi
 }
-left() { vm 'echo "containers=$(ls /var/lib/kiri/containers 2>/dev/null | wc -l) mounts=$(grep -c " /var/lib/kiri/containers/" /proc/mounts)"' 2>/dev/null | tr -d ' \r' | tail -1; }
+left() { vm 'echo "containers=$(ls /var/lib/hangar/containers 2>/dev/null | wc -l) mounts=$(grep -c " /var/lib/hangar/containers/" /proc/mounts)"' 2>/dev/null | tr -d ' \r' | tail -1; }
 counts() { echo "c=$($D ps -aq | wc -l | tr -d ' ') v=$($D volume ls -q | wc -l | tr -d ' ') n=$($D network ls -q | wc -l | tr -d ' ')"; }
 cleanup() {
   $D rm -f -v $($D ps -aq --filter name=edge-) >/dev/null 2>&1
@@ -85,7 +85,7 @@ alive || { echo "edge: the engine does not answer"; exit 1; }
 PARTS=${*:-storage net api limits crash}
 cleanup
 mkdir -p "$BIND"
-for i in $KIRI_IMAGES_EDGE; do get $i || { echo "edge: cannot get $i"; exit 1; }; done
+for i in $HANGAR_IMAGES_EDGE; do get $i || { echo "edge: cannot get $i"; exit 1; }; done
 echo "engine: $($D version --format '{{.Server.Version}} {{range .Server.Components}}{{.Name}}={{.Version}} {{end}}' 2>&1)"
 BASE=$(counts); LEFT0=$(left); VOLS0=$($D volume ls -q | sort)
 
@@ -313,7 +313,7 @@ limits() {
   t dropped-capabilities-and-no-new-privileges-hold "0000000000000000 1" '$D run --rm --cap-drop ALL --security-opt no-new-privileges alpine:3.21 sh -c "grep CapEff /proc/self/status | cut -f2; grep NoNewPrivs /proc/self/status | cut -f2" | tr "\n" " "'
   t a-read-only-root-refuses-writes-and-tmpfs-takes-them "Read-only ok" '$D run --rm --read-only --tmpfs /scratch alpine:3.21 sh -c "touch /x 2>&1 | grep -o Read-only; touch /scratch/y && echo ok" | tr "\n" " "'
   t a-user-container-is-not-root "1000 denied" '$D run --rm --user 1000:1000 alpine:3.21 sh -c "id -u; cat /etc/shadow >/dev/null 2>&1 && echo READ || echo denied" | tr "\n" " "'
-  t the-docker-socket-is-not-in-a-container-by-default "none" '$D run --rm alpine:3.21 sh -c "ls /var/run/docker.sock /run/docker.sock /run/kiri 2>/dev/null; echo none" | head -1'
+  t the-docker-socket-is-not-in-a-container-by-default "none" '$D run --rm alpine:3.21 sh -c "ls /var/run/docker.sock /run/docker.sock /run/hangar 2>/dev/null; echo none" | head -1'
   $D rm -f edge-bystander edge-oom >/dev/null 2>&1
 }
 

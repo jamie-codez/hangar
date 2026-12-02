@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds target/kiri_<version>_<arch>.deb on a Debian or Ubuntu machine:
-# the engine and CLI (/usr/bin/kiri, kiri-init), the kiri system service,
+# the engine and CLI (/usr/bin/kiri, kiri-init), the hangar system service,
 # and the window (/usr/lib/kiri/kiri-window) with its launcher and icon.
 #
 # Needs: Rust, dpkg-deb, and libwebkit2gtk-4.1-dev for the window. Run it
@@ -19,11 +19,11 @@ CARGO_TARGET_DIR=target/window cargo build --release -p kiri --features window
 
 pkg=target/deb/kiri_${version}_${arch}
 rm -rf "$pkg"
-install -d "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/kiri" "$pkg/usr/lib/systemd/system" "$pkg/usr/share/applications"
-install -m 755 target/release/kiri target/release/kiri-init "$pkg/usr/bin/"
-install -m 755 target/window/release/kiri "$pkg/usr/lib/kiri/kiri-window"
-sed 's|^ExecStart=/usr/local/bin/kiri daemon|ExecStart=/usr/bin/kiri daemon|' contrib/linux/kiri.service >"$pkg/usr/lib/systemd/system/kiri.service"
-install -m 644 contrib/linux/kiri.desktop "$pkg/usr/share/applications/kiri.desktop"
+install -d "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/hangar" "$pkg/usr/lib/systemd/system" "$pkg/usr/share/applications"
+install -m 755 target/release/hangar target/release/kiri-init "$pkg/usr/bin/"
+install -m 755 target/window/release/hangar "$pkg/usr/lib/kiri/kiri-window"
+sed 's|^ExecStart=/usr/local/bin/hangar daemon|ExecStart=/usr/bin/hangar daemon|' contrib/linux/hangar.service >"$pkg/usr/lib/systemd/system/hangar.service"
+install -m 644 contrib/linux/hangar.desktop "$pkg/usr/share/applications/hangar.desktop"
 for s in 16 32 64 128 256 512; do
     install -D -m 644 "brand/icon/png/hangar-app-icon-$s.png" "$pkg/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
 done
@@ -32,10 +32,10 @@ install -m 755 contrib/linux/deb/postinst contrib/linux/deb/prerm contrib/linux/
 
 size=$(du -sk "$pkg/usr" | cut -f1)
 cat >"$pkg/DEBIAN/control" <<EOF
-Package: kiri
+Package: hangar
 Version: $version
 Architecture: $arch
-Maintainer: Kiri
+Maintainer: Hangar
 Homepage: https://runkiri.com
 Section: admin
 Priority: optional
@@ -43,8 +43,8 @@ Installed-Size: $size
 Depends: libc6, libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0, docker.io | docker-ce-cli
 Recommends: docker-buildx | docker-buildx-plugin, docker-compose-v2 | docker-compose-plugin
 Description: Run, build and share containers
- Kiri is a small container engine with its own window. Plain docker
- commands work against it through the "kiri" docker context, and the
+ Hangar is a small container engine with its own window. Plain docker
+ commands work against it through the "hangar" docker context, and the
  window shows containers, images, volumes, builds and Kubernetes, and
  shares a container on a public https link.
 EOF

@@ -28,7 +28,7 @@ t("Settings preserves body scroll on live redraws and resets on tab switch", () 
   body0.scrollTop = 140;
   const kept = body0.scrollTop;
   // Trigger a live update on the same tab (Appearance).
-  kiri.on({ type: "shellpath", supported: true, enabled: true });
+  hangar.on({ type: "shellpath", supported: true, enabled: true });
   const body1 = document.querySelector(".settings-body");
   if (Math.abs(body1.scrollTop - kept) > 1) throw new Error(`same-tab redraw lost scroll (${kept} -> ${body1.scrollTop})`);
   // Switching tabs resets body scroll to 0.
@@ -78,7 +78,7 @@ t("Log console O(1) visible count stays exact across filters and LOG_MAX trims",
 t("Diagnostics log preserves active text selection across background polls and morphs unchanged rows", () => {
   show("settings");
   document.querySelector('[data-stab="diagnostics"]').click();
-  kiri.on({
+  hangar.on({
     type: "diaglogs",
     part: "",
     op: "",
@@ -96,7 +96,7 @@ t("Diagnostics log preserves active text selection across background polls and m
   sel.removeAllRanges();
   sel.addRange(range);
   // While text is selected inside #dg-log, a background poll updates count without wiping selection.
-  kiri.on({
+  hangar.on({
     type: "diaglogs",
     part: "",
     op: "",
@@ -118,7 +118,7 @@ t("Diagnostics log preserves active text selection across background polls and m
 
 t("Idle floating popovers do not spin requestAnimationFrame continuously", () => {
   const nowS = Date.now() / 1000;
-  kiri.on({ type: "lists", containers: [], images: [{ Id: "sha256:" + "1".repeat(64), RepoTags: ["postgres:17"], Size: 1e8, Created: nowS }], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: [], images: [{ Id: "sha256:" + "1".repeat(64), RepoTags: ["postgres:17"], Size: 1e8, Created: nowS }], volumes: [], networks: [] });
   show("images");
   let rafCalls = 0;
   const origRaf = window.requestAnimationFrame;

@@ -10,8 +10,8 @@ use rustls::pki_types::CertificateDer;
 
 #[test]
 fn a_hosts_root_is_trusted_and_its_distrusted_root_is_not() {
-    // KIRI_TLS_ROOTS=webpki keeps the bundled set alone, on purpose.
-    if std::env::var("KIRI_TLS_ROOTS").as_deref() == Ok("webpki") {
+    // HANGAR_TLS_ROOTS=webpki keeps the bundled set alone, on purpose.
+    if std::env::var("HANGAR_TLS_ROOTS").as_deref() == Ok("webpki") {
         return;
     }
     let (port, ca) = localhost_tls_server();

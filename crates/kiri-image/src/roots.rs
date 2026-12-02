@@ -1,6 +1,6 @@
 //! The roots every outbound TLS connection trusts: the system's own store
 //! (the macOS keychain trust settings, the Windows store, `/etc/ssl` on
-//! Linux) merged with the Mozilla set Kiri bundles. A company root CA the
+//! Linux) merged with the Mozilla set Hangar bundles. A company root CA the
 //! system trusts then works for pulls, logins and Share (#303), and a
 //! Linux host without `ca-certificates` still reaches Docker Hub.
 //!
@@ -16,7 +16,7 @@
 //! is still trusted through the bundled set. A distrusted self-issued root
 //! is matched by subject and public key, so a re-issued copy of it goes
 //! too; a distrusted cross-certificate is matched as itself only, so the
-//! self-signed root it shares a key with stays. With `KIRI_TLS_ROOTS=webpki`
+//! self-signed root it shares a key with stays. With `HANGAR_TLS_ROOTS=webpki`
 //! nothing is read from the system, distrusted roots included: the bundled
 //! set is used as it is.
 //!
@@ -36,21 +36,21 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use rustls_pki_types::CertificateDer;
 
-/// Which roots to trust, from `KIRI_TLS_ROOTS`. The variable is read when
+/// Which roots to trust, from `HANGAR_TLS_ROOTS`. The variable is read when
 /// the roots are built, not at startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// The system's store and the bundled set: the default.
     Merged,
     /// The bundled set only, as it was before the system store was read:
-    /// `KIRI_TLS_ROOTS=webpki`, for a system store that causes trouble.
+    /// `HANGAR_TLS_ROOTS=webpki`, for a system store that causes trouble.
     BundledOnly,
 }
 
 /// The mode `var` (an environment lookup) asks for. Every value other than
 /// `webpki` — including an unset variable — keeps the merged roots.
 pub fn mode(var: impl Fn(&str) -> Option<String>) -> Mode {
-    match var("KIRI_TLS_ROOTS").as_deref() {
+    match var("HANGAR_TLS_ROOTS").as_deref() {
         Some("webpki") => Mode::BundledOnly,
         _ => Mode::Merged,
     }
@@ -71,7 +71,7 @@ pub fn merge(
     roots
 }
 
-/// The Mozilla set Kiri bundles.
+/// The Mozilla set Hangar bundles.
 pub fn bundled() -> &'static [CertificateDer<'static>] {
     webpki_root_certs::TLS_SERVER_ROOT_CERTS
 }
@@ -271,7 +271,7 @@ static HOST: Mutex<Option<(Host, Arc<[CertificateDer<'static>]>)>> = Mutex::new(
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Takes a host's roots (from kiri-win), and says whether that changed the
-/// roots. `KIRI_TLS_ROOTS=webpki` keeps the bundled set alone, so then
+/// roots. `HANGAR_TLS_ROOTS=webpki` keeps the bundled set alone, so then
 /// they are kept but not used.
 pub fn set_host(host: Host) -> bool {
     let mut slot = HOST.lock().unwrap_or_else(|e| e.into_inner());
@@ -323,7 +323,7 @@ pub fn trusted() -> Arc<[CertificateDer<'static>]> {
 
 /// What this machine adds to the engine in WSL (kiri-win's side of
 /// [`set_host`]): the store's roots the bundled set lacks, and the ones
-/// distrusted. Nothing with `KIRI_TLS_ROOTS=webpki`.
+/// distrusted. Nothing with `HANGAR_TLS_ROOTS=webpki`.
 pub fn host_export() -> Host {
     if mode_now() == Mode::BundledOnly {
         return Host::default();
@@ -425,7 +425,7 @@ fn guarded(
 ) -> Vec<CertificateDer<'static>> {
     panic::catch_unwind(load).unwrap_or_else(|_| {
         eprintln!(
-            "kiri: reading the system certificate store failed; trusting the bundled roots only"
+            "hangar: reading the system certificate store failed; trusting the bundled roots only"
         );
         Vec::new()
     })
@@ -438,14 +438,14 @@ fn system() -> Vec<CertificateDer<'static>> {
     let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
     if set("SSL_CERT_FILE") || set("SSL_CERT_DIR") {
         eprintln!(
-            "kiri: SSL_CERT_FILE or SSL_CERT_DIR is set, so the system certificate store is not read"
+            "hangar: SSL_CERT_FILE or SSL_CERT_DIR is set, so the system certificate store is not read"
         );
     }
     let found = rustls_native_certs::load_native_certs();
     // A fixed message: an error's text can carry certificate data, which
     // doesn't belong in a log.
     if !found.errors.is_empty() {
-        eprintln!("kiri: part of the system certificate store could not be read; the rest is trusted");
+        eprintln!("hangar: part of the system certificate store could not be read; the rest is trusted");
     }
     found.certs
 }

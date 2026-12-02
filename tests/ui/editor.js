@@ -6,8 +6,8 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const sendOf = (type, action) => sent.filter((x) => x.type === type && (action === undefined || x.action === action));
 const openFile = (name, text) => {
-  kiri.on({ type: "workspace", action: "list", ok: true, files: [{ name }] });
-  kiri.on({ type: "workspace", action: "read", ok: true, name, text });
+  hangar.on({ type: "workspace", action: "list", ok: true, files: [{ name }] });
+  hangar.on({ type: "workspace", action: "read", ok: true, name, text });
   show("workspace");
   return $("ws-text");
 };

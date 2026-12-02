@@ -2,7 +2,7 @@
 # A name cached by virtiofs must be reusable and show its new length and
 # contents after the Mac deletes or replaces the file (#399), with and
 # without an inotify watcher:
-#   DOCKER_CONTEXT=kiri tests/bind-recreate.sh
+#   DOCKER_CONTEXT=hangar tests/bind-recreate.sh
 set -eu
 
 D=${D:-docker}

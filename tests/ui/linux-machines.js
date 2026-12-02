@@ -4,8 +4,8 @@ const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const machine = { Id: "m1", Names: ["/machine-dev"], Image: "alpine:3.22", State: "running", Status: "Up 2 hours", Created: Date.now() / 1000 - 7200, Ports: [],
-  Labels: { "dev.kiri.machine": "dev" }, NetworkSettings: { Networks: { bridge: {}, lab: {} } } };
-kiri.on({ type: "lists", containers: [...ui.containers, machine], images: [], volumes: [], networks: [
+  Labels: { "dev.hangar.machine": "dev" }, NetworkSettings: { Networks: { bridge: {}, lab: {} } } };
+hangar.on({ type: "lists", containers: [...ui.containers, machine], images: [], volumes: [], networks: [
   { Id: "n0", Name: "bridge", Driver: "bridge" }, { Id: "n1", Name: "lab", Driver: "bridge" }], });
 
 t("the machines are listed with their image, state and networks", () => {
@@ -43,7 +43,7 @@ t("Escape closes the form without sending", () => {
   eq([$("mwiz"), sent.filter((x) => x.type === "machine").length], [null, 0], "closed, nothing sent");
 });
 t("with no machines, the list says so", () => {
-  kiri.on({ type: "lists", containers: ui.containers.filter((c) => !c.Labels?.["dev.kiri.machine"]), images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: ui.containers.filter((c) => !c.Labels?.["dev.hangar.machine"]), images: [], volumes: [], networks: [] });
   show("machines");
   eq($("content").textContent.includes("No Linux machines yet"), true, "empty");
 });

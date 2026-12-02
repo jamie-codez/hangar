@@ -12,13 +12,13 @@ const now = Math.floor(Date.now() / 1000);
 const C = (id, project, service, state, ago) => ({ Id: id, Names: [`/${project}-${service}-1`], Image: `${service}:dev`, State: state, Status: state === "running" ? "Up 1 hour" : "Exited (0)",
   Created: now - ago, Ports: [], Labels: { "com.docker.compose.project": project, "com.docker.compose.service": service } });
 let ctrs = [C("b1", "blog", "app", "running", 300), C("b2", "blog", "worker", "exited", 900), C("s1", "shop", "api", "running", 600), C("s2", "shop", "db", "exited", 1200)];
-const lists = () => kiri.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
+const lists = () => hangar.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
 const svc = (name) => ({ name, image: name + ":dev", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
 const mem = (p) => ctrs.filter((c) => c.Labels["com.docker.compose.project"] === p).map((c) => ({ service: c.Labels["com.docker.compose.service"], id: c.Id, name: c.Names[0].slice(1), image: c.Image, state: c.State, status: c.Status }));
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
 lists();
-kiri.on({ type: "composeprojects", logos: {}, projects: [
+hangar.on({ type: "composeprojects", logos: {}, projects: [
   { name: "blog", dir: "/w/blog", files: ["/w/blog/compose.yaml"], readable: true, services: [svc("app"), svc("worker")], containers: mem("blog") },
   { name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, services: [svc("api"), svc("db"), svc("mailer")], containers: mem("shop") },
   { name: "draft", dir: "/w/draft", files: ["/w/draft/compose.yaml"], readable: true, fresh: true, services: [svc("web"), svc("api")], containers: [] }] });
@@ -60,7 +60,7 @@ function keyboardFold(view, p, tabs) {
 keyboardFold("compose", "blog", ["fold", "name", "Start all", "Stop all", "More actions for blog"]);
 
 t("pods: a namespace's row folds the same way, by a button with its words", () => {
-  kiri.on({ type: "k8s", state: "running", ready: true, services: [], context: "kiri", pods: [{ ns: "default", name: "web-1", ip: "10.42.0.9", labels: {}, status: "Running", phase: "Running", ready: "1/1", allReady: true, restarts: 0, created: "2026-10-28T00:00:00Z",
+  hangar.on({ type: "k8s", state: "running", ready: true, services: [], context: "hangar", pods: [{ ns: "default", name: "web-1", ip: "10.42.0.9", labels: {}, status: "Running", phase: "Running", ready: "1/1", allReady: true, restarts: 0, created: "2026-10-28T00:00:00Z",
     containers: [{ name: "c", image: "nginx", ready: true, restarts: 0, state: "running", ports: [] }] }] });
   show("pods");
   const g = $c('tr.group[data-group="ns:default"]'), b = g?.querySelector("button.chev");
@@ -80,7 +80,7 @@ for (const view of ["compose"]) {
     eq([btnOf("blog", '[data-g="start"]').classList.contains("rolling"), sent.map((s) => s.type)], [true, [view === "compose" ? "composeaction" : "container"]], "rolling, sent");
     lists(); render();
     eq(btnOf("blog", '[data-g="start"]').classList.contains("rolling"), true, "a list with no change keeps it rolling");
-    if (view === "compose") kiri.on({ type: "composeaction", name: "blog" });
+    if (view === "compose") hangar.on({ type: "composeaction", name: "blog" });
     else { ctrs = ctrs.map((c) => (c.Id === "b2" ? { ...c, State: "running", Status: "Up 1 second" } : c)); lists(); }
     render();
     eq([ui.gacting.has("blog"), !!btnOf("blog", '[data-g="start"]')], [false, view === "compose"], "done");
@@ -91,13 +91,13 @@ for (const view of ["compose"]) {
     click(btnOf("shop", '[data-g="stop"]'));
     eq(btnOf("shop", '[data-g="stop"]').classList.contains("rolling"), true, "Stop all");
     eq(btnOf("blog", '[data-g="stop"]').classList.contains("rolling"), false, "only that project's");
-    if (view === "compose") kiri.on({ type: "composeaction", name: "shop" });
+    if (view === "compose") hangar.on({ type: "composeaction", name: "shop" });
     else { ctrs = ctrs.map((c) => (c.Id === "s1" ? { ...c, State: "exited", Status: "Exited (0)" } : c)); lists(); }
     render();
     eq(ui.gacting.has("shop"), false, "done");
     projectAction("blog", "restart");
     eq(btnOf("blog", "[data-gmore]").classList.contains("rolling"), true, "⋯ for Restart all");
-    if (view === "compose") kiri.on({ type: "composeaction", name: "blog" });
+    if (view === "compose") hangar.on({ type: "composeaction", name: "blog" });
     else { ctrs = ctrs.map((c) => (c.Id === "b1" ? { ...c, Status: "Up 1 second" } : c)); lists(); }
     render();
     eq(btnOf("blog", "[data-gmore]").classList.contains("rolling"), false, "done");

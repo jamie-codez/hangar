@@ -12,8 +12,8 @@ const C = (id, name, state, project, ago) => ({ Id: id, Names: ["/" + name], Ima
 const loose = [C("solo", "solo", "running", "", 60), C("idle", "idle", "exited", "", 120)];
 const members = [C("b1", "blog-app-1", "running", "blog", 300), C("s1", "shop-web-1", "running", "shop", 600), C("b2", "blog-worker-1", "exited", "blog", 900), C("s2", "shop-db-1", "running", "shop", 1200)];
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
-kiri.on({ type: "lists", containers: [...loose, ...members], images: [], volumes: [], networks: [] });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
+hangar.on({ type: "lists", containers: [...loose, ...members], images: [], volumes: [], networks: [] });
 show("containers");
 const click = (el, o = {}) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...o }));
 const body = () => [...document.querySelectorAll("#content tbody tr")];
@@ -69,19 +69,19 @@ t("sorting orders the loose ones", () => {
 // What each OS draws must be the same: each row's kind and its cells' classes.
 for (const r of body()) ITEMS.push(`containers row: ${r.className.replace(/\s+/g, " ")} | ${[...r.cells].map((c) => c.className || "-").join(" ")} | ${btns(r).length} buttons`);
 t("no line when no container is in a project", () => {
-  kiri.on({ type: "lists", containers: loose, images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: loose, images: [], volumes: [], networks: [] });
   eq([keys(), !!document.querySelector("#content .ctr-more")], [["solo", "idle"], false], "no line");
 });
 t("every container in a project: the empty state says so, with the link, in place of No containers yet", () => {
-  kiri.on({ type: "lists", containers: members, images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: members, images: [], volumes: [], networks: [] });
   const e = document.querySelector("#content .empty h3");
   eq([e?.textContent, !!document.querySelector("#content table"), document.getElementById("n-containers").textContent, document.getElementById("ltabs").hidden], ["All 4 containers are in Compose projects", false, "0", true], "empty state");
-  kiri.on({ type: "lists", containers: members.slice(0, 1), images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: members.slice(0, 1), images: [], volumes: [], networks: [] });
   eq(document.querySelector("#content .empty h3")?.textContent, "Your only container is in a Compose project", "one");
   click(document.querySelector("#content .empty [data-ctrcompose]"));
   eq(ui.view, "compose", "the link opens Compose");
   show("containers");
-  kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
   eq(document.querySelector("#content .empty h3")?.textContent, "No containers yet", "none at all");
 });
 report([...R, ...ITEMS.map((i) => "ITEM " + i)]);

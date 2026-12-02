@@ -1,11 +1,11 @@
-//! Kiri's images as a registry, for its BuildKit: `FROM myapp:dev` (an
+//! Hangar's images as a registry, for its BuildKit: `FROM myapp:dev` (an
 //! image built or loaded here, never pushed) works as it does with Docker.
 //!
 //! A read-only registry API on 127.0.0.1, which containers reach at
 //! host.docker.internal. buildkitd.toml names it as a mirror of every
-//! registry Kiri has images from; a mirror that answers 404 is skipped, so
+//! registry Hangar has images from; a mirror that answers 404 is skipped, so
 //! anything not here comes from the registry itself. A tag a registry
-//! published is not answered here even when Kiri holds it: the registry,
+//! published is not answered here even when Hangar holds it: the registry,
 //! not this machine, knows which platforms it has (see `lookup`).
 //! Paths carry a secret
 //! (`/v2/<token>/<registry>/<repo>/…`), so other local users can't read
@@ -110,7 +110,7 @@ pub fn start(engine: &Arc<Engine>) {
     });
 }
 
-/// buildkitd.toml lines: this mirror for every registry Kiri has images
+/// buildkitd.toml lines: this mirror for every registry Hangar has images
 /// from (Docker Hub always), over plain HTTP.
 #[cfg(target_os = "linux")]
 fn mirror_host(networks: &super::network::Networks) -> String {
@@ -179,7 +179,7 @@ struct Table {
 }
 
 /// The table for `registry`, made if it isn't there yet: BuildKit refuses a
-/// buildkitd.toml that names one twice, and Kiri's own mirror, daemon.json's
+/// buildkitd.toml that names one twice, and Hangar's own mirror, daemon.json's
 /// mirrors and its insecure hosts may all cover the same one.
 fn table<'a>(tables: &'a mut Vec<(String, Table)>, registry: &str) -> &'a mut Table {
     let i = match tables.iter().position(|(r, _)| r == registry) {
@@ -314,7 +314,7 @@ pub fn upload_endpoint(engine: &Engine, host_net: bool) -> Option<String> {
 /// buildkitd.toml's registry tables, for `c` (daemon.json's settings) and
 /// `names` ([`registry_names`]), with `host_net` selecting `127.0.0.1` on
 /// Linux when the builder runs in the host network namespace (`--driver-opt
-/// network=host`), where the loopback listener is always up even before `kiri0`
+/// network=host`), where the loopback listener is always up even before `hangar0`
 /// exists.
 pub fn config_for(engine: &Engine, c: &kiri_image::RegistryConfig, names: &[String], host_net: bool) -> String {
     let mut tables: Vec<(String, Table)> = Vec::new();

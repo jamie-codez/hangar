@@ -49,8 +49,8 @@ def host(packed):
     return (f"const HOST_WORDS = {json.dumps(words, ensure_ascii=False)};\n"
             "let hostHold = false; const hostHeld = [];\n"
             "const hostFlush = () => hostHeld.splice(0).forEach((f) => f());\n"
-            "{ const post = window.webkit.messageHandlers.kiri.postMessage;\n"
-            "  window.webkit.messageHandlers.kiri.postMessage = (m) => { post(m); const o = JSON.parse(m);\n"
+            "{ const post = window.webkit.messageHandlers.hangar.postMessage;\n"
+            "  window.webkit.messageHandlers.hangar.postMessage = (m) => { post(m); const o = JSON.parse(m);\n"
             "    if (o.cmd !== \"langwords\" || !HOST_WORDS[o.name]) return;\n"
             "    const answer = () => window.kiriWords && kiriWords({ [o.name]: HOST_WORDS[o.name] });\n"
             "    if (hostHold) hostHeld.push(answer); else answer(); }; }\n")
@@ -78,14 +78,14 @@ def setup_page(test):
     packed, pick = strings(), lang_of(test)
     src = (open(os.path.join(ROOT, "crates/kiri-win/src/setup.html")).read()
            .replace("/*LANGSTEP*/", open(os.path.join(UI, "langstep.js")).read(), 1)
-           .replace("/*LANG*/", f"window.KIRI_LANG = {json.dumps({'os': ['en-US'], 'pick': pick})};", 1)
+           .replace("/*LANG*/", f"window.HANGAR_LANG = {json.dumps({'os': ['en-US'], 'pick': pick})};", 1)
            .replace("/*STRINGS*/{}", json.dumps(opening(pick, packed), ensure_ascii=False), 1))
     # The page draws a host state on the next frame; headless Chrome's frames
     # don't keep pace with --virtual-time-budget (the dump can come first), so
     # a frame here is a task.
     fixture = ('window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 0);\n'
                'const sent = [];\n'
-               'window.webkit = { messageHandlers: { kiri: { postMessage: (m) => { const o = JSON.parse(m); sent.push({ type: o.cmd, ...o }); } } } };\n')
+               'window.webkit = { messageHandlers: { hangar: { postMessage: (m) => { const o = JSON.parse(m); sent.push({ type: o.cmd, ...o }); } } } };\n')
     i = src.index("<script>")
     src = src[:i] + CATCH + src[i:]
     return src[: src.rindex("</body>")] + f"<script>{REPORT}\n{fixture}\n{host(packed)}\n{open(test).read()}</script></body></html>"
@@ -307,10 +307,10 @@ def page(test, os_name=None):
              .replace("/*LANGSTEP*/", open(os.path.join(UI, "langstep.js")).read(), 1)
              .replace("/*XTERM_CSS*/", xterm("xterm.css"), 1)
              .replace("/*XTERM_JS*/", "".join(xterm(f) + "\n" for f in ["xterm.js", "addon-fit.js", "addon-search.js", "addon-web-links.js"]), 1)
-             .replace("/*LANG*/", f"window.KIRI_LANG = {json.dumps({'os': ['en-US'], 'pick': pick})};", 1)
+             .replace("/*LANG*/", f"window.HANGAR_LANG = {json.dumps({'os': ['en-US'], 'pick': pick})};", 1)
              .replace("/*STRINGS*/{}", json.dumps(opening(pick, packed), ensure_ascii=False), 1))
     if os_name and os_name != "macos":
-        index = index.replace("<head>", f'<head><script>window.KIRI_OS = "{os_name}";</script>', 1)
+        index = index.replace("<head>", f'<head><script>window.HANGAR_OS = "{os_name}";</script>', 1)
     fixture = open(os.path.join(ROOT, "tests/ui/fixture.js")).read()
     return index[: index.rindex("</body>")] + CATCH + f"<script>{REPORT}\n{fixture}\n{host(packed)}\n{open(test).read()}</script></body></html>"
 

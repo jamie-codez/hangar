@@ -1,18 +1,18 @@
 //! Putting the engine this app installed into its WSL distro: the binaries,
-//! and in Kiri Linux its start script and wsl.conf (whose boot command
+//! and in Hangar Linux its start script and wsl.conf (whose boot command
 //! starts the engine whenever WSL boots the distro). The script is built
 //! here and run by crates/kiri-win/src/update.rs; tested on any host.
 
 use std::path::Path;
 use std::sync::{Mutex, TryLockError};
 
-/// Kiri Linux's own files, as this version has them.
-const KIRI_START: &str = include_str!("../../../contrib/wsl/kiri-linux/kiri-start");
-const WSL_CONF: &str = include_str!("../../../contrib/wsl/kiri-linux/wsl.conf");
+/// Hangar Linux's own files, as this version has them.
+const HANGAR_START: &str = include_str!("../../../contrib/wsl/hangar-linux/hangar-start");
+const WSL_CONF: &str = include_str!("../../../contrib/wsl/hangar-linux/wsl.conf");
 
 /// The script, run in WSL as root, that makes the engine in /usr/local/bin
-/// (where both distros keep it: kiri-start, install.sh) the one in the
-/// Windows folder `from`, and in Kiri Linux (`kiri_linux`) its kiri-start
+/// (where both distros keep it: hangar-start, install.sh) the one in the
+/// Windows folder `from`, and in Hangar Linux (`kiri_linux`) its hangar-start
 /// this version's and /etc/wsl.conf's `[boot] command` this version's
 /// (the rest of that file is left as it is). Only what differs is copied,
 /// each file replaced whole through a temp file of its own (two copies at
@@ -26,8 +26,8 @@ pub fn sync_script(from: &Path, root: &str, kiri_linux: bool) -> String {
         "d=/tmp/kiri-sync.$$; trap 'rm -f $d.*' EXIT; c=0; \
          fail() {{ echo \"$1\" >&2; exit 1; }}; \
          put() {{ cmp -s \"$1\" \"$2\" && return 0; cp -f \"$1\" \"$2.new.$$\" && chmod \"$3\" \"$2.new.$$\" && mv -f \"$2.new.$$\" \"$2\" && c=1 || {{ rm -f \"$2.new.$$\"; fail \"could not put $2 into WSL\"; }}; }}; \
-         put \"$(wslpath -a {})\" {bin}/kiri 755; put \"$(wslpath -a {})\" {bin}/kiri-init 755; ",
-        win("kiri"),
+         put \"$(wslpath -a {})\" {bin}/hangar 755; put \"$(wslpath -a {})\" {bin}/kiri-init 755; ",
+        win("hangar"),
         win("kiri-init")
     );
     if kiri_linux {
@@ -35,9 +35,9 @@ pub fn sync_script(from: &Path, root: &str, kiri_linux: bool) -> String {
         // script passed as they are would rely on how wsl.exe carries an
         // argument's control characters into Linux, which is not documented.
         s += &format!(
-            "printf %s {} | base64 -d >$d.start || fail 'could not decode kiri-start in WSL'; put $d.start {bin}/kiri-start 755; \
+            "printf %s {} | base64 -d >$d.start || fail 'could not decode hangar-start in WSL'; put $d.start {bin}/hangar-start 755; \
              if [ -f {conf} ]; then awk -v want={} {} {conf}; else awk -v want={} {} /dev/null; fi >$d.conf || fail 'could not read /etc/wsl.conf in WSL'; put $d.conf {conf} 644; ",
-            base64(KIRI_START.as_bytes()),
+            base64(HANGAR_START.as_bytes()),
             sh_quote(boot_command()),
             sh_quote(BOOT_AWK),
             sh_quote(boot_command()),
@@ -67,7 +67,7 @@ const BOOT_AWK: &str = "function key(l) { if (NR == 1) sub(/^\u{feff}/, \"\", l)
      END { flush(); if (!done) { if (NR) print \"\"; print \"[boot]\"; print want } }";
 
 /// Moving an engine older than this app over to this app's, at most once
-/// per run of kiri-win. After an update, Kiri Linux's boot command (or the
+/// per run of kiri-win. After an update, Hangar Linux's boot command (or the
 /// bridge) starts the engine in WSL before kiri-win can copy the new one in,
 /// so finding it answering says nothing about its version: that is asked
 /// once it answers. A restart that fails is not tried again in this run
@@ -157,7 +157,7 @@ pub fn wsl_text(bytes: &[u8]) -> String {
 }
 
 /// Parses `wsl.exe --list --quiet` output into user distros eligible for WSL
-/// integration, filtering out `kiri`, `engine_distro`, `docker-desktop`,
+/// integration, filtering out `hangar`, `engine_distro`, `docker-desktop`,
 /// `docker-desktop-data` (`docker-desktop*`), empty lines and BOMs.
 pub fn parse_wsl_distros(bytes: &[u8], engine_distro: Option<&str>) -> Vec<String> {
     let mut out = Vec::new();
@@ -167,7 +167,7 @@ pub fn parse_wsl_distros(bytes: &[u8], engine_distro: Option<&str>) -> Vec<Strin
             continue;
         }
         let lower = d.to_ascii_lowercase();
-        if lower == "kiri" || lower.starts_with("docker-desktop") {
+        if lower == "hangar" || lower.starts_with("docker-desktop") {
             continue;
         }
         if engine_distro.is_some_and(|e| d.eq_ignore_ascii_case(e)) {
@@ -188,7 +188,7 @@ pub fn parse_enabled_distros(bytes: &[u8]) -> Vec<String> {
     for item in arr.into_iter().flatten() {
         let Some(d) = item.as_str().map(str::trim) else { continue };
         if valid_distro_name(d)
-            && !d.eq_ignore_ascii_case("kiri")
+            && !d.eq_ignore_ascii_case("hangar")
             && !d.to_ascii_lowercase().starts_with("docker-desktop")
             && !out.iter().any(|x: &String| x.eq_ignore_ascii_case(d))
         {
@@ -203,7 +203,7 @@ pub fn encode_enabled_distros(distros: &[String]) -> Vec<u8> {
     serde_json::to_vec_pretty(&serde_json::json!({ "distros": distros })).unwrap_or_default()
 }
 
-/// Why Hangar's WSL 2 storage filesystem (`/` or `/var/lib/kiri`) is read-only.
+/// Why Hangar's WSL 2 storage filesystem (`/` or `/var/lib/hangar`) is read-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WslReadOnly {
     /// Linux ext4 aborted its journal (`errors=remount-ro`) and added `emergency_ro`.
@@ -276,10 +276,10 @@ fn mount_for_target(proc_mounts: &str, target: &str) -> Option<WslReadOnly> {
     best.and_then(|(_, kind)| kind)
 }
 
-/// Checks `/proc/mounts` text from Hangar's WSL distro for `/` or `/var/lib/kiri`
+/// Checks `/proc/mounts` text from Hangar's WSL distro for `/` or `/var/lib/hangar`
 /// mounted read-only (`ro` or ext4 `emergency_ro`, #768).
 pub fn parse_wsl_readonly_mounts(proc_mounts: &str) -> Option<WslReadOnly> {
-    match (mount_for_target(proc_mounts, "/"), mount_for_target(proc_mounts, "/var/lib/kiri")) {
+    match (mount_for_target(proc_mounts, "/"), mount_for_target(proc_mounts, "/var/lib/hangar")) {
         (Some(a), Some(b)) => Some(a.merge(b)),
         (Some(a), None) | (None, Some(a)) => Some(a),
         (None, None) => None,
@@ -296,7 +296,7 @@ pub fn wsl_readonly_message(kind: WslReadOnly, vhdx_path: Option<&Path>) -> Stri
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| r"<path>\ext4.vhdx".to_owned());
     format!(
-        "Kiri's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
+        "Hangar's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
          To recover: 1) run `wsl --shutdown` in PowerShell; \
          2) attach the disk bare with `wsl --mount \"{vhdx}\" --vhd --bare`; \
          3) from another Linux distro in WSL, find the device with `lsblk` and run `sudo e2fsck -f -y -D /dev/<disk>`, then `wsl --unmount`; \
@@ -304,8 +304,8 @@ pub fn wsl_readonly_message(kind: WslReadOnly, vhdx_path: Option<&Path>) -> Stri
     )
 }
 
-/// SHA-256 of `"kiri"`, used by the Docker CLI for `~/.docker/contexts/meta/<hash>/meta.json`.
-const KIRI_CONTEXT_HASH: &str = "c288b06224b0bc4af8a3d80f683a27a8fc72e45f901a7e6766109e2fc1d5c2b9";
+/// SHA-256 of `"hangar"`, used by the Docker CLI for `~/.docker/contexts/meta/<hash>/meta.json`.
+const HANGAR_CONTEXT_HASH: &str = "c288b06224b0bc4af8a3d80f683a27a8fc72e45f901a7e6766109e2fc1d5c2b9";
 
 const DEFAULT_USER_AWK: &str = "function k(s) { sub(/#.*/, \"\", s); gsub(/[[:space:]]/, \"\", s); return s } \
     substr(k($0), 1, 1) == \"[\" { u = tolower(k($0)) == \"[user]\"; next } \
@@ -316,19 +316,19 @@ const PASSWD_AWK: &str = "def != \"\" && $1 == def && $3 != 0 && $4 ~ /^[0-9]+$/
     $3 >= 1000 && $3 < 65534 && $4 ~ /^[0-9]+$/ && !ufirst { ufirst = $1 \":\" $3 \":\" $4 \":\" $6 } \
     END { if (!found) { if (u1000) print u1000; else if (ufirst) print ufirst } }";
 
-/// The script, run as root inside `distro`, that enables Kiri's WSL integration:
-/// 1. Mounts `distro`'s `/` onto `/mnt/wsl/kiri/roots/<distro>`.
+/// The script, run as root inside `distro`, that enables Hangar's WSL integration:
+/// 1. Mounts `distro`'s `/` onto `/mnt/wsl/hangar/roots/<distro>`.
 /// 2. Determines the socket GID (`docker` group GID if `docker` exists in
 ///    `/etc/group`, otherwise the default non-root user's primary GID in
 ///    `/etc/passwd`, so NixOS without `groupadd` works cleanly).
-/// 3. Links `/var/run/docker.sock -> /mnt/wsl/kiri/sockets/<distro>/docker.sock`
+/// 3. Links `/var/run/docker.sock -> /mnt/wsl/hangar/sockets/<distro>/docker.sock`
 ///    unless `/var/run/docker.sock` belongs to a running `dockerd` inside `distro`,
-///    and writes the `kiri` Docker context for the default user.
+///    and writes the `hangar` Docker context for the default user.
 /// 4. Prints the numeric GID on stdout.
 /// `root` is `""` in production and a stand-in directory in unit tests.
 pub fn wsl_enable_script(distro: &str, root: &str) -> String {
-    let bind_root = sh_quote(&format!("{root}/mnt/wsl/kiri/roots/{distro}"));
-    let sock_target = sh_quote(&format!("{root}/mnt/wsl/kiri/sockets/{distro}/docker.sock"));
+    let bind_root = sh_quote(&format!("{root}/mnt/wsl/hangar/roots/{distro}"));
+    let sock_target = sh_quote(&format!("{root}/mnt/wsl/hangar/sockets/{distro}/docker.sock"));
     let src_root = sh_quote(if root.is_empty() { "/" } else { root });
     let etc_group = sh_quote(&format!("{root}/etc/group"));
     let etc_passwd = sh_quote(&format!("{root}/etc/passwd"));
@@ -336,11 +336,11 @@ pub fn wsl_enable_script(distro: &str, root: &str) -> String {
     let var_run = sh_quote(&format!("{root}/var/run"));
     let host_prefix = sh_quote(root);
     let ctx_meta = serde_json::json!({
-        "Name": "kiri",
-        "Metadata": { "Description": "Kiri" },
+        "Name": "hangar",
+        "Metadata": { "Description": "Hangar" },
         "Endpoints": {
             "docker": {
-                "Host": format!("unix://{root}/mnt/wsl/kiri/sockets/{distro}/docker.sock"),
+                "Host": format!("unix://{root}/mnt/wsl/hangar/sockets/{distro}/docker.sock"),
                 "SkipTLSVerify": false
             }
         }
@@ -373,7 +373,7 @@ pub fn wsl_enable_script(distro: &str, root: &str) -> String {
          fi; \
          [ \"$busy\" = 0 ] && ln -sfn {sock_target} \"$vr/docker.sock\"; \
          if [ -n \"$uhome\" ] && [ -d {host_prefix}\"$uhome\" ]; then \
-           cdir={host_prefix}\"$uhome/.docker/contexts/meta/{KIRI_CONTEXT_HASH}\"; \
+           cdir={host_prefix}\"$uhome/.docker/contexts/meta/{HANGAR_CONTEXT_HASH}\"; \
            mkdir -p \"$cdir\" 2>/dev/null && printf %s {} | base64 -d >\"$cdir/meta.json\" 2>/dev/null; \
            [ -n \"$uuid\" ] && [ -n \"$ugid\" ] && chown -R \"$uuid:$ugid\" {host_prefix}\"$uhome/.docker\" 2>/dev/null || true; \
          fi; \
@@ -384,20 +384,20 @@ pub fn wsl_enable_script(distro: &str, root: &str) -> String {
     )
 }
 
-/// The script, run as root inside `distro`, that tears down Kiri's WSL
+/// The script, run as root inside `distro`, that tears down Hangar's WSL
 /// integration when `distro` is disabled: removes `/var/run/docker.sock` if it
-/// points into `/mnt/wsl/kiri/`, unmounts `/mnt/wsl/kiri/roots/<distro>`, and
-/// removes `/mnt/wsl/kiri/sockets/<distro>/docker.sock`.
+/// points into `/mnt/wsl/hangar/`, unmounts `/mnt/wsl/hangar/roots/<distro>`, and
+/// removes `/mnt/wsl/hangar/sockets/<distro>/docker.sock`.
 pub fn wsl_disable_script(distro: &str, root: &str) -> String {
-    let bind_root = sh_quote(&format!("{root}/mnt/wsl/kiri/roots/{distro}"));
-    let sock_dir = sh_quote(&format!("{root}/mnt/wsl/kiri/sockets/{distro}"));
+    let bind_root = sh_quote(&format!("{root}/mnt/wsl/hangar/roots/{distro}"));
+    let sock_dir = sh_quote(&format!("{root}/mnt/wsl/hangar/sockets/{distro}"));
     let var_run = sh_quote(&format!("{root}/var/run"));
     format!(
         "export PATH=\"$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin\"; \
          vr={var_run}; \
          if [ -L \"$vr/docker.sock\" ]; then \
            t=$(readlink \"$vr/docker.sock\" 2>/dev/null || true); \
-           case \"$t\" in */mnt/wsl/kiri/*) rm -f \"$vr/docker.sock\" ;; esac; \
+           case \"$t\" in */mnt/wsl/hangar/*) rm -f \"$vr/docker.sock\" ;; esac; \
          fi; \
          r={bind_root}; \
          if mountpoint -q \"$r\" 2>/dev/null || grep -Fqs \" $r \" /proc/mounts 2>/dev/null; then \
@@ -416,7 +416,7 @@ mod tests {
 
     /// The script, in sh, against a stand-in root and a `wslpath` that
     /// gives the path as is: it copies what differs, puts this version's
-    /// kiri-start and wsl.conf in, and the second run copies nothing.
+    /// hangar-start and wsl.conf in, and the second run copies nothing.
     #[test]
     fn sync_puts_the_engine_and_kiri_linux_files_in() {
         let dir = std::env::temp_dir().join(format!("kiri-wslsync-{}", std::process::id()));
@@ -425,12 +425,12 @@ mod tests {
         for d in [&from, &root.join("usr/local/bin"), &root.join("etc"), &tools] {
             std::fs::create_dir_all(d).unwrap();
         }
-        std::fs::write(from.join("kiri"), "new kiri").unwrap();
+        std::fs::write(from.join("hangar"), "new hangar").unwrap();
         std::fs::write(from.join("kiri-init"), "init").unwrap();
-        std::fs::write(root.join("usr/local/bin/kiri"), "old kiri").unwrap();
+        std::fs::write(root.join("usr/local/bin/hangar"), "old hangar").unwrap();
         std::fs::write(root.join("usr/local/bin/kiri-init"), "init").unwrap();
-        std::fs::write(root.join("usr/local/bin/kiri-start"), "old start").unwrap();
-        // An older Kiri Linux's, and a user's own line.
+        std::fs::write(root.join("usr/local/bin/hangar-start"), "old start").unwrap();
+        // An older Hangar Linux's, and a user's own line.
         std::fs::write(root.join("etc/wsl.conf"), "[boot]\nsystemd = false\n\n[user]\ndefault = root\n[automount]\noptions = metadata\n").unwrap();
         std::fs::write(tools.join("wslpath"), "#!/bin/sh\n[ \"$1\" = -a ] && shift\necho \"$1\"\n").unwrap();
         std::fs::set_permissions(tools.join("wslpath"), std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -441,13 +441,13 @@ mod tests {
         assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "copied");
         let read = |p: &str| std::fs::read_to_string(root.join(p)).unwrap();
-        assert_eq!(read("usr/local/bin/kiri"), "new kiri");
-        assert_eq!(read("usr/local/bin/kiri-start"), KIRI_START);
+        assert_eq!(read("usr/local/bin/hangar"), "new hangar");
+        assert_eq!(read("usr/local/bin/hangar-start"), HANGAR_START);
         let want = boot_command();
-        assert!(want.starts_with("command = /usr/local/bin/kiri-start"), "{want}");
+        assert!(want.starts_with("command = /usr/local/bin/hangar-start"), "{want}");
         assert_eq!(read("etc/wsl.conf"), format!("[boot]\nsystemd = false\n\n{want}\n[user]\ndefault = root\n[automount]\noptions = metadata\n"));
         let mode = |p: &str| std::fs::metadata(root.join(p)).unwrap().permissions().mode() & 0o777;
-        assert_eq!((mode("usr/local/bin/kiri"), mode("usr/local/bin/kiri-start"), mode("etc/wsl.conf")), (0o755, 0o755, 0o644));
+        assert_eq!((mode("usr/local/bin/hangar"), mode("usr/local/bin/hangar-start"), mode("etc/wsl.conf")), (0o755, 0o755, 0o644));
         // No temp file left behind.
         let left: Vec<_> = std::fs::read_dir(root.join("usr/local/bin")).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(left.len(), 3, "{left:?}");
@@ -456,11 +456,11 @@ mod tests {
         assert!(out.status.success());
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "");
         // Ubuntu's: the binaries only.
-        std::fs::write(from.join("kiri"), "newer kiri").unwrap();
-        std::fs::write(root.join("usr/local/bin/kiri-start"), "keep").unwrap();
+        std::fs::write(from.join("hangar"), "newer hangar").unwrap();
+        std::fs::write(root.join("usr/local/bin/hangar-start"), "keep").unwrap();
         let out = Command::new("sh").args(["-c", &sync_script(&from, &root.to_string_lossy(), false)]).env("PATH", &path).output().unwrap();
         assert!(out.status.success());
-        assert_eq!((read("usr/local/bin/kiri").as_str(), read("usr/local/bin/kiri-start").as_str()), ("newer kiri", "keep"));
+        assert_eq!((read("usr/local/bin/hangar").as_str(), read("usr/local/bin/hangar-start").as_str()), ("newer hangar", "keep"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -472,7 +472,7 @@ mod tests {
         for d in [&from, &root.join("usr/local/bin"), &root.join("etc"), &tools] {
             std::fs::create_dir_all(d).unwrap();
         }
-        std::fs::write(from.join("kiri"), "kiri").unwrap();
+        std::fs::write(from.join("hangar"), "hangar").unwrap();
         std::fs::write(from.join("kiri-init"), "init").unwrap();
         std::fs::write(tools.join("wslpath"), "#!/bin/sh\n[ \"$1\" = -a ] && shift\necho \"$1\"\n").unwrap();
         std::fs::set_permissions(tools.join("wslpath"), std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -530,8 +530,8 @@ mod tests {
         std::fs::set_permissions(format!("{tools}/base64"), std::fs::Permissions::from_mode(0o755)).unwrap();
         let out = Command::new("sh").args(["-c", &sync_script(&from, &root.to_string_lossy(), true)]).env("PATH", &path).output().unwrap();
         assert_eq!(out.status.code(), Some(1));
-        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "could not decode kiri-start in WSL");
-        assert!(!root.join("usr/local/bin/kiri-start").exists());
+        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "could not decode hangar-start in WSL");
+        assert!(!root.join("usr/local/bin/hangar-start").exists());
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
     }
 
@@ -539,13 +539,13 @@ mod tests {
     /// is Windows' quoting, not sh's.
     #[test]
     fn the_script_has_no_backslash() {
-        assert!(!KIRI_START.contains('\\'));
+        assert!(!HANGAR_START.contains('\\'));
         assert!(!sync_script(Path::new("C:/Users/x/AppData/Local/Hangar"), "", true).contains('\\'));
     }
 
     #[test]
     fn kiri_start_refuses_emergency_ro_with_clean_recovery_message() {
-        let dir = std::env::temp_dir().join(format!("kiri-start-ro-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-start-ro-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mounts = dir.join("mounts");
@@ -555,8 +555,8 @@ mod tests {
         )
         .unwrap();
         let out = Command::new("sh")
-            .args(["-c", KIRI_START])
-            .env("KIRI_PROC_MOUNTS", &mounts)
+            .args(["-c", HANGAR_START])
+            .env("HANGAR_PROC_MOUNTS", &mounts)
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(2));
@@ -629,7 +629,7 @@ mod tests {
     /// which would expand its `$` first.
     #[test]
     fn runs_sh_itself() {
-        assert_eq!(wsl_sh("kiri", "echo $$"), ["-d", "kiri", "-u", "root", "-e", "sh", "-c", "echo $$"]);
+        assert_eq!(wsl_sh("hangar", "echo $$"), ["-d", "hangar", "-u", "root", "-e", "sh", "-c", "echo $$"]);
     }
 
     #[test]
@@ -640,14 +640,14 @@ mod tests {
     #[test]
     fn parses_utf16le_wsl_list_and_filters_system_distros() {
         let utf16 = |s: &str| s.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
-        let raw = "\u{feff}kiri\r\nUbuntu\r\ndocker-desktop\r\ndocker-desktop-data\r\n\r\nNixOS\r\nDebian\r\nUbuntu\r\n";
+        let raw = "\u{feff}hangar\r\nUbuntu\r\ndocker-desktop\r\ndocker-desktop-data\r\n\r\nNixOS\r\nDebian\r\nUbuntu\r\n";
         assert_eq!(
-            parse_wsl_distros(&utf16(raw), Some("kiri")),
+            parse_wsl_distros(&utf16(raw), Some("hangar")),
             vec!["Ubuntu".to_owned(), "NixOS".to_owned(), "Debian".to_owned()]
         );
         // With explicit UTF-16LE BOM prefix and custom engine distro.
         let mut with_bom = vec![0xFF, 0xFE];
-        with_bom.extend_from_slice(&utf16("Ubuntu-26.04\nNixOS\ndocker-desktop\nkiri\n"));
+        with_bom.extend_from_slice(&utf16("Ubuntu-26.04\nNixOS\ndocker-desktop\nhangar\n"));
         assert_eq!(
             parse_wsl_distros(&with_bom, Some("Ubuntu-26.04")),
             vec!["NixOS".to_owned()]
@@ -707,7 +707,7 @@ mod tests {
         assert!(root.join("mnt/wsl/kiri/roots/NixOS").is_dir());
         let link = std::fs::read_link(root.join("var/run/docker.sock")).unwrap();
         assert_eq!(link, root.join("mnt/wsl/kiri/sockets/NixOS/docker.sock"));
-        assert!(root.join("home/alice/.docker/contexts/meta").join(KIRI_CONTEXT_HASH).join("meta.json").is_file());
+        assert!(root.join("home/alice/.docker/contexts/meta").join(HANGAR_CONTEXT_HASH).join("meta.json").is_file());
 
         // 2. Distro with `docker` group in /etc/group: uses `docker` group GID (131).
         std::fs::write(root.join("etc/group"), "root:x:0:\nusers:x:100:\ndocker:x:131:alice\n").unwrap();
@@ -755,10 +755,10 @@ mod ro_tests {
         let emergency = "/dev/sdd / ext4 rw,relatime,discard,errors=remount-ro,data=ordered,emergency_ro 0 0\n";
         assert_eq!(parse_wsl_readonly_mounts(emergency), Some(WslReadOnly::EmergencyRo));
 
-        let separate_ro = "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /var/lib/kiri ext4 ro,relatime 0 0\n";
+        let separate_ro = "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /var/lib/hangar ext4 ro,relatime 0 0\n";
         assert_eq!(parse_wsl_readonly_mounts(separate_ro), Some(WslReadOnly::ReadOnly));
 
-        let overmounted_rw = "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /var/lib/kiri ext4 ro,relatime 0 0\n/dev/sdb1 /var/lib/kiri ext4 rw,relatime 0 0\n";
+        let overmounted_rw = "/dev/sda1 / ext4 rw,relatime 0 0\n/dev/sdb1 /var/lib/hangar ext4 ro,relatime 0 0\n/dev/sdb1 /var/lib/hangar ext4 rw,relatime 0 0\n";
         assert_eq!(parse_wsl_readonly_mounts(overmounted_rw), None);
 
         let msg = wsl_readonly_message(WslReadOnly::EmergencyRo, Some(Path::new(r"D:\KiriData\ext4.vhdx")));

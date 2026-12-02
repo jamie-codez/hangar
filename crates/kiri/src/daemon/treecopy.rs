@@ -1,4 +1,4 @@
-//! Copying Kiri's data folder to another place (Settings → Storage).
+//! Copying Hangar's data folder to another place (Settings → Storage).
 //!
 //! `std::fs::copy` writes a sparse file out whole when it crosses volumes:
 //! the VM's 64 GiB `data.img`, of which a few GB hold data, would take all
@@ -288,7 +288,7 @@ fn copy_xattrs(src: &Path, dst: &Path) -> io::Result<()> {
 }
 
 /// A Mac's data folder needs none: Finder's and the quarantine's own
-/// attributes aren't Kiri's.
+/// attributes aren't Hangar's.
 #[cfg(not(target_os = "linux"))]
 fn copy_xattrs(_src: &Path, _dst: &Path) -> io::Result<()> {
     Ok(())
@@ -387,7 +387,7 @@ pub fn existing_ancestor(path: &Path) -> Option<&Path> {
 }
 
 /// The filesystem's name: `apfs`, `msdos`, `exfat` (macOS's names), or on
-/// Linux the name of its magic number when it is one Kiri knows.
+/// Linux the name of its magic number when it is one Hangar knows.
 pub fn fs_name(path: &Path) -> io::Result<String> {
     let c = c_path(path)?;
     // SAFETY: statfs is plain data, filled in by the call.
@@ -425,7 +425,7 @@ fn linux_fs_name(magic: u64) -> String {
     }
 }
 
-/// FAT and exFAT can't hold Kiri's data: no sparse files (the VM's disk
+/// FAT and exFAT can't hold Hangar's data: no sparse files (the VM's disk
 /// would take its whole 64 GiB, and FAT32 stops at 4 GiB a file), no owners
 /// or permissions, no links.
 pub fn refused_fs(name: &str) -> bool {
@@ -449,13 +449,13 @@ pub fn device(path: &Path) -> io::Result<u64> {
     Ok(fs::metadata(path)?.dev())
 }
 
-/// Writes a file into `dir`, syncs it and removes it: whether Kiri can
+/// Writes a file into `dir`, syncs it and removes it: whether Hangar can
 /// really write there (a read-only volume, or one this user may not write).
 pub fn probe_writable(dir: &Path) -> io::Result<()> {
-    let probe = dir.join(format!(".kiri-probe-{}", std::process::id()));
+    let probe = dir.join(format!(".hangar-probe-{}", std::process::id()));
     let result = (|| {
         let f = OpenOptions::new().write(true).create_new(true).open(&probe)?;
-        f.write_all_at(b"kiri", 0)?;
+        f.write_all_at(b"hangar", 0)?;
         f.sync_all()
     })();
     let _ = fs::remove_file(&probe);
@@ -537,17 +537,17 @@ mod tests {
         fs::set_permissions(src.join("vm/mac"), fs::Permissions::from_mode(0o640)).unwrap();
         fs::hard_link(src.join("images.json"), src.join("images.link")).unwrap();
         std::os::unix::fs::symlink("images.json", src.join("current")).unwrap();
-        fs::create_dir_all(src.join(".kiri-moving")).unwrap();
+        fs::create_dir_all(src.join(".hangar-moving")).unwrap();
         let dst = d.join("dst");
-        copy_tree(&src, &dst, &[".kiri-moving"], &mut none).unwrap();
+        copy_tree(&src, &dst, &[".hangar-moving"], &mut none).unwrap();
         assert_eq!(fs::read(dst.join("blobs/sha256").join(&hex)).unwrap(), b"layer");
         assert_eq!(fs::metadata(dst.join("vm/mac")).unwrap().permissions().mode() & 0o777, 0o640);
         assert_eq!(fs::metadata(dst.join("images.json")).unwrap().ino(), fs::metadata(dst.join("images.link")).unwrap().ino());
         assert_eq!(fs::read_link(dst.join("current")).unwrap(), Path::new("images.json"));
-        assert!(!dst.join(".kiri-moving").exists());
-        verify_tree(&src, &dst, &[".kiri-moving"], &mut none).unwrap();
+        assert!(!dst.join(".hangar-moving").exists());
+        verify_tree(&src, &dst, &[".hangar-moving"], &mut none).unwrap();
         fs::write(dst.join("blobs/sha256").join(&hex), b"LAYER").unwrap();
-        assert!(verify_tree(&src, &dst, &[".kiri-moving"], &mut none).unwrap_err().to_string().contains("digest"));
+        assert!(verify_tree(&src, &dst, &[".hangar-moving"], &mut none).unwrap_err().to_string().contains("digest"));
         let _ = fs::remove_dir_all(&d);
     }
 

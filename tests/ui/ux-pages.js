@@ -7,11 +7,11 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
 const sendOf = (type, action) => sent.filter((x) => x.type === type && (action === undefined || x.action === action));
 const web = { Id: "a1", Names: ["/web"], Image: "nginx:alpine", State: "running", Status: "Up 2 hours", Created: Date.now() / 1000 - 7200, Labels: {}, Ports: [],
   NetworkSettings: { Networks: { bridge: { IPAddress: "172.17.0.2", Gateway: "172.17.0.1" }, lab: { IPAddress: "10.10.0.2", Gateway: "10.10.0.1" } } } };
-kiri.on({ type: "lists", containers: [web, ...ui.containers.filter((c) => c.Id !== "a1")], images: [], volumes: [], networks: [
+hangar.on({ type: "lists", containers: [web, ...ui.containers.filter((c) => c.Id !== "a1")], images: [], volumes: [], networks: [
   { Id: "n0", Name: "bridge", Driver: "bridge" }, { Id: "n1", Name: "lab", Driver: "bridge" }, { Id: "n2", Name: "dmz", Driver: "bridge" }] });
 const labNets = { type: "lab", ok: true, action: "list", networks: [{ name: "lab", kind: "vlan", vlan: "100", parent: "eth0", subnet: "10.10.0.0/24", gateway: "10.10.0.1", dhcp: true, containers: 1 }],
   devices: [{ name: "edge", container: "d1", template: "router", state: "running", status: "Up", networks: ["lab"] }] };
-kiri.on(labNets);
+hangar.on(labNets);
 
 t("the overview shows a card for each part of Hangar, and Open goes there", () => {
   show("overview");
@@ -27,7 +27,7 @@ t("a network opens its own page: its containers and devices, with add and remove
 });
 t("adding a container to the network sends the connect, with its address", () => {
   sent.length = 0;
-  kiri.on({ type: "lists", containers: [web, { ...web, Id: "x9", Names: ["/api"], NetworkSettings: { Networks: { bridge: {} } } }], images: [], volumes: [], networks: [{ Id: "n0", Name: "bridge", Driver: "bridge" }, { Id: "n1", Name: "lab", Driver: "bridge" }, { Id: "n2", Name: "dmz", Driver: "bridge" }] });
+  hangar.on({ type: "lists", containers: [web, { ...web, Id: "x9", Names: ["/api"], NetworkSettings: { Networks: { bridge: {} } } }], images: [], volumes: [], networks: [{ Id: "n0", Name: "bridge", Driver: "bridge" }, { Id: "n1", Name: "lab", Driver: "bridge" }, { Id: "n2", Name: "dmz", Driver: "bridge" }] });
   document.querySelector("#vnet-add-c").value = "x9";
   document.querySelector("#vnet-add-ip").value = "10.10.0.9";
   document.querySelector("[data-vnet-add]").click();
@@ -49,8 +49,8 @@ t("a container's Networks tab lists its networks, and can add it to another", ()
   eq(sendOf("lab", "disconnect").map((x) => [x.value.net, x.value.container]), [["lab", "a1"]], "removed from lab");
 });
 t("the Workspace keeps files, opens one, saves it, and runs its action", () => {
-  kiri.on({ type: "workspace", action: "list", ok: true, files: [{ name: "compose.yaml" }, { name: "main.tf" }] });
-  kiri.on({ type: "workspace", action: "read", ok: true, name: "compose.yaml", text: "services:\n  web:\n    image: nginx\n" });
+  hangar.on({ type: "workspace", action: "list", ok: true, files: [{ name: "compose.yaml" }, { name: "main.tf" }] });
+  hangar.on({ type: "workspace", action: "read", ok: true, name: "compose.yaml", text: "services:\n  web:\n    image: nginx\n" });
   show("workspace");
   eq([...document.querySelectorAll(".ws-file span")].map((s) => s.textContent), ["compose.yaml", "main.tf"], "files");
   eq(document.querySelector("#ws-text").value.includes("nginx"), true, "opened");

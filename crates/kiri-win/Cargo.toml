@@ -1,10 +1,14 @@
 [package]
 name = "kiri-win"
-description = "Kiri's Windows side: the Docker API on a named pipe, carried into WSL2, and Kiri's window"
+description = "Hangar's Windows side: the Docker API on a named pipe, carried into WSL2, and Hangar's window"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[[bin]]
+name = "hangar-win"
+path = "src/main.rs"
 
 [target.'cfg(windows)'.dependencies]
 serde = { version = "1", features = ["derive"] }

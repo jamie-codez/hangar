@@ -52,7 +52,7 @@ static LISTED: std::sync::LazyLock<std::sync::Mutex<std::time::Instant>> = std::
 #[derive(Debug, Clone)]
 pub(crate) enum Cmd {
     Start,
-    /// Kiri came up: the window opened, or the hidden launch at login.
+    /// Hangar came up: the window opened, or the hidden launch at login.
     /// Start, except that an engine the person stopped stays stopped.
     Launch,
     Stop,
@@ -106,10 +106,10 @@ pub(crate) fn send(cmd: Cmd) {
 }
 
 fn env() -> Env {
-    ENV.lock().unwrap_or_else(PoisonError::into_inner).clone().unwrap_or(Env { distro: None, pipe: r"\\.\pipe\kiri".into() })
+    ENV.lock().unwrap_or_else(PoisonError::into_inner).clone().unwrap_or(Env { distro: None, pipe: r"\\.\pipe\hangar".into() })
 }
 
-/// The WSL distro Kiri's engine runs in, when not the default one: the
+/// The WSL distro Hangar's engine runs in, when not the default one: the
 /// one named at start, or the one setup has just made (a first run starts
 /// with none, and setup's distro was otherwise left to WSL's default).
 pub(crate) fn distro() -> Option<String> {
@@ -126,7 +126,7 @@ pub fn start(e: Env) {
 
 /// Delivers one JSON event to the page. Callable from any thread.
 pub fn emit(json: String) {
-    Handle.eval(format!("window.kiri && kiri.on({json})"));
+    Handle.eval(format!("window.hangar && hangar.on({json})"));
 }
 
 /// The window let go of its page (app.rs, Ui::close): the terminals, the
@@ -151,11 +151,11 @@ fn state(name: &str, error: Option<&str>) -> String {
     .to_string()
 }
 
-/// Terminates Kiri's dedicated WSL distro (`kiri`) so `vmmemWSL` releases RAM
+/// Terminates Hangar's dedicated WSL distro (`hangar`) so `vmmemWSL` releases RAM
 /// when no other WSL distro is running. Never terminates a shared user distro
 /// (e.g. Ubuntu), which would kill unrelated WSL shells.
 fn terminate_kiri_distro() {
-    if let Some(d) = crate::refuse::terminate_target(distro().as_deref(), crate::setup::KIRI_DISTRO) {
+    if let Some(d) = crate::refuse::terminate_target(distro().as_deref(), crate::setup::HANGAR_DISTRO) {
         crate::serve::log(&format!("engine: terminating WSL distro {d}"));
         let mut cmd = crate::win::tool("wsl.exe");
         std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
@@ -188,8 +188,8 @@ fn emit_stopped(zero_vm: bool) {
     Handle.set_menu(Menu { vm: "Stopped".into(), running: Vec::new() });
 }
 
-/// Called after an external `POST /kiri/wake` (for example `kiri start` from
-/// the CLI) wakes Kiri through the named pipe while `kiri-win` was stopped.
+/// Called after an external `POST /hangar/wake` (for example `hangar start` from
+/// the CLI) wakes Hangar through the named pipe while `kiri-win` was stopped.
 pub(crate) fn on_external_wake() {
     std::thread::spawn(|| send_windows_roots(true));
     std::thread::spawn(send_windows_proxy);
@@ -200,10 +200,10 @@ pub(crate) fn on_external_wake() {
     send(Cmd::Refresh);
 }
 
-/// Called after an external `POST /kiri/stop` (`kiri engine stop`) stops the
+/// Called after an external `POST /hangar/stop` (`hangar engine stop`) stops the
 /// WSL daemon through the named pipe: marks `kiri-win` stopped immediately so
 /// subsequent pipe/status checks see the stopped gate without a race, then
-/// tells the engine thread to tear down bridges/relays, terminate Kiri's
+/// tells the engine thread to tear down bridges/relays, terminate Hangar's
 /// dedicated WSL distro, and update the window and tray (#983).
 pub(crate) fn on_external_stop() {
     crate::serve::set_stopped(true);
@@ -232,14 +232,14 @@ fn engine(rx: &Receiver<Cmd>, tx: Sender<Cmd>) {
             Ok(Cmd::Launch) => bring_up(true),
             // Stop means off: every container stopped, the engine off until
             // Start (nothing wakes it meanwhile), this window's shares closed,
-            // and Kiri's dedicated WSL distro terminated so vmmemWSL frees RAM.
+            // and Hangar's dedicated WSL distro terminated so vmmemWSL frees RAM.
             Ok(Cmd::Stop) => {
                 emit(state("stopping", None));
                 sharing::close_all();
                 if !crate::serve::is_stopped() {
-                    let stopped = match expect_ok(client::request("POST", "/kiri/stop", None)) {
+                    let stopped = match expect_ok(client::request("POST", "/hangar/stop", None)) {
                         // An engine older than Stop: its sleep.
-                        Err(e) if e.to_string().contains("404") => expect_ok(client::request("POST", "/kiri/sleep", None)),
+                        Err(e) if e.to_string().contains("404") => expect_ok(client::request("POST", "/hangar/sleep", None)),
                         r => r,
                     };
                     if let Err(e) = stopped {
@@ -419,7 +419,7 @@ fn bring_up(launch: bool) {
     }
 }
 
-/// Whether bringing Kiri up wakes the engine: Start always does, a launch
+/// Whether bringing Hangar up wakes the engine: Start always does, a launch
 /// only when the engine said it was not stopped. Not knowing (its /info
 /// did not answer: an engine just started, or a wsl.exe slow after Windows
 /// woke) is no reason to wake it: that ended a person's Stop. A docker
@@ -428,7 +428,7 @@ fn wakes(launch: bool, stopped: Option<bool>) -> bool {
     !launch || stopped == Some(false)
 }
 
-/// Whether Kiri was stopped (Stop in the window or the tray): then it stays
+/// Whether Hangar was stopped (Stop in the window or the tray): then it stays
 /// off until Start. None when the engine's /info did not answer.
 fn stopped() -> Option<bool> {
     client::get_background("/info").ok().map(|i| i["KiriStopped"] == true)
@@ -436,13 +436,13 @@ fn stopped() -> Option<bool> {
 
 /// The daemon's wake; a Linux host has no VM to wake, which is fine.
 fn wake() -> io::Result<()> {
-    let r = client::request("POST", "/kiri/wake", None)?;
+    let r = client::request("POST", "/hangar/wake", None)?;
     if r.ok() || r.status == 404 { Ok(()) } else { Err(io::Error::other(r.error())) }
 }
 
 /// Makes sure the daemon answers, as this app's version: Ubuntu uses the
-/// `kiri` systemd service; the small Kiri Linux distro starts
-/// /usr/local/bin/kiri-start instead. An engine that answers on another
+/// `hangar` systemd service; the small Hangar Linux distro starts
+/// /usr/local/bin/hangar-start instead. An engine that answers on another
 /// version (started by the boot command or the bridge before an update's
 /// engine was copied in) is restarted on this one, once per run, on a
 /// thread of its own: this returns as soon as the engine answers.
@@ -456,7 +456,7 @@ pub(crate) fn ensure_daemon() -> io::Result<()> {
     Ok(())
 }
 
-/// Checks `/proc/mounts` inside `distro` for a read-only `/` or `/var/lib/kiri`
+/// Checks `/proc/mounts` inside `distro` for a read-only `/` or `/var/lib/hangar`
 /// (`ro` or ext4 `emergency_ro`, #768) and formats recovery steps naming the
 /// configured `ext4.vhdx` path.
 pub(crate) fn probe_wsl_readonly(distro: Option<&str>) -> Option<String> {
@@ -498,7 +498,7 @@ fn start_daemon() -> io::Result<()> {
     }
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
     // Each killed after WSL_LIMIT: a wsl.exe right after Windows wakes can hang.
-    let started = crate::update::output_within(cmd.args(["-u", "root", "--", "systemctl", "start", "kiri"]), crate::update::WSL_LIMIT);
+    let started = crate::update::output_within(cmd.args(["-u", "root", "--", "systemctl", "start", "hangar"]), crate::update::WSL_LIMIT);
     let mut fatal_exit = false;
     let mut start_err = None;
     if !started.is_ok_and(|o| o.status.success()) {
@@ -507,7 +507,7 @@ fn start_daemon() -> io::Result<()> {
             cmd.args(["-d", d]);
         }
         std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
-        if let Ok(out) = crate::update::output_within(cmd.args(["-u", "root", "--", "/usr/local/bin/kiri-start"]), crate::update::WSL_LIMIT)
+        if let Ok(out) = crate::update::output_within(cmd.args(["-u", "root", "--", "/usr/local/bin/hangar-start"]), crate::update::WSL_LIMIT)
             && !out.status.success()
         {
             fatal_exit = out.status.code() == Some(2);
@@ -525,20 +525,20 @@ fn start_daemon() -> io::Result<()> {
     if let Some(err) = start_err {
         return Err(io::Error::other(format!("Hangar's engine did not start in WSL: {err}")));
     }
-    Err(io::Error::other("Kiri's engine did not start in WSL: run contrib\\windows\\kiri.ps1 to install it"))
+    Err(io::Error::other("Hangar's engine did not start in WSL: run contrib\\windows\\hangar.ps1 to install it"))
 }
 
-/// `docker build` through Kiri, as on the Mac: BuildKit in a Kiri container
-/// (buildx's docker-container driver), loading what it builds into Kiri.
+/// `docker build` through Hangar, as on the Mac: BuildKit in a Hangar container
+/// (buildx's docker-container driver), loading what it builds into Hangar.
 /// That container is the daemon's managed builder, made when buildx first
 /// looks for it and stopped when idle (crates/kiri/src/daemon/builder.rs);
 /// without buildx the CLI's classic POST /build uses the same BuildKit.
-/// kiri.ps1 makes it the builder `docker build` uses (BUILDX_BUILDER) when
-/// Kiri is the only engine; beside Docker Desktop, `buildx use` makes it the
-/// one for the `kiri` context, and `buildx install` makes plain `docker
+/// hangar.ps1 makes it the builder `docker build` uses (BUILDX_BUILDER) when
+/// Hangar is the only engine; beside Docker Desktop, `buildx use` makes it the
+/// one for the `hangar` context, and `buildx install` makes plain `docker
 /// build` use it, as on the Mac (crates/kiri/src/setup.rs `builder`), or
 /// it builds with buildx's fallback for the context, which never loads the
-/// image into Kiri. Needs the `kiri` context, which kiri.ps1 makes.
+/// image into Hangar. Needs the `hangar` context, which hangar.ps1 makes.
 fn ensure_builder() {
     const BUILDER: &str = "kiri-build";
     let docker = crate::detail::docker_cli();
@@ -547,16 +547,16 @@ fn ensure_builder() {
         std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
         cmd.args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
     };
-    if !run(&["context", "inspect", "kiri"]) || !run(&["buildx", "version"]) {
+    if !run(&["context", "inspect", "hangar"]) || !run(&["buildx", "version"]) {
         return;
     }
-    if !run(&["buildx", "inspect", BUILDER]) && !run(&["buildx", "create", "--name", BUILDER, "--driver", "docker-container", "--driver-opt", "default-load=true", "kiri"]) {
+    if !run(&["buildx", "inspect", BUILDER]) && !run(&["buildx", "create", "--name", BUILDER, "--driver", "docker-container", "--driver-opt", "default-load=true", "hangar"]) {
         crate::serve::log("docker buildx create failed");
         return;
     }
-    // `--default`: kept per context, so it stays the builder for `kiri`
+    // `--default`: kept per context, so it stays the builder for `hangar`
     // whatever another context selects later.
-    if !run(&["--context", "kiri", "buildx", "use", "--default", BUILDER]) || !run(&["buildx", "install"]) {
+    if !run(&["--context", "hangar", "buildx", "use", "--default", BUILDER]) || !run(&["buildx", "install"]) {
         crate::serve::log("docker buildx use or install failed");
     }
 }
@@ -869,7 +869,7 @@ fn host_ports(info: &Value, with_inner: bool) -> Vec<String> {
 }
 
 fn set_ports(id: &str, ports: Value) -> io::Result<()> {
-    expect_ok(client::request("POST", &format!("/kiri/containers/{id}/ports"), Some(&json!({"ports": ports}))))?;
+    expect_ok(client::request("POST", &format!("/hangar/containers/{id}/ports"), Some(&json!({"ports": ports}))))?;
     crate::ports::sync_now();
     let now = host_ports(&client::get(&format!("/containers/{id}/json"))?, true);
     emit(notice("ok", &if now.is_empty() { tr("Ports removed") } else { trf("Ports saved: {ports}", &[("ports", &now.join(", "))]) }));
@@ -879,7 +879,7 @@ fn set_ports(id: &str, ports: Value) -> io::Result<()> {
 /// A container's environment, as the Mac's: the engine restarts it with the
 /// new one if it was running, or starts it with it if it had stopped.
 fn set_env(id: &str, env: Vec<String>) -> io::Result<()> {
-    let r = client::request("POST", &format!("/kiri/containers/{id}/env"), Some(&json!({"env": env})))?;
+    let r = client::request("POST", &format!("/hangar/containers/{id}/env"), Some(&json!({"env": env})))?;
     if r.status == 404 && !r.error().contains("No such container") {
         return Err(io::Error::other("This engine can't change a container's environment yet: update Hangar's engine in WSL and try again."));
     }
@@ -972,7 +972,7 @@ fn emit_docker_state_if_changed() {
     }
 }
 
-/// Ensures Kiri's `cliPluginsExtraDirs` and `kiri` context in
+/// Ensures Hangar's `cliPluginsExtraDirs` and `hangar` context in
 /// `%USERPROFILE%\.docker`, repairing `config.json` if another engine's
 /// uninstaller (such as Docker Desktop's) removed it (#984).
 pub fn heal_docker_config(pipe: &str) {
@@ -1006,7 +1006,7 @@ pub fn heal_docker_config(pipe: &str) {
     }
 }
 
-/// Ensures the `kiri` context exists and is plain `docker`'s current context,
+/// Ensures the `hangar` context exists and is plain `docker`'s current context,
 /// keeping logins, credential helpers and plugin folders untouched (#369).
 pub fn use_kiri_context() -> io::Result<()> {
     let dir = crate::dockerctx::docker_dir().ok_or_else(|| io::Error::other("USERPROFILE is not set"))?;
@@ -1014,7 +1014,7 @@ pub fn use_kiri_context() -> io::Result<()> {
     crate::dockerctx::use_ours(&dir, &context_meta(&dir, ours), ours, "Hangar (WSL2)", &npipe_host(&crate::client::pipe()))
 }
 
-/// The docker CLI on Kiri's context, without a console window, for Compose
+/// The docker CLI on Hangar's context, without a console window, for Compose
 /// in the window.
 fn compose_cli() -> io::Result<std::process::Command> {
     let mut cmd = crate::win::tool(&crate::detail::docker_cli());
@@ -1023,7 +1023,7 @@ fn compose_cli() -> io::Result<std::process::Command> {
     Ok(cmd)
 }
 
-/// The compose files opened in the window: %LOCALAPPDATA%\Kiri\compose.json.
+/// The compose files opened in the window: %LOCALAPPDATA%\Hangar\compose.json.
 fn compose_store() -> Option<std::path::PathBuf> {
     prefs_path().map(|p| p.with_file_name("compose.json"))
 }
@@ -1037,11 +1037,11 @@ fn builds_event() -> String {
 }
 
 /// Which builder docker build uses, as chosen (crate::buildwith). An older
-/// Kiri named its builder in the user's BUILDX_BUILDER, which sent every
-/// build to Kiri whatever docker used: that goes, as Kiri's.
+/// Hangar named its builder in the user's BUILDX_BUILDER, which sent every
+/// build to Hangar whatever docker used: that goes, as Hangar's.
 fn build_with() {
     // The user's own value (HKCU\Environment) goes only if it is still
-    // Kiri's. By reg.exe, not a PowerShell -Command: kiri-win runs no
+    // Hangar's. By reg.exe, not a PowerShell -Command: kiri-win runs no
     // script text it carries (crate::win says why).
     if std::env::var("BUILDX_BUILDER").is_ok_and(|b| b == crate::builds::BUILDER.get()) {
         let reg = |args: &[&str]| {
@@ -1064,7 +1064,7 @@ fn build_with() {
     }
 }
 
-/// Which engine plain `docker` uses: Kiri (made first if missing), "default",
+/// Which engine plain `docker` uses: Hangar (made first if missing), "default",
 /// or another context that exists, keeping logins and plugin folders.
 fn use_context(name: &str) {
     let result = (|| -> io::Result<()> {
@@ -1076,21 +1076,21 @@ fn use_context(name: &str) {
     emit(json!({"type": "usedcontext", "name": name, "error": result.as_ref().err().map(|e| e.to_string())}).to_string());
 }
 
-/// Which names containers answer at: <name>.kiri.local once its DNS rule
-/// is in (crate::dns), else <name>.kiri.localhost, which Windows' browsers
-/// resolve to this machine with no setup. HTTPS with Kiri's certificate is
+/// Which names containers answer at: <name>.hangar.local once its DNS rule
+/// is in (crate::dns), else <name>.hangar.localhost, which Windows' browsers
+/// resolve to this machine with no setup. HTTPS with Hangar's certificate is
 /// the Mac's only.
 fn domains_event() -> String {
     // The rule alone is not enough: nothing answers if port 53 was taken.
     let on = crate::dns::installed() && crate::dns::serving();
-    json!({"type": "domains", "on": on, "suffix": if on { "kiri.local" } else { "kiri.localhost" }, "https": false}).to_string()
+    json!({"type": "domains", "on": on, "suffix": if on { "hangar.local" } else { "hangar.localhost" }, "https": false}).to_string()
 }
 
 /// Settings → Domains, or the welcome: adds or removes the DNS rule.
 fn domains(on: bool) {
     let _ = std::thread::Builder::new().name("kiri-domains".into()).spawn(move || {
         if on && !crate::dns::serving() {
-            emit(notice("error", &tr("Another program holds 127.0.0.1:53, so Hangar cannot answer for <name>.kiri.local; containers stay at <name>.kiri.localhost")));
+            emit(notice("error", &tr("Another program holds 127.0.0.1:53, so Hangar cannot answer for <name>.hangar.local; containers stay at <name>.hangar.localhost")));
             emit(domains_event());
             return;
         }
@@ -1098,8 +1098,8 @@ fn domains(on: bool) {
             // Saying no to Windows' prompt is a choice, not an error.
             Err(e) if e.to_string().contains("canceled") => {}
             Err(e) => emit(notice("error", &trf("Could not change container names: {error}", &[("error", &e)]))),
-            Ok(()) if on => emit(notice("ok", &tr("Containers now answer at <name>.kiri.local"))),
-            Ok(()) => emit(notice("ok", &tr("Containers answer at <name>.kiri.localhost"))),
+            Ok(()) if on => emit(notice("ok", &tr("Containers now answer at <name>.hangar.local"))),
+            Ok(()) => emit(notice("ok", &tr("Containers answer at <name>.hangar.localhost"))),
         }
         emit(domains_event());
         send(Cmd::Refresh);
@@ -1118,7 +1118,7 @@ pub(crate) fn clipboard(text: &str) -> io::Result<()> {
     if status.success() { Ok(()) } else { Err(io::Error::other("clip.exe failed")) }
 }
 
-/// Kiri opening for the first time on this account: no settings were saved
+/// Hangar opening for the first time on this account: no settings were saved
 /// before this run. Worked out on the first read, before anything is saved.
 pub(crate) fn fresh() -> bool {
     static FRESH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -1134,12 +1134,12 @@ fn ask_language() {
     }
 }
 
-/// The window's settings, in %LOCALAPPDATA%\Kiri\ui.json.
+/// The window's settings, in %LOCALAPPDATA%\Hangar\ui.json.
 fn prefs_path() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Kiri").join("ui.json"))
+    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Hangar").join("ui.json"))
 }
 
-/// The settings, with the defaults for what the person hasn't picked: Kiri
+/// The settings, with the defaults for what the person hasn't picked: Hangar
 /// starts dark until Settings → Appearance says otherwise.
 pub fn prefs() -> Value {
     fresh();
@@ -1160,12 +1160,12 @@ pub fn prefs() -> Value {
     p
 }
 
-/// Stops running containers and terminates Kiri's WSL distro when quitting
+/// Stops running containers and terminates Hangar's WSL distro when quitting
 /// with "Stop the engine when Hangar quits" on.
 pub fn stop() {
     sharing::close_all();
-    let _ = match expect_ok(client::request("POST", "/kiri/stop", None)) {
-        Err(e) if e.to_string().contains("404") => expect_ok(client::request("POST", "/kiri/sleep", None)),
+    let _ = match expect_ok(client::request("POST", "/hangar/stop", None)) {
+        Err(e) if e.to_string().contains("404") => expect_ok(client::request("POST", "/hangar/sleep", None)),
         r => r,
     };
     if let Some(d) = distro() {
@@ -1190,7 +1190,7 @@ fn set_pref(name: &str, value: Value) {
     if name == "watchBindMounts" {
         let on = value.as_bool().unwrap_or(false);
         if crate::watch::save_enabled(on).is_err() {
-            emit(notice("error", &trf("Could not save the setting to {path}", &[("path", &"%LOCALAPPDATA%\\Kiri\\settings.json")])));
+            emit(notice("error", &trf("Could not save the setting to {path}", &[("path", &"%LOCALAPPDATA%\\Hangar\\settings.json")])));
             emit(json!({"type": "prefs", "prefs": prefs()}).to_string());
             return;
         }
@@ -1207,11 +1207,11 @@ fn set_pref(name: &str, value: Value) {
     let tmp = path.with_extension("json.tmp");
     let saved = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&tmp, p.to_string())).and_then(|()| std::fs::rename(&tmp, &path));
     if saved.is_err() {
-        emit(notice("error", &trf("Could not save the setting to {path}", &[("path", &"%LOCALAPPDATA%\\Kiri\\ui.json")])));
+        emit(notice("error", &trf("Could not save the setting to {path}", &[("path", &"%LOCALAPPDATA%\\Hangar\\ui.json")])));
     }
 }
 
-/// A page link: only Kiri's own addresses, as on the Mac.
+/// A page link: only Hangar's own addresses, as on the Mac.
 fn allowed_url(url: &str) -> bool {
     if matches!(
         url,
@@ -1247,7 +1247,7 @@ fn allowed_url(url: &str) -> bool {
         return false;
     }
     let host = authority.split(':').next().unwrap_or("");
-    host == "localhost" || host.ends_with(".kiri.localhost") || host.ends_with(".kiri.local")
+    host == "localhost" || host.ends_with(".hangar.localhost") || host.ends_with(".hangar.local")
 }
 
 #[cfg(test)]
@@ -1276,7 +1276,7 @@ mod tests {
         assert!(expect_done(Err(std::io::Error::other("no engine"))).is_err());
     }
 
-    /// Only Start ends a Stop: Kiri coming up (the window, or hidden at
+    /// Only Start ends a Stop: Hangar coming up (the window, or hidden at
     /// login) starts the engine unless the person stopped it.
     #[test]
     fn a_launch_does_not_undo_a_stop() {
@@ -1303,8 +1303,8 @@ mod tests {
     #[test]
     fn only_kiris_own_urls_open() {
         assert!(allowed_url("http://localhost:8080/app"));
-        assert!(allowed_url("https://web.kiri.localhost/"));
-        assert!(allowed_url("http://api.kiri.local"));
+        assert!(allowed_url("https://web.hangar.localhost/"));
+        assert!(allowed_url("http://api.hangar.local"));
         assert!(allowed_url("https://runkiri.com"));
         assert!(allowed_url("https://runkiri.com/releases/"));
         assert!(allowed_url("https://runkiri.com/share/notice"));
@@ -1320,8 +1320,8 @@ mod tests {
         assert!(!allowed_url("https://runkiri.com.evil.com"));
         // Bypass attempts the audit found.
         assert!(!allowed_url("http://localhost:1@evil.example/"));
-        assert!(!allowed_url("http://evil.example\\x.kiri.localhost"));
-        assert!(!allowed_url("https://evil.example/#.kiri.localhost"));
+        assert!(!allowed_url("http://evil.example\\x.hangar.localhost"));
+        assert!(!allowed_url("https://evil.example/#.hangar.localhost"));
         assert!(!allowed_url("ftp://localhost/"));
     }
 
@@ -1335,16 +1335,16 @@ mod tests {
         let wake_wire = super::client::mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
         super::wake().unwrap();
         let req = String::from_utf8(wake_wire.lock().unwrap().clone()).unwrap();
-        assert!(req.starts_with("POST /kiri/wake HTTP/1.1\r\n"), "{req}");
-        assert!(!req.contains("X-Kiri-Background"), "wake() must not mark background: {req}");
+        assert!(req.starts_with("POST /hangar/wake HTTP/1.1\r\n"), "{req}");
+        assert!(!req.contains("X-Hangar-Background"), "wake() must not mark background: {req}");
 
         let proxy_get = super::client::mock_reply(b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"settings\":{}}");
         let proxy_put = super::client::mock_reply(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
         super::push_windows_proxy(serde_json::json!({"http": null, "https": null, "no_proxy": [], "pac": false}), |_| std::collections::HashMap::new());
         let get_req = String::from_utf8(proxy_get.lock().unwrap().clone()).unwrap();
         let put_req = String::from_utf8(proxy_put.lock().unwrap().clone()).unwrap();
-        assert!(get_req.starts_with("GET /kiri/proxy HTTP/1.1\r\n") && get_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{get_req}");
-        assert!(put_req.starts_with("PUT /kiri/proxy/system HTTP/1.1\r\n") && put_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{put_req}");
+        assert!(get_req.starts_with("GET /hangar/proxy HTTP/1.1\r\n") && get_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{get_req}");
+        assert!(put_req.starts_with("PUT /hangar/proxy/system HTTP/1.1\r\n") && put_req.contains("\r\nX-Hangar-Background: 1\r\n"), "{put_req}");
     }
 
     #[test]
@@ -1373,7 +1373,7 @@ mod tests {
 
     #[test]
     fn npipe_host_formats_pipe_url() {
-        assert_eq!(super::npipe_host(r"\\.\pipe\kiri"), "npipe:////./pipe/kiri");
+        assert_eq!(super::npipe_host(r"\\.\pipe\hangar"), "npipe:////./pipe/hangar");
     }
 }
 
@@ -1405,15 +1405,15 @@ pub fn on_message(msg: &str) {
                 fonts_event();
             });
             emit(json!({"type": "prefs", "prefs": prefs()}).to_string());
-            // KIRI_STAR_PROMPT=1 shows the star card now, as on the Mac.
-            if std::env::var_os("KIRI_STAR_PROMPT").is_some() {
+            // HANGAR_STAR_PROMPT=1 shows the star card now, as on the Mac.
+            if std::env::var_os("HANGAR_STAR_PROMPT").is_some() {
                 emit(r#"{"type":"starprompt"}"#.to_owned());
             }
             emit(domains_event());
             emit_docker_state();
             std::thread::spawn(crate::storage::emit_report);
             ask_language();
-            // The first time, offer <name>.kiri.local, as the Mac does.
+            // The first time, offer <name>.hangar.local, as the Mac does.
             if !crate::dns::installed() && crate::dns::serving() && prefs()["domainsAsked"] != true {
                 set_pref("domainsAsked", json!(true));
                 emit(r#"{"type":"welcome"}"#.to_owned());
@@ -1428,14 +1428,14 @@ pub fn on_message(msg: &str) {
                 emit(crate::buildwith::event());
             });
             send(Cmd::Refresh);
-            // Opening the window starts Kiri, unless it was stopped: that waits
+            // Opening the window starts Hangar, unless it was stopped: that waits
             // for Start (except when quitting stopped it with stopOnQuit).
             send(if prefs()["stopOnQuit"] == true { Cmd::Start } else { Cmd::Launch });
             // Anything newer than this build, and a staged update not yet in.
             crate::update::check_now(false);
             // For checking the page by hand in a debug build.
             if cfg!(debug_assertions) {
-                if let Ok(js) = std::env::var("KIRI_UI_EVAL") {
+                if let Ok(js) = std::env::var("HANGAR_UI_EVAL") {
                     Handle.eval(js);
                 }
             }
@@ -1765,7 +1765,7 @@ pub fn on_message(msg: &str) {
                 emit(builds_event());
             });
         }
-        // Settings → Storage: where WSL keeps Kiri's VHDX, and moving it.
+        // Settings → Storage: where WSL keeps Hangar's VHDX, and moving it.
         "storage" => {
             std::thread::spawn(crate::storage::emit_report);
         }
@@ -1891,7 +1891,7 @@ pub(crate) fn send_windows_proxy() {
 }
 
 fn push_windows_proxy(mut body: Value, relay_ports: impl FnOnce(&[u16]) -> std::collections::HashMap<u16, u16>) {
-    let custom = client::get_background("/kiri/proxy").map(|v| v["settings"].clone()).unwrap_or_default();
+    let custom = client::get_background("/hangar/proxy").map(|v| v["settings"].clone()).unwrap_or_default();
     let mut targets: Vec<u16> = [&body["http"], &body["https"], &custom["http"], &custom["https"]]
         .iter()
         .filter_map(|v| v.as_str())
@@ -1901,7 +1901,7 @@ fn push_windows_proxy(mut body: Value, relay_ports: impl FnOnce(&[u16]) -> std::
     targets.dedup();
     let relay = relay_ports(&targets);
     body["relay"] = relay.iter().map(|(t, l)| (t.to_string(), json!(l))).collect::<serde_json::Map<_, _>>().into();
-    let _ = client::request_with("PUT", "/kiri/proxy/system", Some(&body), true);
+    let _ = client::request_with("PUT", "/hangar/proxy/system", Some(&body), true);
 }
 
 /// The Windows store's root certificates for the daemon in WSL (#303): the
@@ -1925,7 +1925,7 @@ pub(crate) fn send_windows_roots(force: bool) {
         return;
     }
     // Kept only once the daemon took them, so a failed send is tried again.
-    if client::request_with("PUT", "/kiri/roots/host", Some(&body), true).is_ok_and(|r| r.ok()) {
+    if client::request_with("PUT", "/hangar/roots/host", Some(&body), true).is_ok_and(|r| r.ok()) {
         *last = Some(digest);
     }
 }
@@ -1940,12 +1940,12 @@ fn roots_need_sending(last: Option<&str>, digest: &str, force: bool) -> bool {
 /// routers listen on WSL's loopback; WSL forwards their port to Windows'.
 fn router_ports(set: Option<Value>) {
     if let Some(body) = set {
-        match expect_ok(client::request("POST", "/kiri/domains", Some(&body))) {
+        match expect_ok(client::request("POST", "/hangar/domains", Some(&body))) {
             Ok(()) => emit(notice("ok", &tr("Ports changed"))),
             Err(e) => emit(notice("error", &trf("Could not change the ports: {error}", &[("error", &e)]))),
         }
     }
-    let mut v = client::get("/kiri/domains").unwrap_or_else(|e| json!({"error": e.to_string()}));
+    let mut v = client::get("/hangar/domains").unwrap_or_else(|e| json!({"error": e.to_string()}));
     v["type"] = json!("routerports");
     emit(v.to_string());
 }
@@ -1954,7 +1954,7 @@ fn router_ports(set: Option<Value>) {
 fn proxy(set: Option<Value>) {
     send_windows_proxy();
     if let Some(body) = set {
-        match expect_ok(client::request("POST", "/kiri/proxy", Some(&body))) {
+        match expect_ok(client::request("POST", "/hangar/proxy", Some(&body))) {
             Ok(()) => {
                 // A custom proxy on Windows' loopback needs the relay too.
                 send_windows_proxy();
@@ -1963,7 +1963,7 @@ fn proxy(set: Option<Value>) {
             Err(e) => emit(notice("error", &trf("Could not save the proxy settings: {error}", &[("error", &e)]))),
         }
     }
-    let ev = match client::get("/kiri/proxy") {
+    let ev = match client::get("/hangar/proxy") {
         Ok(v) => {
             let mut v = v;
             v["type"] = json!("proxy");
@@ -1979,7 +1979,7 @@ fn proxy(set: Option<Value>) {
 /// The answer to a save says whether it was saved (`saved`), so the page
 /// knows its own save's answer from a read that crossed it.
 fn registry_config(set: Option<Value>) {
-    let saved = set.map(|body| match expect_ok(client::request("POST", "/kiri/registries", Some(&body))) {
+    let saved = set.map(|body| match expect_ok(client::request("POST", "/hangar/registries", Some(&body))) {
         Ok(()) => {
             emit(notice("ok", &tr("Registry settings saved")));
             true
@@ -1989,7 +1989,7 @@ fn registry_config(set: Option<Value>) {
             false
         }
     });
-    let mut ev = match client::get("/kiri/registries") {
+    let mut ev = match client::get("/hangar/registries") {
         Ok(v) => v,
         Err(e) => json!({"error": e.to_string()}),
     };
@@ -2037,7 +2037,7 @@ fn storage_prune() {
 
 fn builder_settings(save: Option<Value>) {
     if let Some(body) = save {
-        match client::request("POST", "/kiri/builder", Some(&body)) {
+        match client::request("POST", "/hangar/builder", Some(&body)) {
             Ok(r) if r.ok() => {
                 let mut v = r.json();
                 v["type"] = json!("buildersettings");
@@ -2049,7 +2049,7 @@ fn builder_settings(save: Option<Value>) {
             Err(e) => emit(notice("error", &trf("Could not save builder settings: {error}", &[("error", &e)]))),
         }
     }
-    let mut ev = client::get_background("/kiri/builder").unwrap_or_else(|e| json!({"error": e.to_string()}));
+    let mut ev = client::get_background("/hangar/builder").unwrap_or_else(|e| json!({"error": e.to_string()}));
     ev["type"] = json!("buildersettings");
     emit(ev.to_string());
 }
@@ -2079,7 +2079,7 @@ fn spawn_volume_sizes() {
             let sizes = if crate::serve::is_stopped() {
                 json!({})
             } else {
-                client::get_background("/kiri/volumes/sizes")
+                client::get_background("/hangar/volumes/sizes")
                     .ok()
                     .and_then(|v| v.get("sizes").filter(|s| s.is_object()).cloned())
                     .unwrap_or_else(|| json!({}))

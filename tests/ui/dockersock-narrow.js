@@ -7,17 +7,17 @@ const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); };
 
-kiri.on({ type: "status", version: "0.2.3", dev: false, share: true, app: "Hangar", ours: "kiri", context: "kiri", pinned: null });
-kiri.on({
+hangar.on({ type: "status", version: "0.2.3", dev: false, share: true, app: "Hangar", ours: "hangar", context: "hangar", pinned: null });
+hangar.on({
   type: "dockersock",
   path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock",
   owner: "other",
   engine: WIN ? "Docker Desktop" : "Docker",
   target: WIN ? "Docker Desktop.exe" : "/var/run/dockerd.sock",
-  hint: WIN ? "DOCKER_HOST=npipe:////./pipe/kiri-custom-developer-instance" : "DOCKER_HOST=unix:///home/alexandra-workstation/.kiri/custom/docker.sock",
+  hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar-custom-developer-instance" : "DOCKER_HOST=unix:///home/alexandra-workstation/.kiri/custom/docker.sock",
   take: false,
 });
-kiri.on({
+hangar.on({
   type: "proxy",
   settings: { mode: "system", http: "", https: "", no_proxy: "", containers: true },
   effective: { http: "http://127.0.0.1:3128", https: "http://127.0.0.1:3128", no_proxy: ["localhost"], pac: false },
@@ -69,7 +69,7 @@ t("Settings -> Network uses OS-appropriate wording (never macOS / this Mac on Li
 });
 
 t("Settings -> Resources and Diagnostics report dialog avoid macOS / VM wording on Linux", () => {
-  kiri.on({
+  hangar.on({
     type: "resources", cpus: 8, memory_mib: 16384, running_cpus: 4, running_memory_mib: 16384,
     awake: false, max_cpus: 16, max_memory_mib: 32768, overridden: false,
   });
@@ -81,7 +81,7 @@ t("Settings -> Resources and Diagnostics report dialog avoid macOS / VM wording 
     eq(txt.includes("Shared with Linux: containers only use them while busy."), true, "Linux CPUs copy");
     eq(txt.includes("The engine is off; it starts with these next time."), true, "Linux off footer");
   }
-  kiri.on({
+  hangar.on({
     type: "resources", cpus: 8, memory_mib: 16384, running_cpus: 4, running_memory_mib: 16384,
     awake: true, max_cpus: 16, max_memory_mib: 32768, overridden: false,
   });

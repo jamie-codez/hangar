@@ -14,7 +14,7 @@ const frame = () => new Promise((r) => setTimeout(() => setTimeout(r, 0), 0));
 const main = () => document.getElementById("main");
 const text = () => document.querySelector(".app").textContent;
 const wslAsk = () => main().querySelector('[data-cmd="setup-install-wsl"]') || /Install WSL|Welcome to Hangar|doesn't have yet/.test(text());
-const state = (more) => kiri.on({ type: "setup", sizes: { wsl: 367575040, ubuntu: 418495746, kiri: 9000000 }, existingUbuntu: false, otherDocker: false,
+const state = (more) => hangar.on({ type: "setup", sizes: { wsl: 367575040, ubuntu: 418495746, hangar: 9000000 }, existingUbuntu: false, otherDocker: false,
   makeDefault: true, buildKiri: true, autostart: true, progress: null, tasks: [], log: [], error: null, ...more });
 
 // The page has loaded and asked; the host hasn't answered yet.

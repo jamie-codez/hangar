@@ -1,6 +1,6 @@
 # Fix registry
 
-A log of every merged bug fix in Kiri, newest first, together with any later bug that fix caused so chains of regressions can be traced.
+A log of every merged bug fix in Hangar, newest first, together with any later bug that fix caused so chains of regressions can be traced.
 
 ## Adding an entry
 
@@ -13,13 +13,13 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 
 ## Fixes
 
-### #983 CLI: add `kiri engine start | stop | restart | status [--json]` across macOS, Linux, and Windows (unreleased)
-- Fixes: #983 Add CLI commands to start, stop and inspect the Kiri engine
+### #983 CLI: add `hangar engine start | stop | restart | status [--json]` across macOS, Linux, and Windows (unreleased)
+- Fixes: #983 Add CLI commands to start, stop and inspect the Hangar engine
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/engine_cli.rs`, `crates/kiri-win/src/refuse.rs`
 
-### #989 macOS & Kubernetes: stop watching `/Users` and `/Volumes` on `kiri-k8s`, coalesce `k3s` timers with `10 ms` `timerslack_ns`, and watch LoadBalancer services instead of polling `kubectl` every 3 s (unreleased)
+### #989 macOS & Kubernetes: stop watching `/Users` and `/Volumes` on `hangar-k8s`, coalesce `k3s` timers with `10 ms` `timerslack_ns`, and watch LoadBalancer services instead of polling `kubectl` every 3 s (unreleased)
 - Fixes: #989 macOS: idle VM burns a full host core while the Kubernetes cluster is running
 - Caused: none known
 - Caused by: -
@@ -32,7 +32,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `start-restores-layer`, `crates/kiri/src/daemon/engine.rs`
 
 ### #602 macOS: spawn daemon directly when LaunchAgent `kickstart` exits 0 without starting engine (unreleased)
-- Fixes: #602 Clicking Start on macOS does nothing when `launchctl kickstart` exits 0 without starting `kiri daemon`
+- Fixes: #602 Clicking Start on macOS does nothing when `launchctl kickstart` exits 0 without starting `hangar daemon`
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/update.rs`
@@ -61,8 +61,8 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `tests/ui/volumes-size.js`, `crates/kiri/src/daemon/ops.rs`
 
-### #982, #984 CLI & Windows: exit 0 without side effects on `--help` / `-h` and `--version` / `-V` / `-v`, enable Windows `kiri import` / `setup` / `build-with`, self-heal `~/.docker/config.json`, and allow `runkiri.com` / `canestack.com` About links (unreleased)
-- Fixes: #982 `--help` / `-h` executes commands instead of printing usage, #984 Windows 0.2.2: `kiri import` missing from Windows CLI, uninstalling Docker Desktop wipes `~/.docker/config.json`, and `kiri setup` / `kiri build-with` / `kiri --version` fail
+### #982, #984 CLI & Windows: exit 0 without side effects on `--help` / `-h` and `--version` / `-V` / `-v`, enable Windows `hangar import` / `setup` / `build-with`, self-heal `~/.docker/config.json`, and allow `runkiri.com` / `canestack.com` About links (unreleased)
+- Fixes: #982 `--help` / `-h` executes commands instead of printing usage, #984 Windows 0.2.2: `hangar import` missing from Windows CLI, uninstalling Docker Desktop wipes `~/.docker/config.json`, and `hangar setup` / `hangar build-with` / `hangar --version` fail
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/main.rs`, `crates/kiri/src/setup_win.rs`, `crates/kiri/src/dockerctx.rs`, `crates/kiri-win/src/engine.rs`
@@ -74,13 +74,13 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `crates/kiri/src/daemon/ports.rs`, `crates/kiri-init/src/linux/dns.rs`
 
 ### #938 Windows (WSL 2): bundle `zoneinfo`, self-heal `/etc/localtime`, and prevent bind mounts from creating timezone directories (unreleased)
-- Fixes: #938 Windows: `/etc/localtime` is a directory in Kiri WSL, breaking common bind mounts
+- Fixes: #938 Windows: `/etc/localtime` is a directory in Hangar WSL, breaking common bind mounts
 - Caused: none known
 - Caused by: -
-- Check: `crates/kiri/src/daemon/localtime.rs`, `crates/kiri-init/src/linux/localtime.rs`, `scripts/kiri-linux.sh`
+- Check: `crates/kiri/src/daemon/localtime.rs`, `crates/kiri-init/src/linux/localtime.rs`, `scripts/hangar-linux.sh`
 
 ### #935 Machines: use local images before pulling and mount `--systemd` `/tmp` and `/run` with `exec` (unreleased)
-- Fixes: #935 `kiri machine create`: `--systemd` machines get a `noexec` `/tmp`, and `--image` always pulls instead of using a local image
+- Fixes: #935 `hangar machine create`: `--systemd` machines get a `noexec` `/tmp`, and `--image` always pulls instead of using a local image
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/machine.rs`
@@ -91,13 +91,13 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `guest-kernel-ext2-vfat`
 
-### #929 macOS: hide the automatic `<` Finder entry for the Kiri NFS mount (unreleased)
-- Fixes: #929 Kiri appears as `<` in the Finder sidebar on macOS
+### #929 macOS: hide the automatic `<` Finder entry for the Hangar NFS mount (unreleased)
+- Fixes: #929 Hangar appears as `<` in the Finder sidebar on macOS
 - Caused: none known
 - Caused by: -
 - Check: `finder-mount-nobrowse`
 
-### #473 Mac: bind unprivileged low ports (`<1024`) on loopback and allow disabling `VZNATNetworkDeviceAttachment` (`kiri vm set --shared-nat off`) for Cloudflare WARP and strict TLS firewalls (unreleased)
+### #473 Mac: bind unprivileged low ports (`<1024`) on loopback and allow disabling `VZNATNetworkDeviceAttachment` (`hangar vm set --shared-nat off`) for Cloudflare WARP and strict TLS firewalls (unreleased)
 - Fixes: #473 Port forwarding for ports `<1024` fails without root on macOS even when binding `127.0.0.1`, #383 Cloudflare WARP breaks container networking on macOS (`InternetSharing` conflict), #350 TLS 1.3 handshake hangs when corporate firewall drops non-DF packets from macOS `InternetSharing` NAT
 - Caused: none known
 - Caused by: -
@@ -115,8 +115,8 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: #877 (`Store::pin` updated `PINNED` without `BLOB_LOCK`, allowing `remove_unpinned` past its check to race with `archive::load`'s fast path)
 - Check: `crates/kiri-image/src/store.rs`, `crates/kiri-image/src/archive.rs`
 
-### #734 Builder: load images built by containerized Docker CLIs into Kiri's store (unreleased)
-- Fixes: #734 `docker build` from a `docker` CLI inside a container leaves the image out of Kiri's store
+### #734 Builder: load images built by containerized Docker CLIs into Hangar's store (unreleased)
+- Fixes: #734 `docker build` from a `docker` CLI inside a container leaves the image out of Hangar's store
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/daemon/grpc.rs`
@@ -127,26 +127,26 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `mac-gpg-ssh-agent-mount`, `crates/kiri/src/daemon/ports.rs`, `crates/kiri/src/daemon/api.rs`
 
-### #816 Kubernetes: support custom k3s version, extra `k3s server` arguments, and `~/.kiri/k8s-manifests` auto-deploy manifests in `kiri k8s` (unreleased)
-- Fixes: #816 Kiri Kubernetes - support more k3s arguments
+### #816 Kubernetes: support custom k3s version, extra `k3s server` arguments, and `~/.kiri/k8s-manifests` auto-deploy manifests in `hangar k8s` (unreleased)
+- Fixes: #816 Hangar Kubernetes - support more k3s arguments
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/k8s.rs`, `crates/kiri-win/src/k8s.rs`
 
-### #556 macOS: edit shell profiles only once on initial setup, skip profiles that already reference `.kiri/bin`, and support `kiri setup --no-profiles` (unreleased)
+### #556 macOS: edit shell profiles only once on initial setup, skip profiles that already reference `.hangar/bin`, and support `hangar setup --no-profiles` (unreleased)
 - Fixes: #556 macOS: shell profile lines come back on every launch, with no way to opt out
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/setup.rs`
 
-### #303 TLS: trust the system certificate store across macOS, Linux and Windows, respecting distrusted roots and `KIRI_TLS_ROOTS=webpki` (unreleased)
+### #303 TLS: trust the system certificate store across macOS, Linux and Windows, respecting distrusted roots and `HANGAR_TLS_ROOTS=webpki` (unreleased)
 - Fixes: #303 Trust system certificate store (corporate / private CA roots) for image pulls, logins, updates, tool downloads and Share
 - Caused: none known
 - Caused by: -
 - Check: `tls-company-root-pull`, `tls-company-root-login`, `tls-unknown-root-refused`, `crates/kiri-image/src/roots.rs`, `crates/kiri/src/daemon/hostroots.rs`
 
 ### #768 Storage & WSL: detect read-only / `emergency_ro` storage filesystems and report actionable recovery steps (unreleased)
-- Fixes: #768 Windows (WSL 2) / Linux: when `ext4.vhdx` or `/var/lib/kiri` is remounted read-only (`emergency_ro`), overlayfs mounts container rootfs read-only or daemon startup fails with opaque `EROFS` errors instead of actionable `e2fsck` / storage recovery guidance
+- Fixes: #768 Windows (WSL 2) / Linux: when `ext4.vhdx` or `/var/lib/hangar` is remounted read-only (`emergency_ro`), overlayfs mounts container rootfs read-only or daemon startup fails with opaque `EROFS` errors instead of actionable `e2fsck` / storage recovery guidance
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/daemon/rofs.rs`, `crates/kiri-init/src/linux/sys.rs`, `crates/kiri-win/src/wslsync.rs`, `crates/kiri-win/src/refuse.rs`
@@ -170,7 +170,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `bind-nonroot-parallel`, `bind-nonroot-ro`
 
 ### #770 Windows: map WSL Compose label paths to `\\wsl.localhost\<distro>\…` and Windows drives (unreleased)
-- Fixes: #770 Windows: Compose section says "Kiri can't find this project's compose file" for every project started inside the WSL distro
+- Fixes: #770 Windows: Compose section says "Hangar can't find this project's compose file" for every project started inside the WSL distro
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/ui/compose.rs`, `crates/kiri/src/daemon/api.rs`
@@ -181,7 +181,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `restart-policy-refused`
 
-### #575 CLI: Kiri bundles Docker Compose 5.8.0 (unreleased)
+### #575 CLI: Hangar bundles Docker Compose 5.8.0 (unreleased)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
@@ -206,7 +206,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `hostnet-ports-discarded`
 
 ### #836 CLI & Daemon: discover WSL 2 integration sockets, fail fast on non-root Linux daemon, grant invoking sudo user access, and distinguish socket permission errors (unreleased)
-- Fixes: #836 Kiri isn't running. Open Kiri, or start it with `kiri daemon`
+- Fixes: #836 Hangar isn't running. Open Hangar, or start it with `hangar daemon`
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/client.rs`, `crates/kiri/src/daemon/mod.rs`, `crates/kiri/src/docker.rs`
@@ -241,31 +241,31 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `vol-rm-force-in-use`, `vol-rm-force-missing`
 
-### #840 CLI: `kiri update --help` prints usage without checking for updates (unreleased)
+### #840 CLI: `hangar update --help` prints usage without checking for updates (unreleased)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/update.rs`
 
-### #743 CLI: `kiri --help` lists only commands compiled for this OS (unreleased)
-- Fixes: #743 Linux: `kiri --help` lists macOS-only commands (`setup`, `update`, `import`, `bench`, `boot`) that immediately fail
+### #743 CLI: `hangar --help` lists only commands compiled for this OS (unreleased)
+- Fixes: #743 Linux: `hangar --help` lists macOS-only commands (`setup`, `update`, `import`, `bench`, `boot`) that immediately fail
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri/src/main.rs`
 
 ### Build: serve digest-pinned local bases, relay default-bridge stub DNS, and support host-network builds (unreleased)
-- Fixes: #209 Windows: docker build hangs when a RUN step needs network (BuildKit has no usable DNS); #288 BuildKit fails to resolve digest-pinned FROM image already pulled into Kiri's image store; #330 Linux: containers have no DNS on the default bridge; Compose/BuildKit builds can't resolve a digest-pinned base; bun install gets ConnectionRefused
+- Fixes: #209 Windows: docker build hangs when a RUN step needs network (BuildKit has no usable DNS); #288 BuildKit fails to resolve digest-pinned FROM image already pulled into Hangar's image store; #330 Linux: containers have no DNS on the default bridge; Compose/BuildKit builds can't resolve a digest-pinned base; bun install gets ConnectionRefused
 - Caused: none known
 - Caused by: -
 - Check: `dns-default-bridge-stub`, `build-pinned-digest`, `build-host-network-dns`
 
-### #640, #218, #761 Windows: forward published UDP and host-IP/LAN TCP ports to WSL 2, and write `kiri diag report --out` on the Windows filesystem (unreleased)
-- Fixes: #640 [Windows] Published UDP Ports Are Not Forwarding Packets to Containers; #218 Windows: publishing a port on a host IP (-p IP:port:port) fails with 'Address not available (os error 99)'; 0.0.0.0 is loopback-only; #761 `kiri diag report --out <path>` on Windows wrote inside the WSL rootfs instead of the Windows path
+### #640, #218, #761 Windows: forward published UDP and host-IP/LAN TCP ports to WSL 2, and write `hangar diag report --out` on the Windows filesystem (unreleased)
+- Fixes: #640 [Windows] Published UDP Ports Are Not Forwarding Packets to Containers; #218 Windows: publishing a port on a host IP (-p IP:port:port) fails with 'Address not available (os error 99)'; 0.0.0.0 is loopback-only; #761 `hangar diag report --out <path>` on Windows wrote inside the WSL rootfs instead of the Windows path
 - Caused: none known
 - Caused by: -
 - Check: `crates/kiri-win/src/ports.rs`, `crates/kiri/src/daemon/ports.rs`, `crates/kiri/src/wsl.rs`
 
-### #550 Windows: resolve host.docker.internal and host.kiri.internal to 192.168.65.254 and relay to Windows loopback (unreleased)
+### #550 Windows: resolve host.docker.internal and host.hangar.internal to 192.168.65.254 and relay to Windows loopback (unreleased)
 - Fixes: #550 Windows: host.docker.internal resolves to the WSL VM's bridge gateway (172.17.0.1) instead of the Windows host, unlike Docker Desktop
 - Caused: none known
 - Caused by: -
@@ -283,8 +283,8 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `upper-import-accepted`, `upper-diff-before-start`, `upper-size-rw`, `upper-start-sees-added`, `upper-start-hides-deleted`, `upper-refused-once-started`, `import-upper-imports`, `import-upper-nothing-left`, `import-upper-not-whole-etc`, `import-upper-runs-with-files`, `diff-never-started`, `commit-never-started`
 
-### #744 CLI: `kiri domains` says when the daemon is not running (unreleased)
-- Fixes: #744 kiri domains prints "No such file or directory (os error 2)" with no engine
+### #744 CLI: `hangar domains` says when the daemon is not running (unreleased)
+- Fixes: #744 hangar domains prints "No such file or directory (os error 2)" with no engine
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -308,7 +308,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: none
 
 ### #190 Windows: ignore unrelated processes whose parent PID was recycled in the window usage tree (unreleased)
-- Fixes: #190 Windows: window usage counts unrelated processes when a recycled parent PID matches a child of Kiri
+- Fixes: #190 Windows: window usage counts unrelated processes when a recycled parent PID matches a child of Hangar
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -349,8 +349,8 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `import-host-mnt-container`, `import-host-mnt-binds`, `import-host-mnt-reads`
 
-### #456 Builds: include Kiri's default BuildKit builder from compose builds (unreleased)
-- Fixes: #456 Builds view misses `docker compose build` history from Kiri's `default` builder
+### #456 Builds: include Hangar's default BuildKit builder from compose builds (unreleased)
+- Fixes: #456 Builds view misses `docker compose build` history from Hangar's `default` builder
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -373,20 +373,20 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `network-ipv6-subnet-ignored-when-disabled`
 
-### #355 Settings → Storage: move Kiri's data folder to another drive (unreleased)
+### #355 Settings → Storage: move Hangar's data folder to another drive (unreleased)
 - Fixes: #355 Custom storage directory (Settings → Storage location)
 - Caused: none known
 - Caused by: -
 - Check: `tests/ui/storage-location.js`
 
 ### #577 Network: show default Docker socket owner and accurate CLI binding across macOS, Linux, Windows, and Windows setup (unreleased)
-- Fixes: #577 Settings → Network: show who owns the default Docker socket (`/var/run/docker.sock` / `\\.\pipe\docker_engine`), offer to link it when free on macOS, and show `DOCKER_HOST` hint when another engine owns it; #369 report plain `docker` CLI binding accurately when another context or `DOCKER_HOST`/`DOCKER_CONTEXT` overrides Kiri, and apply "Make Kiri the default for docker" in Windows setup
+- Fixes: #577 Settings → Network: show who owns the default Docker socket (`/var/run/docker.sock` / `\\.\pipe\docker_engine`), offer to link it when free on macOS, and show `DOCKER_HOST` hint when another engine owns it; #369 report plain `docker` CLI binding accurately when another context or `DOCKER_HOST`/`DOCKER_CONTEXT` overrides Hangar, and apply "Make Hangar the default for docker" in Windows setup
 - Caused: none known
 - Caused by: -
 - Check: none
 
-### #368 Settings: add Start Kiri at sign-in and Stop the engine when Kiri quits (unreleased)
-- Fixes: #368 macOS: setting to stop the engine when Kiri quits; #703 Add "Launch at startup" toggle in app settings
+### #368 Settings: add Start Hangar at sign-in and Stop the engine when Hangar quits (unreleased)
+- Fixes: #368 macOS: setting to stop the engine when Hangar quits; #703 Add "Launch at startup" toggle in app settings
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -409,14 +409,14 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 ### #319 Mac: relay outbound container TCP for split-tunnel VPN routes and security network extensions (unreleased)
 - Fixes: #319 Mac: containers can't reach hosts behind a split-tunnel VPN; #367 Mac: containers have no working HTTP/HTTPS when a security network extension is active (DNS answers 198.18.x, TCP reset); #616 macOS: large HTTPS downloads from Google-fronted hosts stall in containers (~10 KB/s) while the Mac gets 17 MB/s; Cloudflare is fine
 
-### #127 Linux: standalone root daemon serves 0660 `/run/kiri/docker.sock` for containerized SDK clients (unreleased)
+### #127 Linux: standalone root daemon serves 0660 `/run/hangar/docker.sock` for containerized SDK clients (unreleased)
 - Fixes: #127 Linux daemon: Docker-compatible socket access for containerized SDK clients
 - Caused: none known
 - Caused by: -
 - Check: `socket-container-uid-group`
 
-### #749 Linux: `kiri update --check` checks the release feed instead of falling through to `docker update` (unreleased)
-- Fixes: #749 Linux: `kiri update --check` falls through to `docker update`
+### #749 Linux: `hangar update --check` checks the release feed instead of falling through to `docker update` (unreleased)
+- Fixes: #749 Linux: `hangar update --check` falls through to `docker update`
 
 ### #435 Mac: hand the VM its network settings directly when DHCP does not answer (unreleased)
 - Fixes: #435 Containers have no internet: VM never gets IPv4/uplink lease when another app binds UDP 67
@@ -424,7 +424,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: none
 
-### #735 macOS: reach loopback-published ports and Kiri's resolver from `--network host` containers (unreleased)
+### #735 macOS: reach loopback-published ports and Hangar's resolver from `--network host` containers (unreleased)
 - Fixes: #732 macOS: `--network host` containers have no DNS and can't reach ports published on 127.0.0.1, so a host-network BuildKit can't push to a local registry
 - Caused: none known
 - Caused by: -
@@ -437,7 +437,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `bind-recreate`
 
 ### #722 Engine: prune unreferenced unpacked layers immediately on image removal, prune, tag overwrite and container removal (unreleased)
-- Fixes: #722 Unpacked layers in `/var/lib/kiri/layers` are not removed when images are removed or pruned, or when Kiri is quit and reopened
+- Fixes: #722 Unpacked layers in `/var/lib/hangar/layers` are not removed when images are removed or pruned, or when Hangar is quit and reopened
 - Caused: none known
 - Caused by: -
 - Check: `layer-gc-rmi-df`, `layer-gc-rmi-disk`, `layer-gc-container-keeps-layer`
@@ -467,7 +467,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `dns-user-net-srv-nodata`
 
 ### #484 Daemon: log memory-kill figures, relieve the balloon first, and attribute op stops (unreleased)
-- Fixes: #474 Daemon: log memory-kill figures and attribute Kiri-initiated stops to their operation
+- Fixes: #474 Daemon: log memory-kill figures and attribute Hangar-initiated stops to their operation
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -521,7 +521,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `testcontainers-endpoints`
 
 ### #171 Linux: the window no longer goes blank on hover with WebKitGTK 2.54 (unreleased)
-- Fixes: #587 Kiri doesn't render UI
+- Fixes: #587 Hangar doesn't render UI
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -533,7 +533,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `container-marker`, `container-marker-nonroot`, `container-marker-readonly`, `container-marker-readonly-nonroot`, `container-marker-restart`, `container-marker-link`, `diff-no-marker`, `export-has-marker`, `commit-no-marker`
 
 ### #655 Finder: show container symlinks as symlinks and omit /proc and /sys (unreleased)
-- Fixes: #648 Finder mount (~/Kiri) causes 100% CPU via infinite directory recursion on container symlinks
+- Fixes: #648 Finder mount (~/Hangar) causes 100% CPU via infinite directory recursion on container symlinks
 - Caused: none known
 - Caused by: -
 - Check: `finder-symlink-is-link`, `finder-no-proc-sys`
@@ -551,7 +551,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: none
 
 ### #524 Import: keep volume xattrs with GNU tar (unreleased)
-- Fixes: #485 kiri import loses user.* extended attributes on named volumes (Supabase Storage 500 ENODATA)
+- Fixes: #485 hangar import loses user.* extended attributes on named volumes (Supabase Storage 500 ENODATA)
 - Caused: none known
 - Caused by: -
 - Check: `import-volume-xattrs`
@@ -562,14 +562,14 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `archive-directory-contents`, `cp-out-dot`
 
-### #571 Linux: keep the SSH agent socket under /run/kiri, not /run/host-services (unreleased)
+### #571 Linux: keep the SSH agent socket under /run/hangar, not /run/host-services (unreleased)
 - Fixes: #420 Linux host: engine creates /run/host-services as root 0700, so Docker Desktop for Linux can't start
 - Caused: none known
 - Caused by: -
 - Check: `host-services-untouched`, `host-services-ssh-agent-mount`
 
 ### Engine: run containers on a hybrid cgroup tree such as stock WSL 2 (unreleased)
-- Fixes: #277 Windows: containers fail on a stock WSL2 — Kiri Linux boots a hybrid cgroup tree, so `kiri-init` exits 1
+- Fixes: #277 Windows: containers fail on a stock WSL2 — Hangar Linux boots a hybrid cgroup tree, so `kiri-init` exits 1
 - Caused: none known
 - Caused by: -
 - Check: `wsl-hybrid-cgroup`
@@ -586,7 +586,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `import-empty-numbers`
 
-### Engine: `seccomp=unconfined` warns that Kiri's host boundary stays in place (unreleased)
+### Engine: `seccomp=unconfined` warns that Hangar's host boundary stays in place (unreleased)
 - Fixes: #516 Apache Iggy can't start: the host-boundary filter blocks io_uring, and `seccomp=unconfined` / `--privileged` can't lift it
 - Caused: none known
 - Caused by: -
@@ -623,7 +623,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: none
 
 ### #430 Windows: hand docker_engine back to Docker Desktop before it starts (unreleased)
-- Fixes: #426 Windows: Docker Desktop fails to start ("Access is denied" on \.\pipe\docker_engine) while Kiri serves the pipe
+- Fixes: #426 Windows: Docker Desktop fails to start ("Access is denied" on \.\pipe\docker_engine) while Hangar serves the pipe
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -671,43 +671,43 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `layer-same-path-retyped`
 
 ### #713 Windows: a wsl.exe that hangs after a wake is ended and docker is served on a new bridge (unreleased)
-- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Kiri is stopped: press Start" and the bridge is not rebuilt; #395 Windows: leftovers from the WSL restart fix (#318)
+- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Hangar is stopped: press Start" and the bridge is not rebuilt; #395 Windows: leftovers from the WSL restart fix (#318)
 - Caused: none known
 - Caused by: #318 (for #395)
 - Check: none
 
 ### #709 Layers: set folder times faster on layers with many folders (unreleased)
-- Fixes: #676 Image layers: directories lose their modification time (every one shows when Kiri unpacked the layer)
+- Fixes: #676 Image layers: directories lose their modification time (every one shows when Hangar unpacked the layer)
 - Caused: none known
 - Caused by: #677
 - Check: `import-dir-mtime`, `layer-dir-times-alpine`, `layer-dir-times-edges`, `layer-dir-times-cp-out`, `layer-dir-times-commit`
 
 ### #705 Engine: containers reach the internet on a Linux host whose firewall drops forwarded traffic (unreleased)
-- Fixes: #247 Bridge containers have no outbound TCP/UDP when host FORWARD policy is DROP (no accept or MASQUERADE rules for kiri0); #261 Linux: bridge containers can't reach Tailscale/VPN networks (NAT only on default-route NIC, bridges in no firewalld zone)
+- Fixes: #247 Bridge containers have no outbound TCP/UDP when host FORWARD policy is DROP (no accept or MASQUERADE rules for hangar0); #261 Linux: bridge containers can't reach Tailscale/VPN networks (NAT only on default-route NIC, bridges in no firewalld zone)
 - Caused: none known
 - Caused by: #696
 - Check: `fwdrop-internet`, `fwdrop-user-network`, `fwdrop-rules`, `fwdrop-kept-apart`, `fwdrop-ufw-internet`, `fwdrop-ufw-reload`, `fwdrop-nft-warns`, `fwdrop-flush-rebuilt`, `fwdrop-ufw-rules`, `fwdrop-nft-advice-works`, `fwdrop-nft-warning-gone`
 
-### #700 Linux: Kiri's networks keep clear of Docker's, whichever engine starts first (unreleased)
+### #700 Linux: Hangar's networks keep clear of Docker's, whichever engine starts first (unreleased)
 - Fixes: #489 Linux: default bridge takes 172.17.0.0/16 while docker0 already owns it — containers cannot reach their own gateway
 - Caused: none known
 - Caused by: -
 - Check: `taken-default-bridge-moves`, `taken-pool-network-moves`, `taken-user-subnet-refused`, `taken-stop`, `taken-by-other-bridges`, `taken-wake`, `taken-default-bridge-internet`
 
-### #704 Windows: docker brings Kiri back after WSL restarts, a wake or a dead bridge, and only a real Stop says Kiri is stopped (unreleased)
-- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Kiri is stopped: press Start" and the bridge is not rebuilt
+### #704 Windows: docker brings Hangar back after WSL restarts, a wake or a dead bridge, and only a real Stop says Hangar is stopped (unreleased)
+- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Hangar is stopped: press Start" and the bridge is not rebuilt
 - Caused: none known
 - Caused by: -
-- Check: `engine-stopped-says-kiri-start`
+- Check: `engine-stopped-says-hangar-start`
 
 ### #677 Layers: directories keep the layer's modification time, as in Docker (unreleased)
-- Fixes: #676 Image layers: directories lose their modification time (every one shows when Kiri unpacked the layer)
+- Fixes: #676 Image layers: directories lose their modification time (every one shows when Hangar unpacked the layer)
 - Caused: #709, walking each folder path from the layer root slowed first docker run on layers with 50,000 folders and kept the earlier mtime for duplicate path spellings (found benchmarking large layers)
 - Caused by: -
 - Check: `import-dir-mtime`, `layer-dir-times-alpine`, `layer-dir-times-edges`, `layer-dir-times-cp-out`, `layer-dir-times-commit`
 
 ### #696 Engine: containers reach the internet on a Linux host that also has Docker (unreleased)
-- Fixes: #247 Bridge containers have no outbound TCP/UDP when host FORWARD policy is DROP (no accept or MASQUERADE rules for kiri0); #330 Linux: containers have no DNS on the default bridge; Compose/BuildKit builds can't resolve a digest-pinned base; bun install gets ConnectionRefused
+- Fixes: #247 Bridge containers have no outbound TCP/UDP when host FORWARD policy is DROP (no accept or MASQUERADE rules for hangar0); #330 Linux: containers have no DNS on the default bridge; Compose/BuildKit builds can't resolve a digest-pinned base; bun install gets ConnectionRefused
 - Caused: #705, rules placed in DOCKER-USER were not re-added after iptables -F DOCKER-USER and a failed iptables-legacy attempt was never retried (found testing firewall reloads)
 - Caused by: -
 - Check: `dockerfw-internet`, `dockerfw-rules`, `dockerfw-docker-kept-apart`, `dockerfw-docker-reachable`
@@ -802,13 +802,13 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: #621
 - Check: `kill-during-start`, `kill-stuck-start`
 
-### #644 Windows: a set-up Kiri opens its main window when WSL is slow to answer (unreleased)
-- Fixes: #427 Windows: Kiri opens on "Install WSL" when WSL is installed but slow to answer
+### #644 Windows: a set-up Hangar opens its main window when WSL is slow to answer (unreleased)
+- Fixes: #427 Windows: Hangar opens on "Install WSL" when WSL is installed but slow to answer
 - Caused: none known
 - Caused by: -
 - Check: none
 
-### #642 DNS: a container starts even when Kiri's listener on the network's gateway cannot be opened (unreleased)
+### #642 DNS: a container starts even when Hangar's listener on the network's gateway cannot be opened (unreleased)
 - Fixes: #477 WSL 2 Linux host: user-defined bridge networks fail at gateway DNS bind (EINVAL)
 - Caused: none known
 - Caused by: -
@@ -880,7 +880,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `top-l`, `top-l-values`, `top-efl-cmd`, `top-sort`, `top-sort-k`, `top-width`, `top-title-refused`, `top-title-no-pid`
 
-### #624 DNS: a container can run its own server on port 53, and builds on Windows use Kiri's resolver (unreleased)
+### #624 DNS: a container can run its own server on port 53, and builds on Windows use Hangar's resolver (unreleased)
 - Fixes: #209 Windows: docker build hangs when a RUN step needs network (BuildKit has no usable DNS)
 - Caused: none known
 - Caused by: -
@@ -916,7 +916,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: none
 
-### #613 kiri update with a container is Docker's update; the suite can run through kiri's commands (unreleased)
+### #613 hangar update with a container is Docker's update; the suite can run through hangar's commands (unreleased)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
@@ -977,13 +977,13 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `machine-stop-again`, `machine-start-again`
 
 ### #588 Engine: eight Docker behaviour differences fixed (--volumes-from, --pid, docker top, exposed ports, connection close) (unreleased)
-- Fixes: #347 Engine: `--pid container:NAME` and `--pid host` are dropped without an error; #348 API: `docker top` ignores the ps arguments (`ps_args`); #423 Kiri reports a custom bridge name that it does not use; #440 Images: a damaged images.json is repaired without a warning, and the image made last drops out of the list; #450 Engine: `--volumes-from` is ignored without a word, so backups made with it are empty; #479 .NET Testcontainers 4.11.0 hangs after container-start 204 response on Kiri 0.2.1; #492 docker inspect leaves unpublished EXPOSE ports out of NetworkSettings.Ports, so Traefik's docker provider cannot find a container's port; #520 Daemon ignores `Connection: close` on Windows named pipe; Docker.DotNet / Testcontainers hang on 204 responses; #551 Engine exec inspect returns status code null for not finished commands
+- Fixes: #347 Engine: `--pid container:NAME` and `--pid host` are dropped without an error; #348 API: `docker top` ignores the ps arguments (`ps_args`); #423 Hangar reports a custom bridge name that it does not use; #440 Images: a damaged images.json is repaired without a warning, and the image made last drops out of the list; #450 Engine: `--volumes-from` is ignored without a word, so backups made with it are empty; #479 .NET Testcontainers 4.11.0 hangs after container-start 204 response on Hangar 0.2.1; #492 docker inspect leaves unpublished EXPOSE ports out of NetworkSettings.Ports, so Traefik's docker provider cannot find a container's port; #520 Daemon ignores `Connection: close` on Windows named pipe; Docker.DotNet / Testcontainers hang on 204 responses; #551 Engine exec inspect returns status code null for not finished commands
 - Caused: none known
 - Caused by: #242 (for #440)
 - Check: `connection-close-start`, `http10-start-closes`, `keep-alive-start-stays`, `connection-close-said`, `http10-ping-closes`, `pid-mode-inspect`, `pid-container-sees`, `pid-container-pid1`, `pid-host-sees-more`, `pid-own-default`, `pid-container-stopped`, `pid-container-unknown`, `bridge-name-refused`, `bridge-name-nothing-made`, `bridge-name-empty`, `port-exposed-null`, `port-exposed-stopped`, `volumes-from-running`, `volumes-from-ro`, `volumes-from-inspect`, `volumes-from-stopped`, `volumes-from-unknown`, `volumes-from-anon-kept`, `top-aux`, `top-aux-master`, `top-eo`, `top-eo-rss`, `top-ps-args-refused`, `ij-setup`, `ij-info-warns`, `ij-info-names-lost`, `ij-layers-kept`, `ij-layers-kept-next-start`, `ij-warning-gone`
 
 ### #584 Networks: a container can leave its first network, as with Docker (unreleased)
-- Fixes: #418 Kiri refuses to disconnect a container from its first network, and .NET Aspire (DCP) fails
+- Fixes: #418 Hangar refuses to disconnect a container from its first network, and .NET Aspire (DCP) fails
 - Caused: none known
 - Caused by: -
 - Check: `leave-first-network`, `leave-first-inspect`, `leave-first-default-route`, `leave-first-dns`, `leave-first-no-eth1`, `leave-first-running-refused`, `leave-last-network`, `leave-last-reconnect`, `leave-first-network-rm`
@@ -1013,7 +1013,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `filter-ancestor-tag`, `filter-ancestor-id`, `filter-ancestor-no-glob`
 
 ### #428 Engine: --add-host overrides host.docker.internal, as on Docker (unreleased)
-- Fixes: #425 `--add-host host.docker.internal:<ip>` is ignored: Kiri's own entry comes first in /etc/hosts
+- Fixes: #425 `--add-host host.docker.internal:<ip>` is ignored: Hangar's own entry comes first in /etc/hosts
 - Caused: none known
 - Caused by: -
 - Check: `add-host-override`
@@ -1048,7 +1048,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: none
 
-### #561 UI: First launch — a failed setup step waits in a checklist instead of closing Kiri (0.2.2)
+### #561 UI: First launch — a failed setup step waits in a checklist instead of closing Hangar (0.2.2)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
@@ -1096,14 +1096,14 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: #491
 - Check: none
 
-### #505 Windows: launching Kiri at login no longer undoes a Stop (0.2.2)
-- Fixes: #394 Windows: launching Kiri at login undoes a Stop
+### #505 Windows: launching Hangar at login no longer undoes a Stop (0.2.2)
+- Fixes: #394 Windows: launching Hangar at login undoes a Stop
 - Caused: none known
 - Caused by: -
 - Check: none
 
 ### #491 Import: volumes, shared-network containers and digest-pinned images come across; a volume in use is not copied (0.2.2)
-- Fixes: #345 kiri import copies a volume while a running container is writing to it, and reports done; #375 kiri import: containers using --network container:<id> fail with "conflicting options: hostname and the network mode" and drop container options; #376 kiri import: volume import fails when source lacks 5 hardcoded helper images, and container import leaves empty volumes marked "Already in Kiri"; #377 kiri import: containers using digest-pinned untagged images (repo@sha256:...) fail with "No such image"
+- Fixes: #345 hangar import copies a volume while a running container is writing to it, and reports done; #375 hangar import: containers using --network container:<id> fail with "conflicting options: hostname and the network mode" and drop container options; #376 hangar import: volume import fails when source lacks 5 hardcoded helper images, and container import leaves empty volumes marked "Already in Hangar"; #377 hangar import: containers using digest-pinned untagged images (repo@sha256:...) fail with "No such image"
 - Caused: #506, the volume-import helper was chosen by image name and author-set creation date rather than an official pull digest (found in a review of merges since 0.2.1)
 - Caused by: -
 - Check: none
@@ -1175,7 +1175,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `info-system-time`
 
 ### #313 Fixes from reviewing the 0.2.2 merges: VM boot, docker rm, import and setup edge cases (0.2.2)
-- Fixes: #408 Kiri `import` command not working
+- Fixes: #408 Hangar `import` command not working
 - Caused: none known
 - Caused by: #267, #306, #307, #312
 - Check: `crash-rm-frees-layer`, `created-rm-frees-layer`
@@ -1186,7 +1186,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `layer-hardlink-symlinks`
 
-### #390 Testcontainers' Mongo, and other exec-based containers, start on Kiri (0.2.2)
+### #390 Testcontainers' Mongo, and other exec-based containers, start on Hangar (0.2.2)
 - Fixes: #387 exec start / attach answer 101 to clients that didn't ask to upgrade; Testcontainers reads no ExitCode
 - Caused: none known
 - Caused by: -
@@ -1229,7 +1229,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: none
 
 ### #318 Windows: Docker works again after WSL restarts (0.2.2)
-- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Kiri is stopped: press Start" and the bridge is not rebuilt
+- Fixes: #93 After long idle / Windows sleep, `docker` fails with "Hangar is stopped: press Start" and the bridge is not rebuilt
 - Caused: #395 (open; items 1 and 4 addressed in #713), four leftovers in the Windows WSL restart path: bridge stays on an old engine for a session, a dead socket waits 25 s per start, back-off errors outlast their cause, and Start's retry loop can hold the engine thread (filed after #318)
 - Caused by: -
 - Check: none
@@ -1241,7 +1241,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `start-after-service-restart`
 
 ### #371 Security: seccomp profiles are applied, and the default filter matches Docker's (0.2.2)
-- Fixes: #130 Container security: custom seccomp profiles without weakening Kiri host isolation; #327 Default seccomp filter denies read-only adjtimex (modes=0); #48 Gaps against OrbStack: engine doesn't restart after update, docker build fails (buildkit layer not unpacked), no inotify on bind mounts, no default seccomp
+- Fixes: #130 Container security: custom seccomp profiles without weakening Hangar host isolation; #327 Default seccomp filter denies read-only adjtimex (modes=0); #48 Gaps against OrbStack: engine doesn't restart after update, docker build fails (buildkit layer not unpacked), no inotify on bind mounts, no default seccomp
 - Caused: #396, adding the seccomp field to Process broke compilation of Process::for_test from #341 (found running cargo test -p kiri-init on Linux)
 - Caused by: -
 - Check: `seccomp-info`, `seccomp-custom-profile`, `seccomp-custom-rest-allowed`, `seccomp-bad-profile-refused`, `seccomp-bad-profile-says-why`, `seccomp-vsock-custom`, `seccomp-exec-profile`, `seccomp-privileged-keeps-profile`, `seccomp-profile-denying-seccomp-runs`, `seccomp-profile-killing-seccomp-runs`, `seccomp-overlapping-rules-higher-index-first`, `seccomp-profile-late-under-no-new-privileges`, `seccomp-profile-early-without-no-new-privileges`
@@ -1259,32 +1259,32 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `bind-inotify`
 
 ### #321 One shared root mount per container, so docker cp never mounts it twice (0.2.2)
-- Fixes: #227 Linux: every `docker build` fails — Kiri's internal builder container cannot start (mount rootfs: Resource busy)
+- Fixes: #227 Linux: every `docker build` fails — Hangar's internal builder container cannot start (mount rootfs: Resource busy)
 - Caused: none known
 - Caused by: -
 - Check: `cp-during-start-one-mount`, `cp-during-restart`, `failed-start-frees-root`, `cp-stopped-unmounts`
 
 ### #312 Containers start and commit correctly on kernels with overlayfs index on (Arch, CachyOS) (0.2.2)
-- Fixes: #227 Linux: every `docker build` fails — Kiri's internal builder container cannot start (mount rootfs: Resource busy); #246 buildx docker-container builder fails on first start: mount rootfs Resource busy (os error 16); #230 Linux: container overlay mounts leak across a daemon restart — nothing can start until manually unmounted
+- Fixes: #227 Linux: every `docker build` fails — Hangar's internal builder container cannot start (mount rootfs: Resource busy); #246 buildx docker-container builder fails on first start: mount rootfs Resource busy (os error 16); #230 Linux: container overlay mounts leak across a daemon restart — nothing can start until manually unmounted
 - Caused: #313, two concurrent first mounts of a fresh container could mark its layer plain and mount with kernel defaults (found reviewing the 0.2.2 merges)
 - Caused by: -
 - Check: `commit-renamed-dir`, `cp-then-start`
 
-### #309 GET /distribution/{name}/json: image update checks (Watchtower, Arcane) work on Kiri (0.2.2)
+### #309 GET /distribution/{name}/json: image update checks (Watchtower, Arcane) work on Hangar (0.2.2)
 - Fixes: #257 GET /distribution/{name}/json is missing, so image-update checks in Docker tools fail
 - Caused: none known
 - Caused by: -
 - Check: `distribution`, `distribution-missing`
 
-### #307 Opening Kiri from Finder no longer quits silently when a shell profile is a link to nothing (0.2.2)
-- Fixes: #250 macOS: launching Kiri from Finder/Dock exits silently (open returns 0), and the log records command="" instead of what failed; #457 App exits with "Permission denied (os error 13)" when ~/.zshrc / ~/.zprofile are read-only
+### #307 Opening Hangar from Finder no longer quits silently when a shell profile is a link to nothing (0.2.2)
+- Fixes: #250 macOS: launching Hangar from Finder/Dock exits silently (open returns 0), and the log records command="" instead of what failed; #457 App exits with "Permission denied (os error 13)" when ~/.zshrc / ~/.zprofile are read-only
 - Caused: #313, some setup steps still failed without naming the step, and unit tests wrote into ~/.kiri/logs (found reviewing the 0.2.2 merges)
 - Caused by: -
 - Check: none
 
-### #306 kiri import: say plainly when OrbStack or Docker Desktop isn't running, and use whichever is (0.2.2)
-- Fixes: #266 kiri import --list fails on a fresh machine when the default source context does not exist; #408 Kiri `import` command not working
-- Caused: #313, kiri import --list with an item, unknown flags or --help ran a full import instead of showing usage (found reviewing the 0.2.2 merges)
+### #306 hangar import: say plainly when OrbStack or Docker Desktop isn't running, and use whichever is (0.2.2)
+- Fixes: #266 hangar import --list fails on a fresh machine when the default source context does not exist; #408 Hangar `import` command not working
+- Caused: #313, hangar import --list with an item, unknown flags or --help ran a full import instead of showing usage (found reviewing the 0.2.2 merges)
 - Caused by: -
 - Check: none
 
@@ -1336,7 +1336,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: #181, #183
 - Check: `exit-126-not-executable`, `not-executable-msg`, `exit-127-missing-path`, `engine-stop`, `engine-stop-all-down`, `engine-stop-then-docker-stop`, `engine-start`, `engine-start-brings-back`, `engine-start-then-stop`, `engine-start-then-stop-none-run`, `engine-start-then-stop-refused`, `engine-start-again`, `engine-start-again-brings-back`, `ss-stop`, `ss-stop-all-down`, `ss-docker-stop-while-stopped`, `ss-start`, `ss-start-brings-back`, `ss-stop-again`, `ss-start-then-stop`, `ss-start-then-stop-none-run`, `ss-start-then-stop-refused`, `ss-restarted-start`, `ss-restarted-brings-back`, `ss-restarted-all-always`, `exit-127-missing`, `dir-msg`, `exec-dir-msg`, `no-shebang`, `missing-interpreter`, `exec-no-shebang`, `init-no-shebang`, `init-missing-interpreter`, `exit-126-exec`
 
-### #233 USB: devices Kiri waits for are listed, can be let go, and are never lost on a quick drop (0.2.1)
+### #233 USB: devices Hangar waits for are listed, can be let go, and are never lost on a quick drop (0.2.1)
 - Fixes: no issue
 - Caused: none known
 - Caused by: #212
@@ -1362,7 +1362,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 
 ### #142 Containers: finish stopping before answering lifecycle requests (0.2.1)
 - Fixes: no issue
-- Caused: #216, making stop answer 304 when nothing is running left restarts held while Kiri was stopped uncancellable, and a stop racing a backoff restart still let the container start (found in follow-up testing)
+- Caused: #216, making stop answer 304 when nothing is running left restarts held while Hangar was stopped uncancellable, and a stop racing a backoff restart still let the container start (found in follow-up testing)
 - Caused by: -
 - Check: `lifecycle-response-status`
 
@@ -1416,7 +1416,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 
 ### #181 Stop: the daemon stays up, so launchd stops restarting it every 10 s and Start works (0.2.1)
 - Fixes: #170 请看提交的报告
-- Caused: #234, starting held containers in a background thread without locking against Stop let Start followed quickly by Stop leave containers running while Kiri reported stopped
+- Caused: #234, starting held containers in a background thread without locking against Stop let Start followed quickly by Stop leave containers running while Hangar reported stopped
 - Caused by: -
 - Check: none
 
@@ -1432,7 +1432,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: none
 
-### #174 kiri on the PATH finds the guest kernel (0.2.1)
+### #174 hangar on the PATH finds the guest kernel (0.2.1)
 - Fixes: #170 请看提交的报告
 - Caused: none known
 - Caused by: -
@@ -1469,7 +1469,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Check: `stdio-reopen-nonroot`, `stdio-reopen-exec`, `stdio-dev-null-kept`
 
 ### #117 Windows: setup carries on after a failed engine step (0.2.0)
-- Fixes: #92 `setup.json` `done:false` leaves Kiri silently dead — no retry, engine never starts
+- Fixes: #92 `setup.json` `done:false` leaves Hangar silently dead — no retry, engine never starts
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -1486,14 +1486,14 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `system-df-sizes`
 
-### #111 kiri machine: shell works on Linux hosts and on Windows (0.2.0)
+### #111 hangar machine: shell works on Linux hosts and on Windows (0.2.0)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
 - Check: none
 
 ### #110 Domain router: a container that publishes port 80 or 443 gets it (0.2.0)
-- Fixes: #97 Domain router always binds ports 80/443, even with Domains turned off, and the app-started daemon ignores KIRI_HTTP_PORT
+- Fixes: #97 Domain router always binds ports 80/443, even with Domains turned off, and the app-started daemon ignores HANGAR_HTTP_PORT
 - Caused: none known
 - Caused by: -
 - Check: `domain-port-yield`, `domain-port-back`
@@ -1558,8 +1558,8 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `stdin-end-every-time`
 
-### #75 Mac: the Finder mount never covers your files or another mount at ~/Kiri (0.2.0)
-- Fixes: #40 macOS: the Finder mount hides an existing ~/Kiri folder and force-unmounts other mounts
+### #75 Mac: the Finder mount never covers your files or another mount at ~/Hangar (0.2.0)
+- Fixes: #40 macOS: the Finder mount hides an existing ~/Hangar folder and force-unmounts other mounts
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -1618,14 +1618,14 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `vol-copyup-under-bind`
 
-### #34 e2e: test the engine under test, never the installed Kiri (0.1.18)
+### #34 e2e: test the engine under test, never the installed Hangar (0.1.18)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
 - Check: none
 
 ### #28 Linux: privileged containers get their own /dev, never the host's (0.1.18)
-- Fixes: #26 Linux Host: Starting privileged container (kiri k8s) unlinks /dev/ptmx, breaking terminal creation
+- Fixes: #26 Linux Host: Starting privileged container (hangar k8s) unlinks /dev/ptmx, breaking terminal creation
 - Caused: none known
 - Caused by: -
 - Check: `privileged-host-ptmx`, `privileged-devices`, `privileged-tty`
@@ -1666,7 +1666,7 @@ A log of every merged bug fix in Kiri, newest first, together with any later bug
 - Caused by: -
 - Check: `dns-default-bridge-gateway`, `dns-default-bridge-no-loopback`, `build-resolvconf`, `build-no-public-resolver`, `build-dns`
 
-### #11 Container DNS survives the Mac's VM resolver going down; a deleted Kiri hands docker build back (0.1.18)
+### #11 Container DNS survives the Mac's VM resolver going down; a deleted Hangar hands docker build back (0.1.18)
 - Fixes: #27 Container DNS fails on Macs with Cisco Umbrella
 - Caused: none known
 - Caused by: -

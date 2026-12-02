@@ -14,26 +14,26 @@ const P = [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], read
   containers: [m("web", 1, "exited"), m("web", 2, "running"), m("api", 1, "running"), m("worker", 1, "exited"), m("busy", 1, "running"), m("bad", 1, "running")] },
   { name: "quiet", dir: "/w/quiet", files: ["/w/quiet/compose.yaml"], readable: true, updated: now - 60, services: [svc("app", [])], containers: [m("app", 1, "exited")] }];
 const port = (p) => ({ IP: "0.0.0.0", PrivatePort: +p.split(":")[1], PublicPort: +p.split(":")[0], Type: "tcp" });
-const lists = () => kiri.on({ type: "lists", images: [], volumes: [], networks: [], containers: P.flatMap((p) => p.containers.map((c) => ({ Id: c.id, Names: ["/" + c.name], Image: c.image, State: c.state, Status: c.state === "running" ? "Up 1 hour" : "Exited (0)", Created: 1,
+const lists = () => hangar.on({ type: "lists", images: [], volumes: [], networks: [], containers: P.flatMap((p) => p.containers.map((c) => ({ Id: c.id, Names: ["/" + c.name], Image: c.image, State: c.state, Status: c.state === "running" ? "Up 1 hour" : "Exited (0)", Created: 1,
   Ports: c.state === "running" ? (p.services.find((s) => s.name === c.service).ports || []).map(port) : [], Labels: { "com.docker.compose.project": p.name, "com.docker.compose.service": c.service } }))) });
-const on = (share) => kiri.on({ type: "status", version: "0.1.4", dev: share, share, app: "Hangar", ours: "kiri", context: "kiri" });
+const on = (share) => hangar.on({ type: "status", version: "0.1.4", dev: share, share, app: "Hangar", ours: "hangar", context: "hangar" });
 ui.vm = "running"; on(true); lists();
-kiri.on({ type: "composeprojects", logos: {}, projects: P });
+hangar.on({ type: "composeprojects", logos: {}, projects: P });
 sh.account = { signedIn: true };
 show("compose");
 // shop-web-2's row: Containers' row, the same on the list and the Services tab.
 const webCell = (tbl) => document.querySelector(`${tbl} tbody tr[data-key="c-web-2"] td.col-share`);
 t("the list: a link going live shows at once", () => {
   eq(!!webCell("table[data-view=compose]")?.querySelector(".shc.live"), false, "not shared yet");
-  kiri.on({ type: "share", id: 61, source: "shop-web-2", state: "connecting" });
-  kiri.on({ type: "share", id: 61, source: "shop-web-2", state: "live", url: "https://web-y.runkiri.cloud" });
+  hangar.on({ type: "share", id: 61, source: "shop-web-2", state: "connecting" });
+  hangar.on({ type: "share", id: 61, source: "shop-web-2", state: "live", url: "https://web-y.runkiri.cloud" });
   eq(!!webCell("table[data-view=compose]")?.querySelector(".shc.live"), true, "live, without a list refresh");
-  kiri.on({ type: "share", id: 61, source: "shop-web-2", state: "ended" });
+  hangar.on({ type: "share", id: 61, source: "shop-web-2", state: "ended" });
   eq(!!webCell("table[data-view=compose]")?.querySelector(".shc.live"), false, "its end shows too");
 });
 t("a project's Services tab: the same", () => {
   cmpOpen("shop"); click(document.querySelector('[data-cmptab="services"]'));
-  kiri.on({ type: "share", id: 62, source: "shop-web-2", state: "live", url: "https://web-z.runkiri.cloud" });
+  hangar.on({ type: "share", id: 62, source: "shop-web-2", state: "live", url: "https://web-z.runkiri.cloud" });
   eq(!!webCell("table[data-view=cmpsvcs]")?.querySelector(".shc.live"), true, "live, without a list refresh");
   cmp.open = null; render();
 });

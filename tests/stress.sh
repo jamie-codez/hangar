@@ -6,9 +6,9 @@
 #
 #   tests/stress.sh                          # every case, two to five minutes
 #   tests/stress.sh rm-f-exit-code           # only the cases named
-#   KIRI_STRESS_ROUNDS=3 tests/stress.sh     # three times the rounds
-#   KIRI_STRESS_SECONDS=600 tests/stress.sh  # churn-beside-df for 10 minutes (default 60)
-#   KIRI_TEST_CLI=kiri tests/stress.sh       # through kiri's own commands
+#   HANGAR_STRESS_ROUNDS=3 tests/stress.sh     # three times the rounds
+#   HANGAR_STRESS_SECONDS=600 tests/stress.sh  # churn-beside-df for 10 minutes (default 60)
+#   HANGAR_TEST_CLI=hangar tests/stress.sh       # through hangar's own commands
 #
 # The cases:
 #   starts-beside-df    container starts beside four loops of system df on a
@@ -34,7 +34,7 @@
 #                       container (#83; skipped without buildx)
 #
 # The engine is found as tests/e2e.sh finds it (DOCKER_CONTEXT, default
-# kiri); images come from KIRI_TEST_REGISTRY (tests/lib/images.sh). It only
+# hangar); images come from HANGAR_TEST_REGISTRY (tests/lib/images.sh). It only
 # touches what it makes (names kiri-stress-*, label kiri-stress=1), removes
 # it at the end, and never prunes. Exits non-zero if any case fails.
 
@@ -43,37 +43,37 @@ export DOCKER_CONTEXT=${DOCKER_CONTEXT:-kiri}
 D=docker
 SOCK=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null); SOCK=${SOCK#unix://}
 [ -S "$SOCK" ] || { echo "stress: no engine socket for context $DOCKER_CONTEXT ($SOCK)"; exit 1; }
-export KIRI_SOCKET=$SOCK
-# KIRI_TEST_CLI=kiri: the commands go through `kiri`, found as tests/e2e.sh does.
-if [ "${KIRI_TEST_CLI:-docker}" = kiri ]; then
+export HANGAR_SOCKET=$SOCK
+# HANGAR_TEST_CLI=hangar: the commands go through `hangar`, found as tests/e2e.sh does.
+if [ "${HANGAR_TEST_CLI:-docker}" = hangar ]; then
   if [ -z "${KIRI:-}" ]; then
-    KIRI=$(for p in $(lsof -t "$SOCK" 2>/dev/null); do lsof -a -d txt -Fn -p "$p" 2>/dev/null; done | sed -n 's/^n//p' | grep '/kiri$' | head -1)
-    [ -x "$KIRI" ] || KIRI=$(cd "$(dirname "$0")/.." && pwd)/target/release/kiri
+    KIRI=$(for p in $(lsof -t "$SOCK" 2>/dev/null); do lsof -a -d txt -Fn -p "$p" 2>/dev/null; done | sed -n 's/^n//p' | grep '/hangar$' | head -1)
+    [ -x "$KIRI" ] || KIRI=$(cd "$(dirname "$0")/.." && pwd)/target/release/hangar
   fi
-  [ -x "$KIRI" ] || { echo "stress: KIRI_TEST_CLI=kiri, but no kiri binary found (set KIRI)"; exit 1; }
+  [ -x "$KIRI" ] || { echo "stress: HANGAR_TEST_CLI=hangar, but no hangar binary found (set KIRI)"; exit 1; }
   D=$KIRI
   echo "stress: commands go through $KIRI"
 fi
-ROUNDS=${KIRI_STRESS_ROUNDS:-1}
-CHURN_SECONDS=${KIRI_STRESS_SECONDS:-60}
+ROUNDS=${HANGAR_STRESS_ROUNDS:-1}
+CHURN_SECONDS=${HANGAR_STRESS_SECONDS:-60}
 P=kiri-stress
 L=(--label "$P=1")
 IMG=alpine:latest
 WORK=$(mktemp -d)
 PASS=0 FAIL=0 SKIP=0 FAILED=()
 T_START=$SECONDS
-# $D quoted: the kiri binary's path may hold a space (Kiri Repro.app).
+# $D quoted: the hangar binary's path may hold a space (Hangar Repro.app).
 kiri_docker() { "$D" "$@"; }
 # shellcheck source=SCRIPTDIR/lib/images.sh
 . "$(dirname "$0")/lib/images.sh"
 # shellcheck source=SCRIPTDIR/lib/regressions.sh
 . "$(dirname "$0")/lib/regressions.sh"
 
-# On macOS the engine's Linux is Kiri's VM, which this shell cannot see; on a
+# On macOS the engine's Linux is Hangar's VM, which this shell cannot see; on a
 # Linux host and in WSL it is this host, so leftovers there are looked for too.
 KVER=$(perl -e 'alarm 30; exec @ARGV' "$D" version --format '{{.Server.KernelVersion}}' 2>/dev/null)
-case ${KIRI_TEST_SYSTEM:-} in
-  mac | linux | wsl) SYS=$KIRI_TEST_SYSTEM ;;
+case ${HANGAR_TEST_SYSTEM:-} in
+  mac | linux | wsl) SYS=$HANGAR_TEST_SYSTEM ;;
   *) case $KVER in *-kiri) SYS=mac ;; *[Mm]icrosoft*) SYS=wsl ;; *) SYS=linux ;; esac ;;
 esac
 echo "stress: $SYS (kernel $KVER), rounds x$ROUNDS, churn ${CHURN_SECONDS}s"
@@ -98,11 +98,11 @@ tm() {
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 # stats FILE COLUMN: "p50 X ms, max Y ms" of that column's numbers.
 stats() { awk -v c="$2" '{print $c}' "$1" | sort -n | awk '{a[NR]=$1} END {if (NR) printf "p50 %d ms, max %d ms", a[int((NR+1)/2)], a[NR]; else printf "none"}'; }
-# Which cases run: the names given, KIRI_TEST_ONLY's pattern, else all.
+# Which cases run: the names given, HANGAR_TEST_ONLY's pattern, else all.
 CASES=" $* "
 selected() {
   [ "$CASES" = "  " ] || [[ "$CASES" == *" $1 "* ]] || return 1
-  [ -z "${KIRI_TEST_ONLY:-}" ] || [[ $1 =~ $KIRI_TEST_ONLY ]]
+  [ -z "${HANGAR_TEST_ONLY:-}" ] || [[ $1 =~ $HANGAR_TEST_ONLY ]]
 }
 case_start() { printf '\n== %s: %s\n' "$1" "$2"; }
 # check NAME OK MEASURED: the case's verdict (OK is 1 or 0) and what it saw.
@@ -378,7 +378,7 @@ fi
 
 # (e) buildx's docker-container builder made, bootstrapped and removed, round
 # after round, each with a fresh name: every first bootstrap must start its
-# BuildKit container, with no retry. Kiri 0.1.18 closed the connection after
+# BuildKit container, with no retry. Hangar 0.1.18 closed the connection after
 # the copy into the container without saying so, and the start sent next on
 # it failed with "connection reset by peer" in about one round in six (#83).
 if selected buildx-bootstrap-loop; then

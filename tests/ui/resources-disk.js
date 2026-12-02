@@ -4,7 +4,7 @@ const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); };
 
-kiri.on({
+hangar.on({
   type: "resources",
   cpus: 4,
   memory_mib: 8192,
@@ -50,7 +50,7 @@ t("Raising disk slider enables Save and posts disk_gb in setresources", () => {
 });
 
 t("Pending disk growth while awake offers Restart VM to apply", () => {
-  kiri.on({
+  hangar.on({
     type: "resources",
     cpus: 4,
     memory_mib: 8192,
@@ -67,12 +67,12 @@ t("Pending disk growth while awake offers Restart VM to apply", () => {
   });
   if (!document.getElementById("res-restart")) throw new Error("missing Restart VM button");
   const text = document.querySelector(".settings").textContent;
-  if (!text.includes("KIRI_DISK_GB")) throw new Error("overridden notice should mention KIRI_DISK_GB");
+  if (!text.includes("HANGAR_DISK_GB")) throw new Error("overridden notice should mention HANGAR_DISK_GB");
   if (!text.includes("128 GB")) throw new Error("running footer should show current running disk size");
 });
 
 t("When disk_gb is absent (Linux/Windows), disk slider is hidden and Save omits disk_gb", () => {
-  kiri.on({
+  hangar.on({
     type: "resources",
     cpus: 4,
     memory_mib: 8192,

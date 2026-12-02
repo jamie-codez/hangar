@@ -17,7 +17,7 @@ const box = (el) => el.getBoundingClientRect();
 const shut = () => { while (pop()) kd("Escape"); };
 const fam = Array.from({ length: 1000 }, (_, i) => `Family ${String(i).padStart(4, "0")}`);
 fam[500] = "Crème Brûlée";
-kiri.on({ type: "fonts", families: fam, mono: ["Courier New", "Fira Code", "Menlo", "Monaco"] });
+hangar.on({ type: "fonts", families: fam, mono: ["Courier New", "Fira Code", "Menlo", "Monaco"] });
 show("settings");
 document.querySelector('[data-stab="appearance"]').click();
 // The buttons come from a MutationObserver, which runs before the window paints
@@ -175,9 +175,9 @@ setTimeout(() => {
     });
     t("Which steps stays open while a running build redraws Builds, and still picks", () => {
       const at = new Date().toISOString();
-      kiri.on({ type: "builds", builds: [{ id: "b1", builder: "kiri", name: "app", status: "running", started: at }] });
+      hangar.on({ type: "builds", builds: [{ id: "b1", builder: "hangar", name: "app", status: "running", started: at }] });
       show("builds");
-      const step = (done) => kiri.on({ type: "build", id: "b1", started: at, total: 3, done, steps: [
+      const step = (done) => hangar.on({ type: "build", id: "b1", started: at, total: 3, done, steps: [
         { name: "[1/3] FROM alpine", started: at, completed: at, cached: true },
         { name: "[2/3] RUN make", started: at, ...(done > 1 ? { completed: at } : {}) },
         ...(done > 1 ? [{ name: "[3/3] COPY . /app", started: at }] : [])] });

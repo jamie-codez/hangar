@@ -2,8 +2,8 @@
 //! daemon runs in a Linux distro there, away from the Windows store, so
 //! kiri-win sends the store's roots that the bundled set lacks (a company
 //! root, among them) and the ones the administrator distrusted
-//! (`PUT /kiri/roots/host`), when the engine starts and every minute. They
-//! are kept in `~/.kiri/host-roots.json`, so a pull before the window has
+//! (`PUT /hangar/roots/host`), when the engine starts and every minute. They
+//! are kept in `~/.hangar/host-roots.json`, so a pull before the window has
 //! sent them (the engine started by the boot command) trusts them too.
 
 use std::io::{self, Read};
@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn the_kept_roots_are_private_whatever_the_umask() {
         use std::os::unix::fs::PermissionsExt;
-        const CHILD: &str = "KIRI_TEST_HOSTROOTS_UMASK_DIR";
+        const CHILD: &str = "HANGAR_TEST_HOSTROOTS_UMASK_DIR";
         if let Some(d) = std::env::var_os(CHILD) {
             let d = Path::new(&d);
             for (i, mask) in [0o000, 0o022, 0o077].into_iter().enumerate() {

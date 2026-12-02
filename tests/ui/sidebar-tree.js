@@ -11,7 +11,7 @@ const saved = () => sent.filter((x) => x.type === "setpref" && x.name === "navCo
 
 t("the tree lists every group, in the order it reads", () => {
   eq([...document.querySelectorAll("aside .gtog[data-group]")].map((b) => b.dataset.group),
-    ["kiri", "docker", "kubernetes", "kubernetes/workloads", "kubernetes/network", "kubernetes/config", "machines", "netlab"], "groups");
+    ["hangar", "docker", "kubernetes", "kubernetes/workloads", "kubernetes/network", "kubernetes/config", "machines", "netlab"], "groups");
 });
 t("a heading folds its list, and the fold is saved to ui.json", () => {
   prefs.navCollapsed = []; sent.length = 0;
@@ -27,19 +27,19 @@ t("opening it again clears the fold, and saves that too", () => {
   eq(saved(), [[]], "saved");
 });
 t("the saved folds come back with the window, nested ones too", () => {
-  kiri.on({ type: "prefs", prefs: { navCollapsed: ["kiri", "kubernetes/network"] } });
-  eq([listOf("kiri").hidden, listOf("kubernetes/network").hidden, listOf("docker").hidden, listOf("kubernetes").hidden], [true, true, false, false], "restored");
-  kiri.on({ type: "prefs", prefs: { navCollapsed: [] } });
-  eq(listOf("kiri").hidden, false, "cleared");
+  hangar.on({ type: "prefs", prefs: { navCollapsed: ["hangar", "kubernetes/network"] } });
+  eq([listOf("hangar").hidden, listOf("kubernetes/network").hidden, listOf("docker").hidden, listOf("kubernetes").hidden], [true, true, false, false], "restored");
+  hangar.on({ type: "prefs", prefs: { navCollapsed: [] } });
+  eq(listOf("hangar").hidden, false, "cleared");
 });
 t("folded, the rail still shows every view's icon", () => {
-  kiri.on({ type: "prefs", prefs: { navCollapsed: ["kubernetes/config"] } });
+  hangar.on({ type: "prefs", prefs: { navCollapsed: ["kubernetes/config"] } });
   setRail(true);
   try {
     eq([shownOnScreen(view("pvcs")), shownOnScreen(view("containers"))], [true, true], "icons shown");
   } finally {
     setRail(false);
-    kiri.on({ type: "prefs", prefs: { navCollapsed: [] } });
+    hangar.on({ type: "prefs", prefs: { navCollapsed: [] } });
   }
 });
 t("Settings is titled Settings & Diagnostics", () => {

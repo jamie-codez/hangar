@@ -1,6 +1,6 @@
 # Features
 
-What Kiri supports today, through the `kiri` Docker context.
+What Hangar supports today, through the `hangar` Docker context.
 
 ## Platforms
 
@@ -34,18 +34,18 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   `--gateway`, `--ip-range`, `--aux-address`), `--ip`, `--mac-address`,
   `--dns`, `--dns-search`, `--dns-option`, `--domainname`, `--link`,
   `--ipv6` (Compose `enable_ipv6`: an IPv6 subnet beside the IPv4 one, from
-  `--subnet` or a /64 of Kiri's own under fd00::/8; the default bridge stays
+  `--subnet` or a /64 of Hangar's own under fd00::/8; the default bridge stays
   IPv4-only, as Docker's does), and
-  `http://<name>.kiri.local` once you turn it on (the app asks on first open;
-  Settings → Domains changes it), or `http://<name>.kiri.localhost` with no
-  setup. Compose services answer at `<service>.<project>.kiri.local`, and a
-  `dev.kiri.domain=api.myapp` label picks a container's own names; HTTPS too
-  (`https://<name>.kiri.local`), with Kiri's own certificate authority in
-  `~/.kiri/tls`, whose name constraints allow only `*.kiri.local` and
-  `*.kiri.localhost` (Settings → Domains → HTTPS asks macOS to trust it).
-  The routers' ports from the terminal: `kiri domains` shows them,
-  `kiri domains set --http 8080 --https 8443` moves them with no restart,
-  `kiri domains reset` puts back 80 and 443
+  `http://<name>.hangar.local` once you turn it on (the app asks on first open;
+  Settings → Domains changes it), or `http://<name>.hangar.localhost` with no
+  setup. Compose services answer at `<service>.<project>.hangar.local`, and a
+  `dev.hangar.domain=api.myapp` label picks a container's own names; HTTPS too
+  (`https://<name>.hangar.local`), with Hangar's own certificate authority in
+  `~/.kiri/tls`, whose name constraints allow only `*.hangar.local` and
+  `*.hangar.localhost` (Settings → Domains → HTTPS asks macOS to trust it).
+  The routers' ports from the terminal: `hangar domains` shows them,
+  `hangar domains set --http 8080 --https 8443` moves them with no restart,
+  `hangar domains reset` puts back 80 and 443
 - **Storage**: named and anonymous volumes, bind mounts of Mac paths
   (virtiofs), `--tmpfs`, `--mount`, `volume` commands; local volumes that
   bind a folder (`driver_opts: {type: none, o: bind, device: /path}`);
@@ -56,7 +56,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
 - **Images**: `pull` (with `docker login` credentials), `push`, `tag`,
   `save`, `load`, `history`, `search`, `image prune`, `system df`;
   **amd64 images run through Rosetta**, `--platform` honoured
-- **Private registries**: Kiri's own `~/.kiri/daemon.json` takes Docker's
+- **Private registries**: Hangar's own `~/.kiri/daemon.json` takes Docker's
   `insecure-registries` (hosts such as `registry.lan:5000`, or networks
   such as `10.0.0.0/8`, reached with a self-signed certificate or plain
   HTTP: HTTPS without checking the certificate first, then HTTP) and
@@ -69,7 +69,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   name resolves to, and a registry on this machine (`localhost` or a
   loopback address; not a name under `.localhost`) is tried over HTTPS
   without a certificate check, then HTTP, as in Docker. Where
-  Kiri is stricter than Docker: a network covers registries named by an
+  Hangar is stricter than Docker: a network covers registries named by an
   address in it (`10.1.2.3:5000`), not host names that resolve into it
   (list those by name), and must be a private range or a small one (a
   /16 or longer for IPv4, /48 for IPv6); a plain-HTTP (`http://`) mirror
@@ -83,27 +83,27 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   networks, so a network reaches `docker build` for a registry once an
   image from it has been pulled (until then such a `FROM` fails rather
   than going unchecked): pull from a new registry in a listed network once,
-  or list it by name. The lists, like Kiri's other settings, are changed
-  from this machine (the window, `kiri registry` or the file). Containers
-  can't change Kiri's settings through the engine's API, even with its
+  or list it by name. The lists, like Hangar's other settings, are changed
+  from this machine (the window, `hangar registry` or the file). Containers
+  can't change Hangar's settings through the engine's API, even with its
   socket. As with Docker, a container you give writable host folders can
-  change your files there, Kiri's settings among them, and a container
+  change your files there, Hangar's settings among them, and a container
   that can create containers with `--privileged`, `--pid=host`,
   `SYS_ADMIN`, `--device` or a mount of the host's root is as good as root
   on this machine. A daemon.json larger than
   256 KiB, or not a regular file, is ignored, and at most 256 hosts and
-  16 mirrors are read. Settings → Registries and `kiri registry
+  16 mirrors are read. Settings → Registries and `hangar registry
   insecure|mirror add|remove` edit the same file; Docker Desktop's
   daemon.json is never read or changed. A registry with a self-signed
   certificate is reached only once it is listed, as with Docker
 - **Builds**: `docker build` / `buildx build` through BuildKit running in a
-  Kiri container (buildx's docker-container driver), stopped when idle;
+  Hangar container (buildx's docker-container driver), stopped when idle;
   `--platform` for one platform at a time; on Apple silicon, amd64 build
   steps run through Rosetta too
-- **Vulnerability scanning**: `kiri scan <image>` (or an image's Security
+- **Vulnerability scanning**: `hangar scan <image>` (or an image's Security
   tab in the window) finds known CVEs in an image with Grype, on Mac,
   Windows and Linux — also what every build's page shows. Nothing leaves
-  your machine: Grype reads the image through an OCI layout of Kiri's own
+  your machine: Grype reads the image through an OCI layout of Hangar's own
   store, and the first scan downloads Grype and its database (about
   230 MB, 3 GB unpacked), kept for every scan after. The last 20 scans of
   an image are kept, with `--history` and `--json`, and finding
@@ -117,7 +117,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   Linux, and shows where it is inside Linux with the `--device` line to
   copy. On a Mac, a device that drops off the bus while attached (the board
   resets, or the Mac sleeps) is attached again when it comes back
-- **Mac integration**: container files at `~/Kiri` in Finder (read-only
+- **Mac integration**: container files at `~/Hangar` in Finder (read-only
   NFS, always current), SSH agent forwarding at
   `/run/host-services/ssh-auth.sock`
 - **Memory**: a balloon gives unused memory back while running, and the VM
@@ -127,95 +127,95 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   container has its own page with details, live logs (find, level filter),
   a command line (and "Open in Terminal" for a full shell) and its files
   (preview, Save to Downloads, Show in Finder); Settings for fonts, text
-  size, starting at sign-in, stopping the engine when Kiri quits, the VM's
+  size, starting at sign-in, stopping the engine when Hangar quits, the VM's
   CPUs, memory, swap and disk image size (`~/.kiri/vm.json`, used from the VM's
-  next start; `KIRI_CPUS`, `KIRI_MEMORY_MIB`, `KIRI_SWAP_MIB` and `KIRI_DISK_GB`
+  next start; `HANGAR_CPUS`, `HANGAR_MEMORY_MIB`, `HANGAR_SWAP_MIB` and `HANGAR_DISK_GB`
   override it; the disk grows online on boot and never shrinks) and local names
-- **Menu bar**: Kiri stays in the menu bar (or the tray on Windows and Linux)
+- **Menu bar**: Hangar stays in the menu bar (or the tray on Windows and Linux)
   when its window closes, with the VM's state, running containers (click one
-  to open it) and Start/Stop (`kiri engine start | stop | restart | status [--json]`
+  to open it) and Start/Stop (`hangar engine start | stop | restart | status [--json]`
   controls and inspects the engine from the terminal without waking a sleeping VM);
   Settings → Appearance → Closing the window can
   either keep the window hidden or free its page's memory until opened again
-- **Kubernetes**: `kiri k8s start` — a single-node k3s cluster in one
-  container, ready in ~20 s, as the `kiri` kubectl context
-- **Linux machines**: `kiri machine create dev --distro ubuntu` and
-  `kiri machine shell dev` — your user, sudo, and `/Users` at the same path;
+- **Kubernetes**: `hangar k8s start` — a single-node k3s cluster in one
+  container, ready in ~20 s, as the `hangar` kubectl context
+- **Linux machines**: `hangar machine create dev --distro ubuntu` and
+  `hangar machine shell dev` — your user, sudo, and `/Users` at the same path;
   `docker container prune` and `docker system prune` leave a stopped machine
-  alone (`kiri machine delete` removes it)
+  alone (`hangar machine delete` removes it)
 - **The app**: `cargo xtask app` builds `Hangar.app` with the `docker` CLI,
-  Compose and buildx inside; opening it runs `kiri setup` (docker context,
-  LaunchAgent, build builder) and the window; `kiri update` installs new
+  Compose and buildx inside; opening it runs `hangar setup` (docker context,
+  LaunchAgent, build builder) and the window; `hangar update` installs new
   releases after checking their SHA-256 and signature
-- **Linux hosts**: the same `kiri` with no VM — the agent runs on the host's
-  kernel (`cargo xtask linux`, `contrib/linux/kiri.service`); arm64 and
+- **Linux hosts**: the same `hangar` with no VM — the agent runs on the host's
+  kernel (`cargo xtask linux`, `contrib/linux/hangar.service`); arm64 and
   x86-64; `tests/linux-host.sh` checks it. Packaged as `.deb` and `.rpm`
-  (`packaging/linux`): `kiri` with the docker CLI, Compose and buildx, or
-  `kiri-lite` for the engine alone. Membership of the `kiri` group is
+  (`packaging/linux`): `hangar` with the docker CLI, Compose and buildx, or
+  `hangar-lite` for the engine alone. Membership of the `hangar` group is
   root-equivalent, exactly like the `docker` group
-- **Windows**: the x86-64 Linux build in a WSL2 distro, and `kiri-win.exe`,
-  which serves the API on `npipe:////./pipe/kiri` (the `kiri` docker
-  context) and carries it into WSL over one `wsl.exe … kiri bridge`, so it
+- **Windows**: the x86-64 Linux build in a WSL2 distro, and `hangar-win.exe`,
+  which serves the API on `npipe:////./pipe/hangar` (the `hangar` docker
+  context) and carries it into WSL over one `wsl.exe … hangar bridge`, so it
   needs no change to WSL's or Windows' network settings (`cargo xtask
-  msi` builds `target/Kiri-<version>-x86_64.msi`, a per-user installer
-  around `target/kiri-windows-x86_64`; `kiri.ps1` in that folder installs
+  msi` builds `target/Hangar-<version>-x86_64.msi`, a per-user installer
+  around `target/kiri-windows-x86_64`; `hangar.ps1` in that folder installs
   the same without an MSI). Not TCP:
   WSL's localhost relay drops half-closes, and `docker run` loses its
   output. Settings → Resources → WSL integration exposes per-distro engine
-  sockets under `/mnt/wsl/kiri/sockets/<distro>/docker.sock` (linked from
-  `/var/run/docker.sock` and a `kiri` Docker context when no `dockerd` is
+  sockets under `/mnt/wsl/hangar/sockets/<distro>/docker.sock` (linked from
+  `/var/run/docker.sock` and a `hangar` Docker context when no `dockerd` is
   running in that distro) and translates bind mounts from each enabled WSL 2
-  distro's Linux filesystem through `/mnt/wsl/kiri/roots/<distro>` (off by
+  distro's Linux filesystem through `/mnt/wsl/hangar/roots/<distro>` (off by
   default; Windows paths like `\\wsl.localhost\<distro>\…` work too)
 
 Kubernetes LoadBalancer services are published on `localhost`, and
-`kiri machine create NAME --systemd` boots systemd as the machine's init.
+`hangar machine create NAME --systemd` boots systemd as the machine's init.
 
 ## Releases
 
 The app and DMGs are signed with a Developer ID and notarized. Releases and
 the update feeds are at `https://download.runkiri.com`, and every file and
-feed names its architecture: `Kiri-<version>-arm64.dmg`, `Kiri-<version>-arm64.tar.gz`
+feed names its architecture: `Hangar-<version>-arm64.dmg`, `Hangar-<version>-arm64.tar.gz`
 and `latest-mac-arm64.json` for Apple silicon (`-x86_64` for Intel Macs),
-`Kiri-<version>-x86_64.msi` / `-arm64.msi` with `latest-windows-x86_64.json` /
+`Hangar-<version>-x86_64.msi` / `-arm64.msi` with `latest-windows-x86_64.json` /
 `latest-windows-arm64.json` for Windows. Each app reads only its own feed, and
-each platform is published on its own. Two DMGs: `Kiri-<version>-arm64.dmg`
-bundles the docker CLI, Compose and buildx; `Kiri-Lite-<version>-arm64.dmg`
+each platform is published on its own. Two DMGs: `Hangar-<version>-arm64.dmg`
+bundles the docker CLI, Compose and buildx; `Hangar-Lite-<version>-arm64.dmg`
 (`cargo xtask app-lite`) leaves them out and downloads the same pinned
 versions on first launch (`crates/kiri/src/cli_pins.rs`, checked by SHA-256)
 unless the Mac already has a docker CLI.
 
 ## Company certificates
 
-Kiri trusts the root certificates of the operating system and the Mozilla set that Kiri bundles. This applies to pulls, pushes, `docker login`, the update check, CLI and grype downloads, and Kiri Share. A registry signed by a company root certificate works when the system trusts that certificate.
+Hangar trusts the root certificates of the operating system and the Mozilla set that Hangar bundles. This applies to pulls, pushes, `docker login`, the update check, CLI and grype downloads, and Hangar Share. A registry signed by a company root certificate works when the system trusts that certificate.
 
-- **macOS**: Kiri reads the trust settings of the user, admin and system keychains. Mark the root certificate as trusted, for example: `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem`
-- **Linux**: Kiri reads the system CA bundle, for example in `/etc/ssl/certs`.
-- **Windows**: pulls run in the engine in WSL 2, away from the Windows certificate store, so the Kiri window copies the store into the engine: the root certificates of the current user (which include the machine's and those Group Policy adds) that the bundled set lacks, and the certificates in the Disallowed store (as well as bundled roots disabled for Server Authentication). It sends them when the engine starts and every minute while Kiri runs, and the engine keeps them for its next start. Kiri Share uses the Windows certificate store of the current user. Trust the company root certificate in Windows, for example `certutil -user -addstore Root ca.cer`; pulls trust it within a minute.
+- **macOS**: Hangar reads the trust settings of the user, admin and system keychains. Mark the root certificate as trusted, for example: `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem`
+- **Linux**: Hangar reads the system CA bundle, for example in `/etc/ssl/certs`.
+- **Windows**: pulls run in the engine in WSL 2, away from the Windows certificate store, so the Hangar window copies the store into the engine: the root certificates of the current user (which include the machine's and those Group Policy adds) that the bundled set lacks, and the certificates in the Disallowed store (as well as bundled roots disabled for Server Authentication). It sends them when the engine starts and every minute while Hangar runs, and the engine keeps them for its next start. Hangar Share uses the Windows certificate store of the current user. Trust the company root certificate in Windows, for example `certutil -user -addstore Root ca.cer`; pulls trust it within a minute.
 
 A root certificate that an administrator distrusts stays distrusted, even though the bundled Mozilla set has it:
 
 - **macOS**: "Never Trust" in the user or admin trust settings. Settings in the system domain are not read.
-- **Windows**: the certificates in the Disallowed store (and bundled roots disabled for Server Authentication in `ROOT`), for Kiri Share and for pulls in the engine (only the engine in WSL accepts Windows roots, and only from Kiri on Windows; a native Linux engine, containers, and other WSL distros are refused). A re-issued copy of a distrusted self-issued root, with the same subject and public key, is distrusted too; a distrusted cross-certificate leaves the self-signed root it shares a key with trusted.
+- **Windows**: the certificates in the Disallowed store (and bundled roots disabled for Server Authentication in `ROOT`), for Hangar Share and for pulls in the engine (only the engine in WSL accepts Windows roots, and only from Hangar on Windows; a native Linux engine, containers, and other WSL distros are refused). A re-issued copy of a distrusted self-issued root, with the same subject and public key, is distrusted too; a distrusted cross-certificate leaves the self-signed root it shares a key with trusted.
 - **Linux**: there is no list of distrusted certificates to read. A Mozilla root certificate that you remove from the system bundle (for example with `!` in `/etc/ca-certificates.conf`) is still trusted through the bundled set.
 
-Kiri does not check online revocation (CRL or OCSP).
+Hangar does not check online revocation (CRL or OCSP).
 
-NOTE: If `SSL_CERT_FILE` or `SSL_CERT_DIR` is set, Kiri reads the root certificates there instead of the system store, as OpenSSL does. The bundled Mozilla set stays in use, so these variables add root certificates and cannot limit trust to a private CA only. Kiri writes a warning when this occurs, and a company CA trusted in the keychain or system store is then not trusted.
+NOTE: If `SSL_CERT_FILE` or `SSL_CERT_DIR` is set, Hangar reads the root certificates there instead of the system store, as OpenSSL does. The bundled Mozilla set stays in use, so these variables add root certificates and cannot limit trust to a private CA only. Hangar writes a warning when this occurs, and a company CA trusted in the keychain or system store is then not trusted.
 
-If the system store causes a problem, set `KIRI_TLS_ROOTS=webpki`. Kiri then trusts only the bundled Mozilla set, as before: nothing is read from the system, so the roots an administrator distrusted are trusted again too. The Kiri app and the daemon do not read your shell environment; set the variable for them and restart Kiri:
+If the system store causes a problem, set `HANGAR_TLS_ROOTS=webpki`. Hangar then trusts only the bundled Mozilla set, as before: nothing is read from the system, so the roots an administrator distrusted are trusted again too. The Hangar app and the daemon do not read your shell environment; set the variable for them and restart Hangar:
 
-- **macOS**: `launchctl setenv KIRI_TLS_ROOTS webpki`
-- **Linux**: `sudo systemctl edit kiri`, add `Environment=KIRI_TLS_ROOTS=webpki` under `[Service]`, then `sudo systemctl restart kiri`.
+- **macOS**: `launchctl setenv HANGAR_TLS_ROOTS webpki`
+- **Linux**: `sudo systemctl edit hangar`, add `Environment=HANGAR_TLS_ROOTS=webpki` under `[Service]`, then `sudo systemctl restart hangar`.
 
-To trust a private certificate authority at a Kiri Share edge only, set `KIRI_SHARE_CA` to a PEM file of extra root certificates. Kiri adds them to the trusted roots for that edge only; a file that does not parse is an error, not a silent skip.
+To trust a private certificate authority at a Hangar Share edge only, set `HANGAR_SHARE_CA` to a PEM file of extra root certificates. Hangar adds them to the trusted roots for that edge only; a file that does not parse is an error, not a silent skip.
 
 ## Known issues
 
 - **Mac: an attached USB device leaves your containers while the Mac
   sleeps.** macOS takes USB devices off the bus when it sleeps, so a device
-  such as `/dev/ttyACM0` is gone from containers until the Mac wakes. Kiri
-  then attaches it again by itself. Kiri doesn't keep the Mac awake for a
+  such as `/dev/ttyACM0` is gone from containers until the Mac wakes. Hangar
+  then attaches it again by itself. Hangar doesn't keep the Mac awake for a
   device, since that would drain a laptop's battery. For a long job that
   runs unattended (flashing boards, logging a serial port), keep the Mac
   awake while it runs: `caffeinate -s` in a terminal (on power), or turn on
@@ -225,18 +225,18 @@ To trust a private certificate authority at a Kiri Share edge only, set `KIRI_SH
 - **`docker build --add-host name:host-gateway` with BuildKit fails** with
   `host-gateway is not supported by the docker-container driver`. buildx
   refuses `host-gateway` for every builder except Docker's built-in one, and
-  Kiri's builder is a docker-container builder, so the build stops before
-  Kiri sees it. Docker's own docker-container builders do the same. Until
-  Kiri has a built-in builder (planned), use the address itself
+  Hangar's builder is a docker-container builder, so the build stops before
+  Hangar sees it. Docker's own docker-container builders do the same. Until
+  Hangar has a built-in builder (planned), use the address itself
   (`--add-host name:172.18.0.1` on Windows and Linux, the default bridge's
-  gateway; `198.19.248.254` on a Mac) or `DOCKER_BUILDKIT=0`, where Kiri
+  gateway; `198.19.248.254` on a Mac) or `DOCKER_BUILDKIT=0`, where Hangar
   maps `host-gateway` itself.
 
 - **`docker build --platform linux/amd64,linux/arm64` fails** with
   `docker exporter does not currently support exporting manifest lists`:
-  Kiri's builder loads one platform into Kiri per build. Build each
+  Hangar's builder loads one platform into Hangar per build. Build each
   platform with its own `--platform`, or write all of them to an OCI
-  archive with `-o type=oci,dest=image.tar` (Kiri's `docker load` does not
+  archive with `-o type=oci,dest=image.tar` (Hangar's `docker load` does not
   read OCI archives).
 
 - **A build that cannot reach a registry says `not found`.** When BuildKit
@@ -244,7 +244,7 @@ To trust a private certificate authority at a Kiri Share edge only, set `KIRI_SH
   image from a registry fails with `failed to resolve source metadata for
   docker.io/library/alpine:3.15: docker.io/library/alpine:3.15: not found`,
   even if `docker pull` already fetched that tag or digest
-  (`FROM alpine:3.13@sha256:...`). Kiri's builder asks Kiri's image mirror
+  (`FROM alpine:3.13@sha256:...`). Hangar's builder asks Hangar's image mirror
   first; the mirror serves only images no registry has (built, loaded,
   committed, or tagged into another repository) and answers 404 for
   registry tags and digests so BuildKit resolves them from the registry.
@@ -255,7 +255,7 @@ To trust a private certificate authority at a Kiri Share edge only, set `KIRI_SH
   check from a container there:
   `docker run --rm alpine nslookup registry-1.docker.io`.
 
-- **`type=cifs` (SMB) volumes don't mount yet.** Kiri's guest kernel has no
+- **`type=cifs` (SMB) volumes don't mount yet.** Hangar's guest kernel has no
   CIFS client, so a local-driver volume with `driver_opts: {type: cifs}`
   fails the same way NFS-backed volumes did before NFS support landed.
   SMB support is a separate change.

@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- What software centers (Ubuntu's App Center, GNOME Software, KDE Discover)
-     read to list Kiri as an app: without it, the launcher works but no store
-     shows Kiri. packaging/linux/build.sh fills in @VERSION@ and @DATE@. -->
+     read to list Hangar as an app: without it, the launcher works but no store
+     shows Hangar. packaging/linux/build.sh fills in @VERSION@ and @DATE@. -->
 <component type="desktop-application">
-  <id>dev.kiri.Kiri</id>
+  <id>dev.hangar.Hangar</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>Apache-2.0</project_license>
-  <name>Kiri</name>
+  <name>Hangar</name>
   <summary>Run and share containers</summary>
   <description>
     <p>
-      Kiri is a tiny, fast container runtime that speaks the Docker Engine API,
+      Hangar is a tiny, fast container runtime that speaks the Docker Engine API,
       so the docker command, Compose and buildx work with it as they are.
     </p>
     <ul>
@@ -20,11 +20,11 @@
       <li>Run a small Kubernetes cluster</li>
     </ul>
   </description>
-  <launchable type="desktop-id">kiri.desktop</launchable>
-  <icon type="stock">kiri</icon>
+  <launchable type="desktop-id">hangar.desktop</launchable>
+  <icon type="stock">hangar</icon>
   <url type="homepage">https://runkiri.com/</url>
-  <developer id="dev.kiri">
-    <name>Kiri</name>
+  <developer id="dev.hangar">
+    <name>Hangar</name>
   </developer>
   <categories>
     <category>Development</category>
@@ -35,7 +35,7 @@
     <keyword>kubernetes</keyword>
   </keywords>
   <provides>
-    <binary>kiri</binary>
+    <binary>hangar</binary>
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>

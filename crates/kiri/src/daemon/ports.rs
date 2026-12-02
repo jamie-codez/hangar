@@ -253,7 +253,7 @@ pub struct Binding {
     pub host_port: u16,
 }
 
-/// One active published port binding reported to `kiri-win` (`/kiri/win-ports`).
+/// One active published port binding reported to `kiri-win` (`/hangar/win-ports`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PublishedPort {
     pub proto: String,
@@ -462,7 +462,7 @@ pub fn wsl_ipv4() -> Option<std::net::Ipv4Addr> {
         .into_iter()
         .find(|(n, _)| {
             !n.starts_with("lo")
-                && !n.starts_with("kiri")
+                && !n.starts_with("hangar")
                 && !n.starts_with("veth")
                 && !n.starts_with("docker")
                 && !n.starts_with("br-")
@@ -729,10 +729,10 @@ fn listen_addrs(b: &Binding) -> Vec<(String, bool)> {
 }
 
 /// The program that has `port` on this Mac, when it is another program:
-/// an engine left running beside Kiri (the one containers were imported
+/// an engine left running beside Hangar (the one containers were imported
 /// from) or a server on the Mac holds the port, and "already allocated"
-/// alone reads as if Kiri had lost track of its own containers. None when
-/// Kiri itself has it, or when neither `lsof` nor `netstat -anv` finds a holder.
+/// alone reads as if Hangar had lost track of its own containers. None when
+/// Hangar itself has it, or when neither `lsof` nor `netstat -anv` finds a holder.
 #[cfg(target_os = "macos")]
 fn holder(port: u16, udp: bool) -> Option<String> {
     let spec = if udp { format!("-iUDP:{port}") } else { format!("-iTCP:{port}") };
@@ -761,10 +761,10 @@ fn holder(_port: u16, _udp: bool) -> Option<String> {
 }
 
 /// The first command in `lsof -Fc` output (`p<pid>` and `c<command>`
-/// lines) that is not Kiri's own.
+/// lines) that is not Hangar's own.
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 fn holder_in(lsof: &str) -> Option<String> {
-    lsof.lines().filter_map(|l| l.strip_prefix('c')).map(str::trim).find(|c| !c.is_empty() && !c.to_ascii_lowercase().starts_with("kiri")).map(str::to_owned)
+    lsof.lines().filter_map(|l| l.strip_prefix('c')).map(str::trim).find(|c| !c.is_empty() && !c.to_ascii_lowercase().starts_with("hangar")).map(str::to_owned)
 }
 
 /// Fallback holder lookup from `netstat -anv` when unprivileged `lsof` cannot
@@ -783,7 +783,7 @@ fn holder_in_netstat(
         }
         let Some(resolved) = name.or_else(|| resolve_pid(pid)) else { continue };
         let trimmed = resolved.trim();
-        if !trimmed.is_empty() && !trimmed.to_ascii_lowercase().starts_with("kiri") {
+        if !trimmed.is_empty() && !trimmed.to_ascii_lowercase().starts_with("hangar") {
             return Some(trimmed.to_owned());
         }
     }
@@ -807,7 +807,7 @@ fn format_bind_error(
         let by = holder_name.map(|name| format!(" (in use by {name})")).unwrap_or_default();
         let mut msg = format!("Bind for {shown_ip}:{host_port} failed: port is already allocated{by}");
         if is_macos && host_port == 53 && (shared_nat_active || holder_name.is_some_and(|n| n.eq_ignore_ascii_case("mDNSResponder"))) {
-            msg.push_str("; macOS shared NAT uses port 53 (mDNSResponder): run `kiri vm set --shared-nat off` and restart Hangar, or bind a high port with `/etc/resolver/<domain>` (`port <N>`)");
+            msg.push_str("; macOS shared NAT uses port 53 (mDNSResponder): run `hangar vm set --shared-nat off` and restart Hangar, or bind a high port with `/etc/resolver/<domain>` (`port <N>`)");
         }
         return io::Error::new(e.kind(), msg);
     }
@@ -992,7 +992,7 @@ pub fn start(vm: Arc<VmLink>, id: &str, bindings: &[Binding], target_ip: [u8; 4]
             let addr = host_addr(&ip, port)?;
             let taken = |e: io::Error| {
                 let shown = if addr.is_ipv6() { format!("[{ip}]") } else { ip.clone() };
-                // Docker's words, then who has the port when it is not Kiri.
+                // Docker's words, then who has the port when it is not Hangar.
                 let by = (e.kind() == io::ErrorKind::AddrInUse).then(|| holder(b.host_port, b.proto == "udp")).flatten();
                 format_bind_error(e, &shown, &ip, b.host_port, by.as_deref(), cfg!(target_os = "macos"), shared_nat_active())
             };
@@ -2378,7 +2378,7 @@ fn parse_cidr_str(s: &str) -> Option<([u8; 4], u8)> {
 }
 
 /// Computes the egress CIDR strings to send to the guest given:
-/// - `env_mode`: `KIRI_HOST_EGRESS` (`auto`, `always`, `off`, or comma-separated CIDRs)
+/// - `env_mode`: `HANGAR_HOST_EGRESS` (`auto`, `always`, `off`, or comma-separated CIDRs)
 /// - `shared_nat`: whether the macOS VM attached `VZNATNetworkDeviceAttachment`
 /// - `has_net_ext`: whether an active third-party macOS NetworkExtension filter/proxy is enabled
 /// - `tunnel_routes`: IPv4 prefixes routed over tunnel interfaces (`utun*`, `ipsec*`, `ppp*`, `gpd*`, `feth*`)
@@ -2540,7 +2540,7 @@ fn macos_active_ipv4_tunnels() -> Vec<ActiveTunnel> {
 }
 
 pub fn current_egress_routes() -> Vec<String> {
-    let env_mode = std::env::var("KIRI_HOST_EGRESS").ok();
+    let env_mode = std::env::var("HANGAR_HOST_EGRESS").ok();
     #[cfg(target_os = "macos")]
     let (has_ext, tunnel_routes) = {
         let ext = std::fs::read("/Library/SystemExtensions/db.plist")
@@ -2557,7 +2557,7 @@ pub fn current_egress_routes() -> Vec<String> {
 }
 
 /// Sends the initial egress routes to `vm` and, on macOS, watches `PF_ROUTE`
-/// for routing table changes (a VPN connecting or disconnecting while Kiri
+/// for routing table changes (a VPN connecting or disconnecting while Hangar
 /// runs) so `Msg::SetEgressRoutes` stays current without restarting the VM.
 pub fn sync_egress_routes(vm: &Arc<VmLink>) {
     let initial = current_egress_routes();
@@ -2625,7 +2625,7 @@ pub const SSH_AGENT_PORT: u32 = 1027;
 /// Host SSH agent socket last bind-mounted explicitly by a host-side create
 /// (or restored at start from a strict user agent mount) on macOS. Validated
 /// before storing (canonicalized, owned Unix socket, allowed SSH agent path,
-/// never Kiri's own socket) and re-checked on every connection.
+/// never Hangar's own socket) and re-checked on every connection.
 static PREFERRED_SSH_AUTH_SOCK: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
 /// Normalizes an absolute path lexically (`//`, `/./`, `/../`) without
@@ -2680,18 +2680,18 @@ pub(crate) fn is_owned_unix_socket(path: &std::path::Path) -> bool {
 
 fn is_kiri_run_dir(dir: &std::path::Path) -> bool {
     match dir.file_name().and_then(|n| n.to_str()) {
-        Some("kiri") => true,
+        Some("hangar") => true,
         Some("run") => dir
             .parent()
             .and_then(|p| p.file_name())
             .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with(".kiri") || n == "kiri"),
+            .is_some_and(|n| n.starts_with(".hangar") || n == "hangar"),
         _ => false,
     }
 }
 
-/// Whether `path` is Kiri's own daemon socket or sits inside Kiri's runtime
-/// socket directory (`~/.kiri*/run/` or `/run/kiri/`). Never allowed as an SSH
+/// Whether `path` is Hangar's own daemon socket or sits inside Hangar's runtime
+/// socket directory (`~/.hangar*/run/` or `/run/hangar/`). Never allowed as an SSH
 /// agent upstream.
 pub(crate) fn is_kiri_socket_path(path: &std::path::Path) -> bool {
     let Some(s) = path.to_str() else { return false };
@@ -3117,7 +3117,7 @@ fn set_preferred_ssh_auth_sock_inner(path: &std::path::Path, strict: bool) -> bo
 /// Records an explicitly bind-mounted Mac SSH agent socket (from a host
 /// caller) as the preferred upstream for `serve_ssh_agent`, after verifying
 /// canonical path, Unix socket type, current-UID ownership, allowlist, and
-/// that it is never Kiri's own daemon socket.
+/// that it is never Hangar's own daemon socket.
 pub(crate) fn set_preferred_ssh_auth_sock(path: &std::path::Path) -> bool {
     set_preferred_ssh_auth_sock_inner(path, false)
 }
@@ -3550,14 +3550,14 @@ mod tests {
         assert_eq!(dial_loopback(port).unwrap_err().kind(), std::io::ErrorKind::ConnectionRefused);
     }
 
-    /// A clash names the other program holding the port, never Kiri itself.
+    /// A clash names the other program holding the port, never Hangar itself.
     #[test]
     fn a_taken_port_names_the_program_that_has_it() {
         use super::holder_in;
         assert_eq!(holder_in("p85299\ncPython\nf3\n").as_deref(), Some("Python"));
-        assert_eq!(holder_in("p10\nckiri\nf7\np11\ncOrbStack Helper\nf9\n").as_deref(), Some("OrbStack Helper"));
-        assert_eq!(holder_in("p10\nckiri\nf7\n"), None);
-        assert_eq!(holder_in("p10\ncKiri Dev\n"), None);
+        assert_eq!(holder_in("p10\nchangar\nf7\np11\ncOrbStack Helper\nf9\n").as_deref(), Some("OrbStack Helper"));
+        assert_eq!(holder_in("p10\nchangar\nf7\n"), None);
+        assert_eq!(holder_in("p10\ncHangar Dev\n"), None);
         assert_eq!(holder_in(""), None);
     }
 
@@ -4097,7 +4097,7 @@ Wireless LAN adapter Wi-Fi:\r\n\
                 })
                 .unwrap();
             });
-            guest_client.write_all(b"POST /kiri/stop HTTP/1.1\r\nHost: d\r\n\r\n").unwrap();
+            guest_client.write_all(b"POST /hangar/stop HTTP/1.1\r\nHost: d\r\n\r\n").unwrap();
             // Intentionally do NOT shut down guest_client's write half.
             let mut reply = Vec::new();
             guest_client.read_to_end(&mut reply).unwrap();
@@ -4349,7 +4349,7 @@ Wireless LAN adapter Wi-Fi:\r\n\
             assert!(super::is_known_mac_ssh_agent_sock_path(Path::new(ok)), "{ok}");
         }
         for bad in [
-            "/Users/alice/.kiri/run/docker.sock",
+            "/Users/alice/.hangar/run/docker.sock",
             "/var/run/docker.sock",
             "/tmp/postgres.sock",
             "/etc/S.gpg-agent.ssh",
@@ -4367,7 +4367,7 @@ Wireless LAN adapter Wi-Fi:\r\n\
         assert!(super::is_strict_mac_ssh_agent_sock_path_for(fake_gpgconf, Some(fake_home), None, Some(fake_gpgconf)));
         assert!(super::is_strict_mac_ssh_agent_sock_path_for(Path::new("/Users/alice/.1password/agent.sock"), Some(fake_home), None, None));
         assert!(!super::is_strict_mac_ssh_agent_sock_path_for(Path::new("/tmp/untrusted/S.gpg-agent.ssh"), Some(fake_home), None, None));
-        assert!(!super::is_strict_mac_ssh_agent_sock_path_for(Path::new("/Users/alice/.kiri/run/docker.sock"), Some(fake_home), None, None));
+        assert!(!super::is_strict_mac_ssh_agent_sock_path_for(Path::new("/Users/alice/.hangar/run/docker.sock"), Some(fake_home), None, None));
 
         // Live Unix socket security checks for set_preferred_ssh_auth_sock.
         let _guard = super::PREFERRED_SSH_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -4727,10 +4727,10 @@ Wireless LAN adapter Wi-Fi:\r\n\
         let udp_netstat = "\
 Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)     rhiwat shiwat process:pid state\n\
 udp4       0      0  *.5353                 *.*                                786896   9216 mDNSResponder:111 0x0000\n\
-udp4       0      0  *.53                   *.*                                786896   9216 kiri-daemon:222 0x0000\n\
+udp4       0      0  *.53                   *.*                                786896   9216 hangar-daemon:222 0x0000\n\
 udp4       0      0  192.168.64.1.53        *.*                                786896   9216 mDNSResponder:333 0x0000\n";
         assert_eq!(super::holder_in_netstat(udp_netstat, 53, true, 999, |_| None).as_deref(), Some("mDNSResponder"));
-        assert_eq!(super::holder_in_netstat(udp_netstat, 53, true, 333, |_| None), None, "skips self pid and kiri*");
+        assert_eq!(super::holder_in_netstat(udp_netstat, 53, true, 333, |_| None), None, "skips self pid and hangar*");
 
         let tcp_netstat = "\
 Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)     rhiwat shiwat    pid   epid  state\n\
@@ -4743,12 +4743,12 @@ tcp4       0      0  *.53                   *.*                    LISTEN      1
 
         let e_in_use = || io::Error::from(io::ErrorKind::AddrInUse);
         let msg_shared = super::format_bind_error(e_in_use(), "0.0.0.0", "0.0.0.0", 53, None, true, true).to_string();
-        assert!(msg_shared.contains("kiri vm set --shared-nat off"), "{msg_shared}");
+        assert!(msg_shared.contains("hangar vm set --shared-nat off"), "{msg_shared}");
         assert!(msg_shared.contains("/etc/resolver/<domain>"), "{msg_shared}");
 
         let msg_mdns = super::format_bind_error(e_in_use(), "127.0.0.1", "127.0.0.1", 53, Some("mDNSResponder"), true, false).to_string();
         assert!(msg_mdns.contains("(in use by mDNSResponder)"), "{msg_mdns}");
-        assert!(msg_mdns.contains("kiri vm set --shared-nat off"), "{msg_mdns}");
+        assert!(msg_mdns.contains("hangar vm set --shared-nat off"), "{msg_mdns}");
 
         let msg_other = super::format_bind_error(e_in_use(), "127.0.0.1", "127.0.0.1", 53, Some("dnsmasq"), true, false).to_string();
         assert!(msg_other.contains("(in use by dnsmasq)"), "{msg_other}");

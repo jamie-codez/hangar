@@ -1,14 +1,14 @@
 // A container that was running when the Linux VM stopped reads Stopped, not
 // Failed (255): Docker's code says the app died, but nothing failed. So does
 // one ended by a stop (#903): many apps exit 143 on SIGTERM.
-kiri.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "kiri-dev", context: "kiri-dev" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "hangar-dev", context: "hangar-dev" });
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const at = Math.floor(Date.now() / 1000) - 120;
 const c = (id, extra) => ({ Id: id, Names: [`/${id}`], Image: "nginx", State: "exited", Status: "", KiriExitCode: 255, KiriFinishedAt: at, Ports: [], Labels: {}, ...extra });
 show("containers");
-kiri.on({ type: "lists", containers: [c("vm", { KiriVmStopped: true }), c("app", {}),
+hangar.on({ type: "lists", containers: [c("vm", { KiriVmStopped: true }), c("app", {}),
   c("term", { KiriExitCode: 143, KiriStoppedByUser: true }), c("slow", { KiriExitCode: 137, KiriStoppedByUser: true }),
   c("sigterm", { KiriExitCode: 143 })], images: [], volumes: [], networks: [] });
 const pill = (id) => document.querySelector(`[data-live="${id}"]`);

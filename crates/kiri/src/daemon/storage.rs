@@ -1,11 +1,11 @@
-//! Settings → Storage on a Mac and a Linux host: where Kiri keeps its
+//! Settings → Storage on a Mac and a Linux host: where Hangar keeps its
 //! images, containers and volumes, and moving them to another folder (an
 //! external drive, say). Windows moves its WSL distro instead
 //! (crates/kiri-win/src/storage.rs).
 //!
-//! `GET /kiri/storage` says where the data is, what it takes and what is
-//! free there, and how a move goes. `POST /kiri/storage/check` checks a
-//! folder; `POST /kiri/storage` moves the data there:
+//! `GET /hangar/storage` says where the data is, what it takes and what is
+//! free there, and how a move goes. `POST /hangar/storage/check` checks a
+//! folder; `POST /hangar/storage` moves the data there:
 //!
 //! 1. Every container stops (those that ran are noted) and the VM powers
 //!    off (`Engine::park_for_move`).
@@ -14,14 +14,14 @@
 //!    by size.
 //! 3. The copy is renamed into place and the marker written
 //!    (kiri_image::storage::MARKER).
-//! 4. `~/.kiri/storage.json` is written: the commit point. Up to here any
-//!    failure removes what was made and Kiri carries on where it was.
+//! 4. `~/.hangar/storage.json` is written: the commit point. Up to here any
+//!    failure removes what was made and Hangar carries on where it was.
 //! 5. The daemon starts itself again on the new folder and starts the
 //!    containers that ran. The old folder is kept until Remove old data.
 //!
 //! On a Linux host the agent's layers, containers and volumes move too:
-//! from /var/lib/kiri to the chosen folder's `agent` folder, which the
-//! agent mounts at /var/lib/kiri when it starts (KIRI_AGENT_DATA).
+//! from /var/lib/hangar to the chosen folder's `agent` folder, which the
+//! agent mounts at /var/lib/hangar when it starts (HANGAR_AGENT_DATA).
 //!
 //! A chosen folder without its marker (a drive that isn't connected) gets
 //! no empty store made in it: the daemon stays up with nothing but
@@ -45,16 +45,16 @@ use super::treecopy;
 /// On a Linux host, where the agent keeps layers, containers and volumes
 /// while the data folder is the default one.
 #[cfg(target_os = "linux")]
-const AGENT_DATA: &str = "/var/lib/kiri";
+const AGENT_DATA: &str = "/var/lib/hangar";
 
 /// The staging folder of a move, inside the folder moved to.
-const MOVING: &str = ".kiri-moving";
-/// Kiri data that was in the folder moved to, set aside until the commit.
-const REPLACED: &str = ".kiri-replaced";
-/// What a folder may hold besides Kiri's data and still count as empty.
+const MOVING: &str = ".hangar-moving";
+/// Hangar data that was in the folder moved to, set aside until the commit.
+const REPLACED: &str = ".hangar-replaced";
+/// What a folder may hold besides Hangar's data and still count as empty.
 const IGNORED: &[&str] = &[".DS_Store", "lost+found", MOVING, REPLACED, MARKER];
 /// Set on the daemon a move starts again: the containers to start.
-const RESTART_ENV: &str = "KIRI_STORAGE_RESTART";
+const RESTART_ENV: &str = "HANGAR_STORAGE_RESTART";
 
 /// What other requests get while the data moves.
 const MOVING_TEXT: &str = "Hangar is moving its data to another folder: try again when Settings → Storage says it's done";
@@ -69,7 +69,7 @@ fn agent_default() -> Option<&'static Path> {
 }
 
 /// The agent's data folder for the data folder `root` on a Linux host:
-/// /var/lib/kiri for the default folder, else `<root>/agent`. None
+/// /var/lib/hangar for the default folder, else `<root>/agent`. None
 /// elsewhere. `guest.rs` hands a chosen one to the agent.
 pub fn agent_dir(root: &Path, default: &Path) -> Option<PathBuf> {
     agent_default().map(|agent| if root == default { agent.to_owned() } else { root.join("agent") })
@@ -86,7 +86,7 @@ pub struct Part {
 
 /// What moving the data folder `current` to `target` copies, where
 /// `default` is the folder without a choice and `agent` the agent's own
-/// folder for it (a Linux host's /var/lib/kiri).
+/// folder for it (a Linux host's /var/lib/hangar).
 pub fn parts(current: &Path, target: &Path, default: &Path, agent: Option<&Path>) -> Vec<Part> {
     let Some(agent) = agent else {
         return vec![Part { from: current.to_owned(), to: target.to_owned(), skip: Vec::new() }];
@@ -99,7 +99,7 @@ pub fn parts(current: &Path, target: &Path, default: &Path, agent: Option<&Path>
 }
 
 /// A folder that passed [`check`]: what the data needs there, what is
-/// free, and whether Kiri data already there is replaced.
+/// free, and whether Hangar data already there is replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
     pub needed: u64,
@@ -125,7 +125,7 @@ fn headroom(bytes: u64) -> u64 {
 }
 
 /// Whether the folders can take the data: full paths, apart from where
-/// the data is now, empty (or holding Kiri data from before), writable,
+/// the data is now, empty (or holding Hangar data from before), writable,
 /// not FAT or exFAT, with room for what the data takes plus a margin.
 #[cfg(test)]
 pub fn check(parts: &[Part]) -> Result<Checked, String> {
@@ -213,9 +213,9 @@ struct Placed {
 /// Steps 2 to 4 of a move: each part copied into `<to>/.kiri-moving` and
 /// checked, put in place with the marker, then `choice` written to
 /// `config`, the commit. A failure before the commit undoes everything:
-/// what was copied goes, Kiri data that was in the way comes back, and
+/// what was copied goes, Hangar data that was in the way comes back, and
 /// the folders the data is in now are as they were (apart from the marker,
-/// which says they hold Kiri data). `step` hears each step's bytes; an
+/// which says they hold Hangar data). `step` hears each step's bytes; an
 /// error from it stops the move.
 pub fn migrate(parts: &[Part], config: &Path, choice: &Choice, step: &mut dyn FnMut(&'static str, u64) -> io::Result<()>) -> io::Result<()> {
     let parts: Vec<&Part> = parts.iter().filter(|p| p.from.is_dir()).collect();
@@ -223,7 +223,7 @@ pub fn migrate(parts: &[Part], config: &Path, choice: &Choice, step: &mut dyn Fn
     let mut placed: Vec<Placed> = Vec::new();
     let result = (|| -> io::Result<()> {
         for p in &parts {
-            // Recognisable as Kiri's later: the old folder is a valid
+            // Recognisable as Hangar's later: the old folder is a valid
             // target for a move back.
             chosen::write_marker(&p.from)?;
             std::fs::create_dir_all(&p.to)?;
@@ -265,7 +265,7 @@ pub fn migrate(parts: &[Part], config: &Path, choice: &Choice, step: &mut dyn Fn
 
 /// Switches `config` to an empty store in `parts` (`Start fresh`): marks
 /// the old folders so Remove old data works, prepares empty target folders
-/// with the marker (setting aside any prior Kiri data until commit), and
+/// with the marker (setting aside any prior Hangar data until commit), and
 /// commits `choice` atomically. A failure before commit restores everything.
 pub fn migrate_fresh(parts: &[Part], config: &Path, choice: &Choice, step: &mut dyn FnMut(&'static str, u64) -> io::Result<()>) -> io::Result<()> {
     let made: Vec<bool> = parts.iter().map(|p| !p.to.exists()).collect();
@@ -316,8 +316,8 @@ pub fn migrate_fresh(parts: &[Part], config: &Path, choice: &Choice, step: &mut 
     }
 }
 
-/// Renames a part's copy into place: what was there (Kiri data from
-/// before) into `.kiri-replaced`, then the copy, then the marker.
+/// Renames a part's copy into place: what was there (Hangar data from
+/// before) into `.hangar-replaced`, then the copy, then the marker.
 fn place(p: &Part) -> io::Result<Placed> {
     let staging = p.to.join(MOVING);
     let mut done = Placed { to: p.to.clone(), moved_in: Vec::new(), set_aside: Vec::new(), had_marker: chosen::has_marker(&p.to) };
@@ -367,14 +367,14 @@ fn undo(p: &Placed) {
     }
 }
 
-/// How a move goes, for `GET /kiri/storage`.
+/// How a move goes, for `GET /hangar/storage`.
 #[derive(Default)]
 struct Moving {
     to: Option<PathBuf>,
     phase: &'static str,
     done: u64,
     total: u64,
-    /// Why the last move failed; Kiri stayed where it was.
+    /// Why the last move failed; Hangar stayed where it was.
     error: Option<String>,
 }
 
@@ -559,7 +559,7 @@ fn used(root: &Path) -> u64 {
     n
 }
 
-/// `GET /kiri/storage`: for the data folder `root`, or for the chosen
+/// `GET /hangar/storage`: for the data folder `root`, or for the chosen
 /// folder `missing` that isn't there.
 fn status(root: &Path, missing: bool) -> Value {
     status_with(root, missing, DiskInfo::default())
@@ -577,7 +577,7 @@ fn status_with(root: &Path, missing: bool, disk: DiskInfo) -> Value {
         "path": root,
         "default": default,
         "custom": custom,
-        "env": std::env::var_os("KIRI_DATA_DIR").is_some(),
+        "env": std::env::var_os("HANGAR_DATA_DIR").is_some(),
         "state": if missing { "unavailable" } else if active { "moving" } else { "ok" },
         "used": (!missing && !active).then(|| used(root)),
         "free": if missing { None } else { near.and_then(|p| treecopy::free_space(p).ok()) },
@@ -602,7 +602,7 @@ fn status_with(root: &Path, missing: bool, disk: DiskInfo) -> Value {
     out
 }
 
-/// `GET /kiri/storage`.
+/// `GET /hangar/storage`.
 pub fn report(engine: &Engine) -> Value {
     let root = engine.store.root();
     #[cfg(target_os = "macos")]
@@ -644,7 +644,7 @@ pub fn report(engine: &Engine) -> Value {
     status_with(root, false, disk)
 }
 
-/// `POST /kiri/storage/reclaim`: trims unused blocks in the VM data disk and
+/// `POST /hangar/storage/reclaim`: trims unused blocks in the VM data disk and
 /// reports host `data.img` allocated bytes before and after.
 #[cfg(target_os = "macos")]
 pub fn reclaim(engine: &Engine) -> Result<Value, Error> {
@@ -697,7 +697,7 @@ pub fn reclaim(engine: &Engine) -> Result<Value, Error> {
     }))
 }
 
-/// `POST /kiri/storage/reclaim` on native Linux: no VM disk image to trim.
+/// `POST /hangar/storage/reclaim` on native Linux: no VM disk image to trim.
 #[cfg(not(target_os = "macos"))]
 pub fn reclaim(_engine: &Engine) -> Result<Value, Error> {
     Ok(json!({
@@ -714,8 +714,8 @@ pub fn reclaim(_engine: &Engine) -> Result<Value, Error> {
 /// The folder a request names (none or empty: the default one), and the
 /// parts moving there would copy.
 fn plan(root: &Path, requested: Option<&str>) -> Result<(PathBuf, Vec<Part>), Error> {
-    if let Some(dir) = std::env::var_os("KIRI_DATA_DIR") {
-        return Err(Error::Conflict(format!("KIRI_DATA_DIR sets Hangar's data folder ({}): change it there", Path::new(&dir).display())));
+    if let Some(dir) = std::env::var_os("HANGAR_DATA_DIR") {
+        return Err(Error::Conflict(format!("HANGAR_DATA_DIR sets Hangar's data folder ({}): change it there", Path::new(&dir).display())));
     }
     let default = kiri_image::Store::os_default_root()?;
     let target: PathBuf = match requested.map(str::trim).filter(|s| !s.is_empty()) {
@@ -737,7 +737,7 @@ fn requested(req: &Request) -> Result<(Option<String>, bool), Error> {
     Ok((body["path"].as_str().map(str::to_owned), body["fresh"].as_bool().unwrap_or(false)))
 }
 
-/// `POST /kiri/storage/check {"path": …, "fresh": …}`: whether the data can move there.
+/// `POST /hangar/storage/check {"path": …, "fresh": …}`: whether the data can move there.
 pub fn check_request(req: &Request, engine: &Engine) -> Result<Value, Error> {
     let (path, fresh) = requested(req)?;
     let (target, parts) = plan(engine.store.root(), path.as_deref())?;
@@ -745,15 +745,15 @@ pub fn check_request(req: &Request, engine: &Engine) -> Result<Value, Error> {
     Ok(json!({"path": target, "needed": c.needed, "free": c.free, "replaces": c.replaces}))
 }
 
-/// `POST /kiri/storage {"path": …, "fresh": …}` (none or empty: back to the
+/// `POST /hangar/storage {"path": …, "fresh": …}` (none or empty: back to the
 /// default folder): checks the folder, then moves the data there on a thread
-/// of its own. `GET /kiri/storage` follows it.
+/// of its own. `GET /hangar/storage` follows it.
 pub fn start(req: &Request, engine: &Arc<Engine>) -> Result<Value, Error> {
     let (path, fresh) = requested(req)?;
     start_to(path.as_deref(), fresh, engine)
 }
 
-/// `POST /kiri/storage/reset`: the data back to the default folder.
+/// `POST /hangar/storage/reset`: the data back to the default folder.
 pub fn start_reset(engine: &Arc<Engine>) -> Result<Value, Error> {
     start_to(None, false, engine)
 }
@@ -791,8 +791,8 @@ fn run_move(engine: &Engine, root: &Path, target: &Path, parts: &[Part], fresh: 
         Ok(r) => r,
         Err(e) => return fail(format!("the containers did not stop: {e:?}"), None),
     };
-    // The agent has stopped: a chosen folder's mount at /var/lib/kiri
-    // comes off, so a move back writes to /var/lib/kiri itself. A move that
+    // The agent has stopped: a chosen folder's mount at /var/lib/hangar
+    // comes off, so a move back writes to /var/lib/hangar itself. A move that
     // fails leaves storage.json as it was, and the agent mounts it again.
     #[cfg(target_os = "linux")]
     if kiri_image::Store::os_default_root().is_ok_and(|d| d != root) {
@@ -832,7 +832,7 @@ fn run_move(engine: &Engine, root: &Path, target: &Path, parts: &[Part], fresh: 
 /// After the commit, before the restart: what still points into the old
 /// folder.
 fn after_commit(old: &Path) {
-    // Kiri Lite's docker link and plugin folder are in the data folder.
+    // Hangar Lite's docker link and plugin folder are in the data folder.
     #[cfg(target_os = "macos")]
     if let Err(e) = crate::setup::relink_cli(old) {
         crate::diag::warn!("docker's links into the data folder were not updated", error = e);
@@ -847,7 +847,7 @@ fn after_commit(old: &Path) {
     let _ = old;
 }
 
-/// Moves what is in /var/lib/kiri into `<old>/agent`. Only a rename: when
+/// Moves what is in /var/lib/hangar into `<old>/agent`. Only a rename: when
 /// they are on different filesystems it stays, under the mount, until a
 /// move back.
 #[cfg(target_os = "linux")]
@@ -866,18 +866,18 @@ fn stash_agent_data(old: &Path) {
         Ok(())
     })();
     if let Err(e) = result {
-        crate::diag::warn!("the old agent data stays in /var/lib/kiri", error = e);
+        crate::diag::warn!("the old agent data stays in /var/lib/hangar", error = e);
     }
 }
 
-/// Takes a chosen folder's mount off /var/lib/kiri.
+/// Takes a chosen folder's mount off /var/lib/hangar.
 #[cfg(target_os = "linux")]
 fn unmount_agent_data() {
     // SAFETY: a valid NUL-terminated path; MNT_DETACH needs nothing else.
-    if unsafe { libc::umount2(c"/var/lib/kiri".as_ptr(), libc::MNT_DETACH) } != 0 {
+    if unsafe { libc::umount2(c"/var/lib/hangar".as_ptr(), libc::MNT_DETACH) } != 0 {
         let e = io::Error::last_os_error();
         if e.raw_os_error() != Some(libc::EINVAL) {
-            crate::diag::warn!("/var/lib/kiri did not unmount", error = e);
+            crate::diag::warn!("/var/lib/hangar did not unmount", error = e);
         }
     }
 }
@@ -920,7 +920,7 @@ pub fn after_restart(engine: &Arc<Engine>) {
     }
 }
 
-/// `DELETE /kiri/storage/old`: removes the folder the data was moved from.
+/// `DELETE /hangar/storage/old`: removes the folder the data was moved from.
 pub fn remove_old(engine: &Engine) -> Result<Value, Error> {
     if moving() {
         return Err(Error::Conflict(MOVING_TEXT.into()));
@@ -956,9 +956,9 @@ fn remove_old_folder(old: &Path, root: &Path) -> Result<(), String> {
 }
 
 /// The daemon's API while the chosen data folder `missing` isn't there:
-/// `GET /kiri/storage` says so, `POST /kiri/storage/retry` starts again
-/// once it is back, `POST /kiri/storage/reset` forgets the choice and
-/// starts again on the default folder, and `POST /kiri/storage[/check]`
+/// `GET /hangar/storage` says so, `POST /hangar/storage/retry` starts again
+/// once it is back, `POST /hangar/storage/reset` forgets the choice and
+/// starts again on the default folder, and `POST /hangar/storage[/check]`
 /// lets the user point to another folder (a drive mounted elsewhere, or
 /// a fresh folder). Everything else says why it can't.
 pub fn serve_unavailable(stream: UnixStream, missing: &Path) -> io::Result<()> {
@@ -982,12 +982,12 @@ pub fn serve_unavailable(stream: UnixStream, missing: &Path) -> io::Result<()> {
         match (req.method.as_str(), req.path.as_str()) {
             ("GET" | "HEAD", "/_ping") => http::respond(&mut w, 200, "text/plain; charset=utf-8", if req.method == "HEAD" { b"" } else { b"OK" })?,
             ("GET", "/version") => http::json(&mut w, 200, &super::api::version().to_string())?,
-            ("GET", "/kiri/storage") => http::json(&mut w, 200, &status(missing, true).to_string())?,
-            ("POST", "/kiri/storage/check") => match check_unavailable(&req, missing) {
+            ("GET", "/hangar/storage") => http::json(&mut w, 200, &status(missing, true).to_string())?,
+            ("POST", "/hangar/storage/check") => match check_unavailable(&req, missing) {
                 Ok(v) => http::json(&mut w, 200, &v.to_string())?,
                 Err(e) => http::error(&mut w, 400, &e)?,
             },
-            ("POST", "/kiri/storage") => match switch_unavailable(&req, missing) {
+            ("POST", "/hangar/storage") => match switch_unavailable(&req, missing) {
                 Ok(v) => {
                     http::json(&mut w, 202, &v.to_string())?;
                     let _ = w.flush();
@@ -995,13 +995,13 @@ pub fn serve_unavailable(stream: UnixStream, missing: &Path) -> io::Result<()> {
                 }
                 Err(e) => http::error(&mut w, 400, &e)?,
             },
-            ("POST", "/kiri/storage/retry") if chosen::has_marker(missing) => {
+            ("POST", "/hangar/storage/retry") if chosen::has_marker(missing) => {
                 http::empty(&mut w, 204)?;
                 let _ = w.flush();
                 restart_soon();
             }
-            ("POST", "/kiri/storage/retry") => http::error(&mut w, 409, &unavailable)?,
-            ("POST", "/kiri/storage/reset") => {
+            ("POST", "/hangar/storage/retry") => http::error(&mut w, 409, &unavailable)?,
+            ("POST", "/hangar/storage/reset") => {
                 chosen::clear()?;
                 crate::diag::info!("storage choice forgotten: the engine starts on the default folder", was = missing.display());
                 http::empty(&mut w, 204)?;
@@ -1089,10 +1089,10 @@ mod tests {
     #[test]
     fn a_relative_path_is_refused() {
         let d = scratch("relative");
-        data(&d.join("kiri"));
-        let e = check(&one(&d.join("kiri"), Path::new("External/kiri"))).unwrap_err();
+        data(&d.join("hangar"));
+        let e = check(&one(&d.join("hangar"), Path::new("External/hangar"))).unwrap_err();
         assert!(e.contains("isn't a full path"), "{e}");
-        let e = check(&one(&d.join("kiri"), &d.join("a/../kiri2"))).unwrap_err();
+        let e = check(&one(&d.join("hangar"), &d.join("a/../kiri2"))).unwrap_err();
         assert!(e.contains("isn't a full path"), "{e}");
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -1100,7 +1100,7 @@ mod tests {
     #[test]
     fn a_folder_inside_the_data_or_around_it_is_refused() {
         let d = scratch("nested");
-        let root = d.join("kiri");
+        let root = d.join("hangar");
         data(&root);
         let e = check(&one(&root, &root.join("vm/elsewhere"))).unwrap_err();
         assert!(e.contains("is inside Hangar's data folder"), "{e}");
@@ -1114,7 +1114,7 @@ mod tests {
     #[test]
     fn a_folder_with_other_files_is_refused_and_kiri_data_is_replaced() {
         let d = scratch("nonempty");
-        let root = d.join("kiri");
+        let root = d.join("hangar");
         data(&root);
         let other = d.join("photos");
         std::fs::create_dir_all(&other).unwrap();
@@ -1126,7 +1126,7 @@ mod tests {
         std::fs::create_dir_all(&empty).unwrap();
         std::fs::write(empty.join(".DS_Store"), b"").unwrap();
         assert!(!check(&one(&root, &empty)).unwrap().replaces);
-        // Kiri data from before (the marker): replaced, and said so.
+        // Hangar data from before (the marker): replaced, and said so.
         let before = d.join("before");
         data(&before);
         chosen::write_marker(&before).unwrap();
@@ -1140,7 +1140,7 @@ mod tests {
     #[test]
     fn a_move_copies_marks_and_commits() {
         let d = scratch("move");
-        let (root, target, config) = (d.join("kiri"), d.join("external/kiri"), d.join("state/storage.json"));
+        let (root, target, config) = (d.join("hangar"), d.join("external/hangar"), d.join("state/storage.json"));
         data(&root);
         let choice = Choice { path: target.clone(), previous: Some(root.clone()) };
         let mut copied = 0;
@@ -1168,7 +1168,7 @@ mod tests {
     #[test]
     fn a_failed_copy_leaves_the_store_where_it_was() {
         let d = scratch("fail");
-        let (root, target, config) = (d.join("kiri"), d.join("external/kiri"), d.join("state/storage.json"));
+        let (root, target, config) = (d.join("hangar"), d.join("external/hangar"), d.join("state/storage.json"));
         data(&root);
         let before = treecopy::sha256(&root.join("vm/mac")).unwrap();
         let choice = Choice { path: target.clone(), previous: Some(root.clone()) };
@@ -1182,11 +1182,11 @@ mod tests {
     }
 
     /// A commit that fails (storage.json can't be written) undoes the
-    /// placing too: Kiri data that was in the folder comes back.
+    /// placing too: Hangar data that was in the folder comes back.
     #[test]
     fn a_failed_commit_puts_back_what_was_there() {
         let d = scratch("commit");
-        let (root, target) = (d.join("kiri"), d.join("before"));
+        let (root, target) = (d.join("hangar"), d.join("before"));
         data(&root);
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(target.join("images.json"), b"[\"old\"]").unwrap();
@@ -1202,11 +1202,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// A Linux host moves the agent's folder too: /var/lib/kiri for the
+    /// A Linux host moves the agent's folder too: /var/lib/hangar for the
     /// default data folder, `<folder>/agent` for a chosen one.
     #[test]
     fn a_linux_host_moves_the_agent_folder_too() {
-        let (def, ext, agent) = (Path::new("/var/lib/kiri-daemon/.local/share/kiri"), Path::new("/media/ssd/kiri"), Path::new("/var/lib/kiri"));
+        let (def, ext, agent) = (Path::new("/var/lib/hangar-daemon/.local/share/hangar"), Path::new("/media/ssd/hangar"), Path::new("/var/lib/hangar"));
         let p = parts(def, ext, def, Some(agent));
         assert_eq!(p[0], Part { from: def.into(), to: ext.into(), skip: vec!["agent"] });
         assert_eq!(p[1], Part { from: agent.into(), to: ext.join("agent"), skip: vec![] });
@@ -1221,7 +1221,7 @@ mod tests {
     #[test]
     fn start_fresh_switches_without_copying_and_rolls_back_on_error() {
         let d = scratch("fresh");
-        let (root, target, config) = (d.join("kiri"), d.join("external/kiri"), d.join("state/storage.json"));
+        let (root, target, config) = (d.join("hangar"), d.join("external/hangar"), d.join("state/storage.json"));
         data(&root);
         let choice = Choice { path: target.clone(), previous: Some(root.clone()) };
         migrate_fresh(&one(&root, &target), &config, &choice, &mut |_, _| Ok(())).unwrap();
@@ -1241,13 +1241,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Starting fresh in a folder that holds earlier Kiri data sets that data
+    /// Starting fresh in a folder that holds earlier Hangar data sets that data
     /// aside; when setting one entry aside fails, the ones already set aside
     /// come back.
     #[test]
     fn start_fresh_failing_partway_brings_back_what_it_set_aside() {
         let d = scratch("fresh-partial");
-        let (root, target, config) = (d.join("kiri"), d.join("external/kiri"), d.join("state/storage.json"));
+        let (root, target, config) = (d.join("hangar"), d.join("external/hangar"), d.join("state/storage.json"));
         data(&root);
         data(&target);
         // In the order migrate_fresh will meet them.
@@ -1268,7 +1268,7 @@ mod tests {
     #[test]
     fn non_directory_and_broken_symlink_targets_are_refused() {
         let d = scratch("nondir");
-        let root = d.join("kiri");
+        let root = d.join("hangar");
         data(&root);
         let file = d.join("afile");
         std::fs::write(&file, b"hi").unwrap();
@@ -1284,7 +1284,7 @@ mod tests {
     #[test]
     fn a_missing_marker_reports_storage_unavailable() {
         let d = scratch("unavailable");
-        let gone = d.join("Volumes/External/kiri");
+        let gone = d.join("Volumes/External/hangar");
         let e = chosen::resolve(Some(Choice { path: gone.clone(), previous: None }), d.join("default")).unwrap_err();
         assert_eq!(chosen::unavailable(&e), Some(gone.as_path()));
         let s = status(&gone, true);
@@ -1302,7 +1302,7 @@ mod tests {
     fn serve_unavailable_populates_method_and_path_on_503() {
         use std::io::{Read, Write};
         let d = scratch("unavailable-503");
-        let gone = d.join("Volumes/External/kiri");
+        let gone = d.join("Volumes/External/hangar");
         let (mut client, server) = UnixStream::pair().unwrap();
         client
             .write_all(b"GET /v1.47/containers/json HTTP/1.1\r\nHost: docker\r\nConnection: close\r\n\r\n")

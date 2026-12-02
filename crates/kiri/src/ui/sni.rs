@@ -4,13 +4,13 @@
 //!
 //! The menu matches the Mac menu bar item and the Windows tray: the engine's
 //! state, up to 12 running containers (clicking one opens its page in the
-//! window), Open Kiri, Start, Stop and Quit Kiri.
+//! window), Open Hangar, Start, Stop and Quit Hangar.
 //!
 //! `org.kde.StatusNotifierWatcher` is watched on the session bus:
 //! [`tray_available`] is true only once the watcher has accepted the item,
 //! and false again when the watcher leaves the bus. On a desktop without a
 //! tray host (such as stock GNOME with no AppIndicator extension),
-//! [`tray_available`] is false and closing the window quits `kiri ui` as
+//! [`tray_available`] is false and closing the window quits `hangar ui` as
 //! before, so the window never hides behind a tray icon that isn't there.
 //! When the tray host goes away while the window is closed to it, the window
 //! comes back.
@@ -209,8 +209,8 @@ thread_local! {
 }
 
 /// Whether a `StatusNotifierWatcher` currently owns the bus name and accepted
-/// Kiri's tray item. Only then does closing the window hide or release its
-/// page instead of quitting `kiri ui`.
+/// Hangar's tray item. Only then does closing the window hide or release its
+/// page instead of quitting `hangar ui`.
 pub(super) fn tray_available() -> bool {
     AVAILABLE.load(Ordering::SeqCst)
 }
@@ -408,7 +408,7 @@ fn sni_property(name: &str, icons: &glib::Variant) -> glib::Variant {
     let app = crate::flavor::APP.get();
     match name {
         "Category" => "ApplicationStatus".to_variant(),
-        "Id" => "kiri".to_variant(),
+        "Id" => "hangar".to_variant(),
         "Title" => app.to_variant(),
         "Status" => "Active".to_variant(),
         "WindowId" => 0i32.to_variant(),
@@ -800,7 +800,7 @@ mod tests {
 
         let running: Vec<(String, String, Option<String>)> = (0..14)
             .map(|i| {
-                let url = (i == 0).then(|| "http://web.kiri.localhost".to_owned());
+                let url = (i == 0).then(|| "http://web.hangar.localhost".to_owned());
                 (format!("cid-{i}"), format!("app-{i}"), url)
             })
             .collect();
@@ -811,7 +811,7 @@ mod tests {
         assert_eq!(shown[11], "cid-11");
         assert!(entries.contains(&MenuEntry::Item {
             id: ID_CONTAINER,
-            label: "app-0  ·  web.kiri.localhost".into(),
+            label: "app-0  ·  web.hangar.localhost".into(),
             enabled: true,
         }));
         assert!(entries.contains(&MenuEntry::Item {
@@ -1091,7 +1091,7 @@ mod tests {
         // 3. GetLayout(0, -1, []) over real GDBus returns the live menu tree.
         *menu_state() = MenuState {
             vm: "Running",
-            running: vec![("abc123def".into(), "nginx".into(), Some("http://nginx.kiri.localhost".into()))],
+            running: vec![("abc123def".into(), "nginx".into(), Some("http://nginx.hangar.localhost".into()))],
         };
         let layout_reply = call_async(
             &watcher_conn,

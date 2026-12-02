@@ -1,8 +1,8 @@
 //! Settings → Diagnostics on Windows: the window's log
-//! (%LOCALAPPDATA%\Kiri\kiri-win.log) and the engine's (/var/log/kiri.log in
-//! WSL), as the lines the page shows from ~/.kiri/logs on the Mac
+//! (%LOCALAPPDATA%\Hangar\hangar-win.log) and the engine's (/var/log/kiri.log in
+//! WSL), as the lines the page shows from ~/.hangar/logs on the Mac
 //! (crates/kiri/src/diag/report.rs `page_lines`); a report saved to the
-//! Desktop or sent to Kiri Cloud, and the logs folder in Explorer. A panic
+//! Desktop or sent to Hangar Cloud, and the logs folder in Explorer. A panic
 //! is a line in the window's log: there are no crash files on Windows.
 
 use std::io::{self, Read, Seek, SeekFrom};
@@ -20,11 +20,11 @@ use crate::daemon::time;
 
 /// How much of each log is read from its end, as on the Mac.
 const TAIL_BYTES: u64 = 512 << 10;
-/// Kiri Cloud takes reports up to 1 MB.
+/// Hangar Cloud takes reports up to 1 MB.
 const MAX_BODY: usize = 1 << 20;
 
 fn kiri_dir() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Kiri"))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hangar"))
 }
 
 fn redactor() -> redact::Redactor {
@@ -144,7 +144,7 @@ fn read_lines(part: &str) -> Vec<Value> {
     let mut all = Vec::new();
     if part.is_empty() || part == "ui" {
         if let Some(dir) = kiri_dir() {
-            all.extend(tail_file(&dir.join("kiri-win.log")).lines().filter_map(window_line));
+            all.extend(tail_file(&dir.join("hangar-win.log")).lines().filter_map(window_line));
         }
     }
     if part.is_empty() || part == "daemon" {
@@ -216,7 +216,7 @@ fn save_report(text: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// This install's random id, made once, as the Mac's ~/.kiri/install_id.
+/// This install's random id, made once, as the Mac's ~/.hangar/install_id.
 fn install_id() -> String {
     let Some(dir) = kiri_dir() else { return String::new() };
     let path = dir.join("install_id");
@@ -246,7 +246,7 @@ fn send_report(text: &str) -> io::Result<String> {
             "kind": "report",
             "part": "ui",
             "app_version": env!("CARGO_PKG_VERSION"),
-            "flavor": if crate::flavor::dev() { "kiri-dev" } else { "kiri" },
+            "flavor": if crate::flavor::dev() { "hangar-dev" } else { "hangar" },
             "os": windows_version(),
             "arch": std::env::consts::ARCH,
             "install_id": install_id(),

@@ -1,5 +1,5 @@
-//! The window and `kiri` subcommands talk to `kiri daemon` the way the docker CLI does: HTTP over
-//! the daemon's unix socket (or `\\.\pipe\kiri` on Windows). One short connection per request,
+//! The window and `hangar` subcommands talk to `hangar daemon` the way the docker CLI does: HTTP over
+//! the daemon's unix socket (or `\\.\pipe\hangar` on Windows). One short connection per request,
 //! and one long-lived one for `/events`.
 
 // Parts of this serve only the Mac (the window, boot timings).
@@ -20,12 +20,12 @@ use std::time::Duration;
 use serde_json::Value;
 
 #[cfg(windows)]
-pub const DEFAULT_PIPE: &str = r"\\.\pipe\kiri";
+pub const DEFAULT_PIPE: &str = r"\\.\pipe\hangar";
 
 /// The Windows named pipe `kiri-win` serves the Docker API on.
 #[cfg(windows)]
 pub fn pipe() -> String {
-    std::env::var("KIRI_PIPE")
+    std::env::var("HANGAR_PIPE")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_PIPE.to_owned())
@@ -33,7 +33,7 @@ pub fn pipe() -> String {
 
 #[cfg(unix)]
 pub fn socket() -> io::Result<PathBuf> {
-    let kiri_socket = std::env::var_os("KIRI_SOCKET");
+    let kiri_socket = std::env::var_os("HANGAR_SOCKET");
     let home = std::env::var_os("HOME");
     #[cfg(target_os = "linux")]
     {
@@ -106,15 +106,15 @@ fn socket_for(
     if let Some(s) = kiri_socket {
         return Ok(PathBuf::from(s));
     }
-    // Linux: the engine is the `kiri` system service (contrib/linux/kiri.service)
-    // or a root-run `sudo kiri daemon` at `/run/kiri/docker.sock`.
+    // Linux: the engine is the `hangar` system service (contrib/linux/hangar.service)
+    // or a root-run `sudo hangar daemon` at `/run/hangar/docker.sock`.
     if let Some(service) = service_socket
         && socket_present(service)
     {
         return Ok(service.to_path_buf());
     }
-    // WSL 2 integration: Kiri for Windows exposes per-distro sockets under
-    // `/mnt/wsl/kiri/sockets/<distro>/docker.sock` and symlinks
+    // WSL 2 integration: Hangar for Windows exposes per-distro sockets under
+    // `/mnt/wsl/hangar/sockets/<distro>/docker.sock` and symlinks
     // `/var/run/docker.sock` to them.
     if let Some(wsl_dir) = wsl_sockets_dir {
         if let Some(distro) = wsl_distro.and_then(|d| d.to_str()).filter(|d| safe_wsl_distro(d)) {
@@ -136,9 +136,9 @@ fn socket_for(
     Ok(home.join(crate::flavor::STATE.get()).join("run/docker.sock"))
 }
 
-/// Where the Linux service's engine listens, for members of the `kiri` group.
+/// Where the Linux service's engine listens, for members of the `hangar` group.
 #[cfg(target_os = "linux")]
-pub const SERVICE_SOCKET: &str = "/run/kiri/docker.sock";
+pub const SERVICE_SOCKET: &str = "/run/hangar/docker.sock";
 
 /// An answer: status and body.
 pub struct Response {
@@ -211,7 +211,7 @@ impl WinPipe {
                 .open(name)
             {
                 Ok(file) => {
-                    // `kiri-win` serves `\\.\pipe\kiri` in message mode and ends
+                    // `kiri-win` serves `\\.\pipe\hangar` in message mode and ends
                     // unframed HTTP responses with a 0-byte message.
                     let mode = PIPE_READMODE_MESSAGE;
                     // SAFETY: `file` owns a valid handle for the duration of the call.
@@ -310,7 +310,7 @@ pub fn request(method: &str, path: &str, body: Option<&Value>) -> io::Result<Res
 /// A GET the window makes on its own (status, lists): it doesn't count as
 /// use, so it never keeps an idle VM awake.
 pub fn get_background(path: &str) -> io::Result<Value> {
-    let r = send("GET", path, None, "X-Kiri-Background: 1\r\n")?;
+    let r = send("GET", path, None, "X-Hangar-Background: 1\r\n")?;
     if !r.ok() {
         return Err(io::Error::other(r.error()));
     }
@@ -330,7 +330,7 @@ fn send_to(sock: &Path, method: &str, path: &str, body: Option<&Value>, extra: &
     let op = op_header();
     write!(
         s,
-        "{method} {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{extra}{op}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
+        "{method} {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{extra}{op}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
         payload.len()
     )?;
     answer(s)
@@ -348,7 +348,7 @@ fn send_to_pipe(name: &str, method: &str, path: &str, body: Option<&Value>, extr
     let op = op_header();
     write!(
         s,
-        "{method} {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{extra}{op}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
+        "{method} {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{extra}{op}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
         payload.len()
     )?;
     s.flush()?;
@@ -378,7 +378,7 @@ fn answer(s: impl Read) -> io::Result<Response> {
 }
 
 /// A POST whose body `write` streams, chunked, so its length need not be
-/// known first: `kiri import`'s copy of a container's writable layer. A
+/// known first: `hangar import`'s copy of a container's writable layer. A
 /// body `write` gives up on is never ended, so the daemon sees it cut
 /// short, not as a whole one; if the daemon stopped reading first (it
 /// refused the request), its answer is returned, which says why.
@@ -386,7 +386,7 @@ fn answer(s: impl Read) -> io::Result<Response> {
 pub fn post_stream(path: &str, content_type: &str, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> io::Result<Response> {
     let s = connect(Some(Duration::from_secs(300)))?;
     let op = op_header();
-    (&s).write_all(format!("POST {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{op}Content-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n").as_bytes())?;
+    (&s).write_all(format!("POST {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{op}Content-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n").as_bytes())?;
     match stream_body(&s, write) {
         Ok(()) => answer(&s),
         Err(e) if refused(&e) => match answer(&s) {
@@ -403,7 +403,7 @@ pub fn post_stream(path: &str, content_type: &str, write: impl FnOnce(&mut dyn W
     let op = op_header();
     write!(
         s,
-        "POST {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{op}Content-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n"
+        "POST {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{op}Content-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n"
     )?;
     match stream_body(&mut s, write) {
         Ok(()) => answer(s),
@@ -450,8 +450,8 @@ impl<W: Write> Write for Chunked<W> {
     }
 }
 
-/// Kiri's own version from a `/version` answer: `KiriVersion`, or `Version`
-/// from an engine older than that field (it reported Kiri's version there;
+/// Hangar's own version from a `/version` answer: `KiriVersion`, or `Version`
+/// from an engine older than that field (it reported Hangar's version there;
 /// it is now the Docker Engine version clients gate on).
 pub fn kiri_version(version: &Value) -> Option<&str> {
     version["KiriVersion"].as_str().or_else(|| version["Version"].as_str())
@@ -467,7 +467,7 @@ pub fn get(path: &str) -> io::Result<Value> {
 
 /// Whether the daemon answers at all.
 pub fn alive() -> bool {
-    send("GET", "/_ping", None, "X-Kiri-Background: 1\r\n").is_ok_and(|r| r.ok())
+    send("GET", "/_ping", None, "X-Hangar-Background: 1\r\n").is_ok_and(|r| r.ok())
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -477,11 +477,11 @@ fn is_wsl_env(wsl_distro: Option<&OsStr>, wsl_interop_paths: &[&Path]) -> bool {
 
 fn not_running_message_for(is_linux: bool, is_wsl: bool) -> &'static str {
     if !is_linux {
-        "Hangar isn't running. Open Hangar, or start it with `kiri daemon`"
+        "Hangar isn't running. Open Hangar, or start it with `hangar daemon`"
     } else if is_wsl {
-        "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
+        "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo hangar host-access $USER`"
     } else {
-        "Hangar isn't running. Open Hangar, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+        "Hangar isn't running. Open Hangar, or run `sudo hangar host-access $USER` (or `sudo hangar daemon`)"
     }
 }
 
@@ -489,7 +489,7 @@ fn not_running_message_for(is_linux: bool, is_wsl: bool) -> &'static str {
 pub fn not_running_message() -> &'static str {
     #[cfg(windows)]
     {
-        "Hangar isn't running. Open Hangar, or start it with `kiri start`"
+        "Hangar isn't running. Open Hangar, or start it with `hangar start`"
     }
     #[cfg(not(windows))]
     {
@@ -508,7 +508,7 @@ pub fn not_running_message() -> &'static str {
 fn permission_denied_error(sock: &Path, is_linux: bool) -> io::Error {
     let msg = if is_linux {
         format!(
-            "cannot connect to Hangar's socket ({}): permission denied. Run `sudo kiri host-access $USER` (or open Hangar) to grant access",
+            "cannot connect to Hangar's socket ({}): permission denied. Run `sudo hangar host-access $USER` (or open Hangar) to grant access",
             sock.display()
         )
     } else {
@@ -519,7 +519,7 @@ fn permission_denied_error(sock: &Path, is_linux: bool) -> io::Error {
 
 #[cfg(unix)]
 fn check_alive_at(sock: &Path, not_running: &str) -> io::Result<()> {
-    match send_to(sock, "GET", "/_ping", None, "X-Kiri-Background: 1\r\n") {
+    match send_to(sock, "GET", "/_ping", None, "X-Hangar-Background: 1\r\n") {
         Ok(r) if r.ok() => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Err(permission_denied_error(sock, cfg!(target_os = "linux"))),
         _ => Err(io::Error::new(io::ErrorKind::NotConnected, not_running)),
@@ -533,7 +533,7 @@ pub(crate) fn probe_socket(sock: &Path) -> io::Result<()> {
 
 #[cfg(unix)]
 pub(crate) fn get_background_at(sock: &Path, path: &str) -> io::Result<Value> {
-    let r = send_to(sock, "GET", path, None, "X-Kiri-Background: 1\r\n")?;
+    let r = send_to(sock, "GET", path, None, "X-Hangar-Background: 1\r\n")?;
     if !r.ok() {
         return Err(io::Error::other(r.error()));
     }
@@ -556,7 +556,7 @@ pub fn check_alive_with(not_running: &str) -> io::Result<()> {
 #[cfg(windows)]
 pub fn check_alive_with(not_running: &str) -> io::Result<()> {
     let p = pipe();
-    match send_to_pipe(&p, "GET", "/_ping", None, "X-Kiri-Background: 1\r\n") {
+    match send_to_pipe(&p, "GET", "/_ping", None, "X-Hangar-Background: 1\r\n") {
         Ok(r) if r.ok() => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
@@ -577,7 +577,7 @@ pub fn post_lines_closable(path: &str, auth: Option<&str>, opened: impl FnOnce(&
 }
 
 /// Like `post_lines_closable` without a read timeout, for long-running
-/// streamed operations such as `/kiri/images/scan` (first-time DB download).
+/// streamed operations such as `/hangar/images/scan` (first-time DB download).
 #[cfg(target_os = "linux")]
 pub fn post_lines_unbounded(path: &str, on_line: impl FnMut(Value)) -> io::Result<u16> {
     post_lines_inner(path, None, None, |_| {}, on_line)
@@ -591,7 +591,7 @@ fn post_lines_inner(path: &str, auth: Option<&str>, timeout: Option<Duration>, o
     let auth = auth.map(|a| format!("X-Registry-Auth: {a}\r\n")).unwrap_or_default();
     let mut s = connect(timeout)?;
     opened(&s);
-    write!(s, "POST {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{auth}{}Content-Type: application/json\r\nContent-Length: 0\r\n\r\n", op_header())?;
+    write!(s, "POST {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{auth}{}Content-Type: application/json\r\nContent-Length: 0\r\n\r\n", op_header())?;
     let mut r = BufReader::new(s);
     let (status, len, chunked) = head(&mut r)?;
     let mut pending = Vec::new();
@@ -624,7 +624,7 @@ fn post_lines_inner(path: &str, auth: Option<&str>, timeout: Option<Duration>, o
 #[cfg(unix)]
 pub fn events(mut on_event: impl FnMut(Value) -> bool) -> io::Result<()> {
     let mut s = connect(None)?;
-    write!(s, "GET /events HTTP/1.1\r\nHost: kiri\r\nX-Kiri-Background: 1\r\n\r\n")?;
+    write!(s, "GET /events HTTP/1.1\r\nHost: hangar\r\nX-Hangar-Background: 1\r\n\r\n")?;
     let mut r = BufReader::new(s);
     let (status, _, chunked) = head(&mut r)?;
     if status != 200 || !chunked {
@@ -656,7 +656,7 @@ pub struct Stream {
 impl Stream {
     pub fn open(path: &str) -> io::Result<Stream> {
         let mut s = connect(None)?;
-        write!(s, "GET {path} HTTP/1.1\r\nHost: kiri\r\n\r\n")?;
+        write!(s, "GET {path} HTTP/1.1\r\nHost: hangar\r\n\r\n")?;
         let mut reader = BufReader::new(s);
         let (status, _, chunked) = head(&mut reader)?;
         if status != 200 || !chunked {
@@ -688,7 +688,7 @@ pub fn exec(container: &str, cmd: &[&str]) -> io::Result<(i64, String)> {
     let body = r#"{"Detach":false,"Tty":true}"#;
     write!(
         s,
-        "POST /exec/{id}/start HTTP/1.1\r\nHost: kiri\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "POST /exec/{id}/start HTTP/1.1\r\nHost: hangar\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
     )?;
     let mut r = BufReader::new(s);
@@ -702,7 +702,7 @@ pub fn exec(container: &str, cmd: &[&str]) -> io::Result<(i64, String)> {
     Ok((code, String::from_utf8_lossy(&out).replace("\r\n", "\n")))
 }
 
-/// A docker CLI: on PATH, else the one bundled in Hangar.app (or Kiri's bin folder on Windows).
+/// A docker CLI: on PATH, else the one bundled in Hangar.app (or Hangar's bin folder on Windows).
 #[cfg(unix)]
 pub fn docker_cli() -> Option<PathBuf> {
     let on_path = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("docker")).find(|d| d.is_file()));
@@ -723,9 +723,9 @@ pub fn docker_cli() -> Option<PathBuf> {
     let local = || {
         let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
         [
-            base.join("Kiri").join("bin").join("docker.exe"),
-            base.join("Programs").join("Kiri").join("bin").join("docker.exe"),
-            base.join("Programs").join("Kiri").join("docker.exe"),
+            base.join("Hangar").join("bin").join("docker.exe"),
+            base.join("Programs").join("Hangar").join("bin").join("docker.exe"),
+            base.join("Programs").join("Hangar").join("docker.exe"),
         ]
         .into_iter()
         .find(|d| d.is_file())
@@ -737,7 +737,7 @@ pub fn docker_cli() -> Option<PathBuf> {
     beside.or_else(local).or_else(on_path)
 }
 
-/// Kiri Lite's downloaded CLI.
+/// Hangar Lite's downloaded CLI.
 #[cfg(target_os = "macos")]
 fn lite_cli() -> Option<PathBuf> {
     crate::tools::dir().ok().map(|d| d.join("docker")).filter(|d| d.is_file())
@@ -773,7 +773,7 @@ mod tests {
         dir
     }
 
-    /// `kiri import` streams a container's writable layer (#410): the body
+    /// `hangar import` streams a container's writable layer (#410): the body
     /// is chunked, and ended only when all of it was written, so the daemon
     /// never takes a copy cut short for a whole one.
     #[test]
@@ -833,7 +833,7 @@ mod tests {
             );
         }
 
-        // 4. When WSL_DISTRO_NAME is stripped (sudo/ssh/cron), /var/run/docker.sock -> /mnt/wsl/kiri/sockets/<distro>/docker.sock resolves.
+        // 4. When WSL_DISTRO_NAME is stripped (sudo/ssh/cron), /var/run/docker.sock -> /mnt/wsl/hangar/sockets/<distro>/docker.sock resolves.
         std::os::unix::fs::symlink(&ubuntu_sock, &var_run_link).unwrap();
         assert_eq!(
             super::socket_for(None, Some(&service), None, Some(&wsl_sockets), &[&var_run_link, &run_link], Some(home.as_os_str())).unwrap(),
@@ -859,17 +859,17 @@ mod tests {
             home_sock
         );
 
-        // 6. Service socket (/run/kiri/docker.sock) takes precedence over WSL sockets.
+        // 6. Service socket (/run/hangar/docker.sock) takes precedence over WSL sockets.
         std::fs::write(&service, "").unwrap();
         assert_eq!(
             super::socket_for(None, Some(&service), Some(OsStr::new("Ubuntu")), Some(&wsl_sockets), &[&var_run_link, &run_link], Some(home.as_os_str())).unwrap(),
             service
         );
 
-        // 7. Explicit KIRI_SOCKET takes precedence over everything.
+        // 7. Explicit HANGAR_SOCKET takes precedence over everything.
         assert_eq!(
-            super::socket_for(Some(OsStr::new("/custom/kiri.sock")), Some(&service), Some(OsStr::new("Ubuntu")), Some(&wsl_sockets), &[&var_run_link, &run_link], Some(home.as_os_str())).unwrap(),
-            PathBuf::from("/custom/kiri.sock")
+            super::socket_for(Some(OsStr::new("/custom/hangar.sock")), Some(&service), Some(OsStr::new("Ubuntu")), Some(&wsl_sockets), &[&var_run_link, &run_link], Some(home.as_os_str())).unwrap(),
+            PathBuf::from("/custom/hangar.sock")
         );
 
         let _ = std::fs::remove_dir_all(&root);
@@ -905,11 +905,11 @@ mod tests {
         server.join().unwrap();
 
         // Linux permission-denied message guides user to host-access.
-        let linux_perm = super::permission_denied_error(Path::new("/run/kiri/docker.sock"), true);
+        let linux_perm = super::permission_denied_error(Path::new("/run/hangar/docker.sock"), true);
         assert_eq!(linux_perm.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(
             linux_perm.to_string(),
-            "cannot connect to Hangar's socket (/run/kiri/docker.sock): permission denied. Run `sudo kiri host-access $USER` (or open Hangar) to grant access"
+            "cannot connect to Hangar's socket (/run/hangar/docker.sock): permission denied. Run `sudo hangar host-access $USER` (or open Hangar) to grant access"
         );
 
         // Unprivileged connect to a 0000 socket surfaces PermissionDenied directly.
@@ -927,15 +927,15 @@ mod tests {
         // OS- and WSL-specific not-running messages.
         assert_eq!(
             super::not_running_message_for(false, false),
-            "Hangar isn't running. Open Hangar, or start it with `kiri daemon`"
+            "Hangar isn't running. Open Hangar, or start it with `hangar daemon`"
         );
         assert_eq!(
             super::not_running_message_for(true, true),
-            "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo kiri host-access $USER`"
+            "Hangar isn't running. Open Hangar on Windows (and enable this distro in Settings -> Resources -> WSL integration), or run `sudo hangar host-access $USER`"
         );
         assert_eq!(
             super::not_running_message_for(true, false),
-            "Hangar isn't running. Open Hangar, or run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+            "Hangar isn't running. Open Hangar, or run `sudo hangar host-access $USER` (or `sudo hangar daemon`)"
         );
 
         // WSL detection via WSL_DISTRO_NAME or binfmt_misc interop file.

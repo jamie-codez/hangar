@@ -1,4 +1,4 @@
-//! Detection and actionable diagnostics when Kiri's Linux or WSL 2 storage
+//! Detection and actionable diagnostics when Hangar's Linux or WSL 2 storage
 //! filesystem is mounted read-only (`ST_RDONLY`, `ro`, or ext4 `emergency_ro`
 //! after an unclean shutdown or journal abort, #768).
 
@@ -164,19 +164,19 @@ pub fn format_readonly_error(kind: ReadOnlyKind, wsl: bool) -> String {
             ReadOnlyKind::ReadOnly => "is mounted read-only (emergency_ro)",
         };
         format!(
-            "Kiri's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
+            "Hangar's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
              To recover: 1) run `wsl --shutdown` in PowerShell; \
-             2) attach the disk bare with `wsl --mount <path>\\ext4.vhdx --vhd --bare` (default `%LOCALAPPDATA%\\Kiri\\wsl\\kiri\\ext4.vhdx`); \
+             2) attach the disk bare with `wsl --mount <path>\\ext4.vhdx --vhd --bare` (default `%LOCALAPPDATA%\\Hangar\\wsl\\hangar\\ext4.vhdx`); \
              3) from another Linux distro in WSL, find the device with `lsblk` and run `sudo e2fsck -f -y -D /dev/<disk>`, then `wsl --unmount`; \
              or move/recreate storage in Settings -> Storage."
         )
     } else {
         match kind {
             ReadOnlyKind::EmergencyRo => {
-                "Hangar's container storage filesystem (/var/lib/kiri) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
             ReadOnlyKind::ReadOnly => {
-                "Hangar's container storage filesystem (/var/lib/kiri) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
         }
     }
@@ -265,8 +265,8 @@ fn resolve_agent_path(store_root: Option<&Path>) -> std::path::PathBuf {
         }
     };
     match (root, default_root.as_deref()) {
-        (Some(r), Some(def)) => super::storage::agent_dir(r, def).unwrap_or_else(|| std::path::PathBuf::from("/var/lib/kiri")),
-        _ => std::path::PathBuf::from("/var/lib/kiri"),
+        (Some(r), Some(def)) => super::storage::agent_dir(r, def).unwrap_or_else(|| std::path::PathBuf::from("/var/lib/hangar")),
+        _ => std::path::PathBuf::from("/var/lib/hangar"),
     }
 }
 
@@ -318,7 +318,7 @@ mod tests {
 /dev/sdd / ext4 rw,relatime,discard,errors=remount-ro,data=ordered 0 0
 tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
 ";
-        assert_eq!(proc_mounts_readonly(healthy, Path::new("/var/lib/kiri")), None);
+        assert_eq!(proc_mounts_readonly(healthy, Path::new("/var/lib/hangar")), None);
         assert_eq!(proc_mounts_readonly(healthy, Path::new("/")), None);
 
         // Issue #768 exact /proc/mounts state: VFS mount flag still says `rw`, ext4 superblock added `emergency_ro`.
@@ -326,21 +326,21 @@ tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
 /dev/sdd / ext4 rw,relatime,discard,errors=remount-ro,data=ordered,emergency_ro 0 0
 tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
 ";
-        assert_eq!(proc_mounts_readonly(emergency, Path::new("/var/lib/kiri")), Some(ReadOnlyKind::EmergencyRo));
-        assert_eq!(proc_mounts_readonly(emergency, Path::new("/var/lib/kiri/containers/abc")), Some(ReadOnlyKind::EmergencyRo));
-        // /run is a separate writable tmpfs mount, so /run/kiri is NOT read-only.
-        assert_eq!(proc_mounts_readonly(emergency, Path::new("/run/kiri")), None);
+        assert_eq!(proc_mounts_readonly(emergency, Path::new("/var/lib/hangar")), Some(ReadOnlyKind::EmergencyRo));
+        assert_eq!(proc_mounts_readonly(emergency, Path::new("/var/lib/hangar/containers/abc")), Some(ReadOnlyKind::EmergencyRo));
+        // /run is a separate writable tmpfs mount, so /run/hangar is NOT read-only.
+        assert_eq!(proc_mounts_readonly(emergency, Path::new("/run/hangar")), None);
 
-        // Separate /var/lib/kiri mounted `ro` while `/` is `rw`, plus space-escaped paths and overmounts.
+        // Separate /var/lib/hangar mounted `ro` while `/` is `rw`, plus space-escaped paths and overmounts.
         let separate_ro = "\
 /dev/sda1 / ext4 rw,relatime 0 0
-/dev/sdb1 /var/lib/kiri ext4 ro,relatime 0 0
+/dev/sdb1 /var/lib/hangar ext4 ro,relatime 0 0
 /dev/sdc1 /mnt/data\\040disk ext4 rw,relatime 0 0
 /dev/sdc1 /mnt/data\\040disk ext4 ro,relatime 0 0
 ";
-        assert_eq!(proc_mounts_readonly(separate_ro, Path::new("/var/lib/kiri/containers/123")), Some(ReadOnlyKind::ReadOnly));
+        assert_eq!(proc_mounts_readonly(separate_ro, Path::new("/var/lib/hangar/containers/123")), Some(ReadOnlyKind::ReadOnly));
         assert_eq!(proc_mounts_readonly(separate_ro, Path::new("/var/lib/kiri2")), None);
-        assert_eq!(proc_mounts_readonly(separate_ro, Path::new("/mnt/data disk/kiri")), Some(ReadOnlyKind::ReadOnly));
+        assert_eq!(proc_mounts_readonly(separate_ro, Path::new("/mnt/data disk/hangar")), Some(ReadOnlyKind::ReadOnly));
     }
 
     #[test]
@@ -348,11 +348,11 @@ tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
         let mountinfo = "\
 25 1 8:48 / / rw,relatime - ext4 /dev/sdd rw,discard,errors=remount-ro,data=ordered,emergency_ro
 26 25 0:24 / /run rw,nosuid,nodev - tmpfs tmpfs rw,mode=755
-40 25 0:55 / /var/lib/kiri/containers/c1/rootfs ro,relatime - overlay overlay ro,lowerdir=abc,upperdir=/var/lib/kiri/containers/c1/upper,workdir=/var/lib/kiri/containers/c1/work,index=off
+40 25 0:55 / /var/lib/hangar/containers/c1/rootfs ro,relatime - overlay overlay ro,lowerdir=abc,upperdir=/var/lib/hangar/containers/c1/upper,workdir=/var/lib/hangar/containers/c1/work,index=off
 ";
-        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/var/lib/kiri/containers/c1")), Some(ReadOnlyKind::EmergencyRo));
-        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/var/lib/kiri/containers/c1/rootfs")), Some(ReadOnlyKind::ReadOnly));
-        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/run/kiri")), None);
+        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/var/lib/hangar/containers/c1")), Some(ReadOnlyKind::EmergencyRo));
+        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/var/lib/hangar/containers/c1/rootfs")), Some(ReadOnlyKind::ReadOnly));
+        assert_eq!(mountinfo_readonly(mountinfo, Path::new("/run/hangar")), None);
     }
 
     #[test]
@@ -368,7 +368,7 @@ tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
         assert!(wsl_msg.contains("Settings -> Storage"), "{wsl_msg}");
 
         let linux_msg = format_readonly_error(ReadOnlyKind::EmergencyRo, false);
-        assert!(linux_msg.contains("/var/lib/kiri") && linux_msg.contains("emergency_ro") && linux_msg.contains("dmesg") && linux_msg.contains("fsck"), "{linux_msg}");
+        assert!(linux_msg.contains("/var/lib/hangar") && linux_msg.contains("emergency_ro") && linux_msg.contains("dmesg") && linux_msg.contains("fsck"), "{linux_msg}");
     }
 
     #[test]
@@ -376,19 +376,19 @@ tmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0
         let zfs_root = "\
 25 1 0:30 / / rw,relatime shared:1 - zfs rpool/ROOT/ubuntu_wuq1tk rw,xattr,posixacl,casesensitive
 26 25 0:31 / /var/lib rw,relatime shared:2 - zfs rpool/ROOT/ubuntu_wuq1tk/var/lib rw,xattr,posixacl,casesensitive
-91 26 7:3 / /var/lib/kiri/volumes/kiri-k8s/_data rw,relatime - ext4 /dev/loop3 rw,noinit_itable
+91 26 7:3 / /var/lib/hangar/volumes/hangar-k8s/_data rw,relatime - ext4 /dev/loop3 rw,noinit_itable
 92 25 0:40 / /mnt/zfs\\040pool rw,relatime - zfs tank/pool rw,xattr,posixacl
 ";
-        assert_eq!(mountinfo_fstype(zfs_root, Path::new("/var/lib/kiri/volumes")), Some("zfs"));
-        assert!(is_zfs_mountinfo(zfs_root, Path::new("/var/lib/kiri/volumes")));
-        assert!(is_zfs_mountinfo(zfs_root, Path::new("/var/lib/kiri/volumes/kiri-k8s")));
+        assert_eq!(mountinfo_fstype(zfs_root, Path::new("/var/lib/hangar/volumes")), Some("zfs"));
+        assert!(is_zfs_mountinfo(zfs_root, Path::new("/var/lib/hangar/volumes")));
+        assert!(is_zfs_mountinfo(zfs_root, Path::new("/var/lib/hangar/volumes/hangar-k8s")));
         assert!(is_zfs_mountinfo(zfs_root, Path::new("/mnt/zfs pool/kiri/volumes")));
-        // Loopback ext4 overmounted onto kiri-k8s/_data wins over parent ZFS dataset.
-        assert_eq!(mountinfo_fstype(zfs_root, Path::new("/var/lib/kiri/volumes/kiri-k8s/_data")), Some("ext4"));
-        assert!(!is_zfs_mountinfo(zfs_root, Path::new("/var/lib/kiri/volumes/kiri-k8s/_data")));
+        // Loopback ext4 overmounted onto hangar-k8s/_data wins over parent ZFS dataset.
+        assert_eq!(mountinfo_fstype(zfs_root, Path::new("/var/lib/hangar/volumes/hangar-k8s/_data")), Some("ext4"));
+        assert!(!is_zfs_mountinfo(zfs_root, Path::new("/var/lib/hangar/volumes/hangar-k8s/_data")));
 
         let ext4_root = "25 1 8:1 / / rw,relatime - ext4 /dev/nvme0n1p2 rw\n";
-        assert_eq!(mountinfo_fstype(ext4_root, Path::new("/var/lib/kiri/volumes")), Some("ext4"));
-        assert!(!is_zfs_mountinfo(ext4_root, Path::new("/var/lib/kiri/volumes")));
+        assert_eq!(mountinfo_fstype(ext4_root, Path::new("/var/lib/hangar/volumes")), Some("ext4"));
+        assert!(!is_zfs_mountinfo(ext4_root, Path::new("/var/lib/hangar/volumes")));
     }
 }

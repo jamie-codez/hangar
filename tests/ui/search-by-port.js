@@ -8,7 +8,7 @@ const C = (id, image, ports, project) => ({ Id: id, Names: ["/" + id], Image: im
 const webPorts = [{ IP: "127.0.0.1", PrivatePort: 443, PublicPort: 18443, Type: "tcp" }];
 const dbPorts = [{ PrivatePort: 5432, Type: "tcp" }];
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [C("gateway", "nginx", webPorts), C("storage", "postgres", dbPorts),
+hangar.on({ type: "lists", containers: [C("gateway", "nginx", webPorts), C("storage", "postgres", dbPorts),
   C("proxy", "nginx", webPorts, "shop"), C("db", "postgres", dbPorts, "shop")], images: [], volumes: [], networks: [] });
 const rowsFor = (query) => {
   ui.filter = query;
@@ -26,7 +26,7 @@ t("an unmatched port shows the existing empty state", () => {
   eq(rowsFor("65535"), [], "rows");
   eq(document.querySelector("#content .empty p")?.textContent, "Nothing matches “65535”.", "empty state");
 });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", services: [] }] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", services: [] }] });
 show("compose");
 t("a port shows the project and only its matching member", () => {
   eq(rowsFor("5432"), ["shop", "db"], "container port");

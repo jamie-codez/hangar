@@ -452,9 +452,9 @@ fn child_report(fd: RawFd) -> Option<String> {
     start_failure(&String::from_utf8_lossy(&buf[..n as usize])).map(str::to_owned)
 }
 
-/// The reason in a child's "kiri: cannot start container: <reason>" line.
+/// The reason in a child's "hangar: cannot start container: <reason>" line.
 fn start_failure(said: &str) -> Option<&str> {
-    said.lines().find_map(|l| l.strip_prefix("kiri: cannot start container: ")).map(str::trim).filter(|why| !why.is_empty())
+    said.lines().find_map(|l| l.strip_prefix("hangar: cannot start container: ")).map(str::trim).filter(|why| !why.is_empty())
 }
 
 fn stdio(p: &Prepared) -> io::Result<(ParentStdio, ChildStdio)> {
@@ -582,7 +582,7 @@ pub fn spawn(spec: &RunSpec<'_>, paths: &Paths, net: NetCtx<'_>) -> io::Result<P
         || match super::devices::restrict(cgroup_fd.as_raw_fd(), &device_rules) {
             Ok(()) => true,
             Err(e) => {
-                eprintln!("kiri: device filter unavailable, dropping CAP_MKNOD: {e}");
+                eprintln!("hangar: device filter unavailable, dropping CAP_MKNOD: {e}");
                 false
             }
         };
@@ -623,7 +623,7 @@ pub fn spawn(spec: &RunSpec<'_>, paths: &Paths, net: NetCtx<'_>) -> io::Result<P
     prepared.timer_slack_ns = host.timer_slack_ns;
     prepared.host = HostApplied { rlimits: host.rlimits.clone(), groups: host.groups.clone(), nodes, masked, readonly };
     // Small, short-lived files: kept in memory (/run is tmpfs), not on the data disk.
-    let etc_dir = PathBuf::from("/run/kiri").join(spec.id);
+    let etc_dir = PathBuf::from("/run/hangar").join(spec.id);
     let embedded_dns = embedded_dns(spec, net.upstream_dns, net.dns.relay);
     let nameserver = embedded_dns.then(|| embedded_address(spec)).or_else(|| host_network_resolver(spec, net.bridges, net.dns));
     prepared.etc_files = write_etc_files(spec, &etc_dir, net.upstream_dns, nameserver).map_err(cleanup)?;
@@ -967,7 +967,7 @@ pub(super) const PLAIN_UPPER: &str = "upper-plain";
 
 /// Whether the container's writable layer is plain: marked so, or still
 /// empty, in which case it is marked now, before its first mount writes
-/// anything. One written under a kernel's own defaults before Kiri chose
+/// anything. One written under a kernel's own defaults before Hangar chose
 /// (Arch turns redirects and metacopy on) isn't, and stays readable only
 /// with those defaults.
 fn plain_upper(base: &Path, writable: bool) -> io::Result<bool> {
@@ -987,7 +987,7 @@ fn plain_upper(base: &Path, writable: bool) -> io::Result<bool> {
     }
 }
 
-/// Marks a writable layer that `kiri import` brought in whole as plain
+/// Marks a writable layer that `hangar import` brought in whole as plain
 /// (see `plain_upper`): it holds whole files, whole directories, whiteouts
 /// and opaque marks, and no overlayfs redirects or metadata-only copies
 /// (`copy` strips those attributes). Without the mark its first mount would
@@ -1333,7 +1333,7 @@ fn undo_now(t: &Teardown, remove_files: bool) {
     // container's files, until it ends.
     super::roots::release(&t.base);
     if let Some(id) = t.base.file_name() {
-        let _ = fs::remove_dir_all(PathBuf::from("/run/kiri").join(id));
+        let _ = fs::remove_dir_all(PathBuf::from("/run/hangar").join(id));
     }
     remove_cgroup(&t.cgroup);
     if t.cgroup.exists() {
@@ -1351,7 +1351,7 @@ fn undo_now(t: &Teardown, remove_files: bool) {
 /// Deletes a stopped container's directory (its writable layer).
 /// Deletes a named volume's data.
 /// Where volumes live: `<name>/_data` under it.
-pub const VOLUMES: &str = "/var/lib/kiri/volumes";
+pub const VOLUMES: &str = "/var/lib/hangar/volumes";
 
 pub fn remove_volume(name: &str) {
     // Docker's rule for volume names: [a-zA-Z0-9][a-zA-Z0-9_.-]*
@@ -1360,7 +1360,7 @@ pub fn remove_volume(name: &str) {
     if valid {
         // An NFS export or a host folder mounted there is not the volume's
         // to delete: unmount it first, and keep everything if that fails.
-        let data = format!("/var/lib/kiri/volumes/{name}/_data");
+        let data = format!("/var/lib/hangar/volumes/{name}/_data");
         if !super::volmount::release(&data) {
             eprintln!("kiri-init: volume {name}: {data} is still mounted, not deleting it");
             return;
@@ -1400,7 +1400,7 @@ pub fn sweep(paths: &Paths, cgroup: &std::path::Path) {
         }
         // systemd removes a stopped service's cgroups (#230), so this runs
         // whether or not the container's cgroup is still there.
-        let _ = fs::remove_dir_all(PathBuf::from("/run/kiri").join(id));
+        let _ = fs::remove_dir_all(PathBuf::from("/run/hangar").join(id));
         if cg.is_dir() {
             remove_cgroup(&cg);
         }
@@ -1418,7 +1418,7 @@ pub fn sweep(paths: &Paths, cgroup: &std::path::Path) {
             let _ = net::detach(&name);
         }
     }
-    // Detach any loopback ext4 image mounted for `kiri-k8s` on a ZFS host so
+    // Detach any loopback ext4 image mounted for `hangar-k8s` on a ZFS host so
     // the filesystem flushes cleanly and no orphan loop mount remains.
     super::volmount::release_k8s_ext4_if_mounted();
 }
@@ -1542,7 +1542,7 @@ fn write_etc_files(spec: &RunSpec<'_>, base: &std::path::Path, upstream: &[[u8; 
     // `--network container:<id>` shares that container's files, as Docker does.
     if let Some(target) = net_opts::values(spec.net.opts, net_opts::NETNS).next() {
         valid_id(target)?;
-        let theirs = PathBuf::from("/run/kiri").join(target);
+        let theirs = PathBuf::from("/run/hangar").join(target);
         let mut out = Vec::new();
         for name in ["hosts", "resolv.conf", "hostname"] {
             let src = theirs.join(name);
@@ -1553,7 +1553,7 @@ fn write_etc_files(spec: &RunSpec<'_>, base: &std::path::Path, upstream: &[[u8; 
     }
     let domain = net_opts::values(spec.net.opts, net_opts::DOMAINNAME).next().filter(|d| !d.is_empty());
     let mut hosts = String::from("127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n");
-    // On an IPv6-only network the IPv4 address is Kiri's own name for it.
+    // On an IPv6-only network the IPv4 address is Hangar's own name for it.
     let v4 = spec.net.ip != [0; 4] && !net::Plug::from_opts(spec.net.opts).no_ipv4;
     if v4 {
         match domain {
@@ -1572,8 +1572,8 @@ fn write_etc_files(spec: &RunSpec<'_>, base: &std::path::Path, upstream: &[[u8; 
     }
     // On a plain Linux host there is no loopback redirect; host.docker.internal
     // points at the bridge gateway (or 127.0.0.1 for `--network host`).
-    // On Windows (WSL 2) when `kiri hostrelay` is active (`192.168.65.254` on
-    // `lo`), host.docker.internal / host.kiri.internal / host-gateway point at
+    // On Windows (WSL 2) when `hangar hostrelay` is active (`192.168.65.254` on
+    // `lo`), host.docker.internal / host.hangar.internal / host-gateway point at
     // `192.168.65.254` for all networks (default bridge, user networks, and
     // `--network host`), matching Docker Desktop.
     let host_addr = net::ip_str(net::HOST_ADDR);
@@ -1639,7 +1639,7 @@ fn embedded_dns(spec: &RunSpec<'_>, upstream: &[[u8; 4]], relay: bool) -> bool {
 /// would just fail. Not on a Linux host (the container runs in the host's
 /// network namespace and reaches `127.0.0.53` on host loopback directly),
 /// nor with `--dns`. On a fresh VM before any bridged container has
-/// started, `kiri0` is brought up on demand with the default bridge's
+/// started, `hangar0` is brought up on demand with the default bridge's
 /// gateway and prefix. None, the VM's upstream as before, when the bridge
 /// can't be brought up or the agent can't listen there.
 fn host_network_resolver(spec: &RunSpec<'_>, bridges: &mut net::Bridges, dns: &mut super::dns::Dns) -> Option<[u8; 4]> {
@@ -1661,7 +1661,7 @@ fn host_network_resolver(spec: &RunSpec<'_>, bridges: &mut net::Bridges, dns: &m
 }
 
 /// The default bridge, where the agent's resolver answers on the gateway.
-const DEFAULT_BRIDGE: &str = "kiri0";
+const DEFAULT_BRIDGE: &str = "hangar0";
 const DEFAULT_BRIDGE_GATEWAY: [u8; 4] = [172, 17, 0, 1];
 const DEFAULT_BRIDGE_PREFIX: u8 = 16;
 
@@ -1774,7 +1774,7 @@ fn resolv_conf(spec: &RunSpec<'_>, upstream: &[[u8; 4]], embedded: Option<[u8; 4
 /// A running container's resolv.conf once it has joined a user network
 /// (`network connect`): the embedded DNS is its only nameserver, as Docker
 /// rewrites the file (#449); search domains and options stay. Also the
-/// servers it named that `is_kiri` doesn't know as Kiri's own resolvers
+/// servers it named that `is_kiri` doesn't know as Hangar's own resolvers
 /// (`--dns`), for the embedded DNS to forward to. None when it already
 /// names the embedded DNS or names no server at all.
 pub(super) fn joined_user_network(resolv: &str, is_kiri: impl Fn([u8; 4]) -> bool) -> Option<(String, Vec<[u8; 4]>)> {
@@ -1795,7 +1795,7 @@ pub(super) fn joined_user_network(resolv: &str, is_kiri: impl Fn([u8; 4]) -> boo
 /// place, so the container sees the change. Returns its `--dns` servers.
 pub(super) fn use_embedded_dns(id: &str, is_kiri: impl Fn([u8; 4]) -> bool) -> io::Result<Option<Vec<[u8; 4]>>> {
     valid_id(id)?;
-    let file = PathBuf::from("/run/kiri").join(id).join("resolv.conf");
+    let file = PathBuf::from("/run/hangar").join(id).join("resolv.conf");
     let Some((text, servers)) = joined_user_network(&fs::read_to_string(&file)?, is_kiri) else { return Ok(None) };
     // Truncated and written, not replaced: the container's bind mount
     // holds this inode.
@@ -2234,7 +2234,7 @@ pub(super) fn apply_mount(root: BorrowedFd<'_>, image: Option<BorrowedFd<'_>>, m
         // `/app/node_modules` must get the image's node_modules, not the
         // host's): looked up in the image's own tree when there is one.
         // The image tree also holds the container's own layer, so it can show
-        // the folder Kiri just made (or made on an earlier start) for this
+        // the folder Hangar just made (or made on an earlier start) for this
         // mount. That isn't the image's: copying its root-owned 755 over the
         // volume would undo a tmpfs volume's uid=, gid= and mode= (#296).
         // So: when the lookup reaches the very folder this start created,
@@ -2282,8 +2282,8 @@ pub(super) fn apply_mount(root: BorrowedFd<'_>, image: Option<BorrowedFd<'_>>, m
     Ok(())
 }
 
-/// The xattr on a folder Kiri made in the container's layer to mount on.
-const MOUNTPOINT_MARK: &std::ffi::CStr = c"user.kiri.mountpoint";
+/// The xattr on a folder Hangar made in the container's layer to mount on.
+const MOUNTPOINT_MARK: &std::ffi::CStr = c"user.hangar.mountpoint";
 
 fn mark_mountpoint(dir: &std::ffi::CStr) {
     // SAFETY: a valid NUL-terminated path and a one-byte value. A filesystem
@@ -2763,7 +2763,7 @@ fn finish_child(p: &Prepared, io: &ChildStdio, console: bool) -> ! {
                 // A session of its own, as runc gives every container and
                 // exec. Otherwise it stays in the agent's process group, which
                 // on a Linux host is the daemon's too: Apache's prefork stop
-                // (killpg(getpgrp(), SIGTERM)) then reached `kiri daemon`, and
+                // (killpg(getpgrp(), SIGTERM)) then reached `hangar daemon`, and
                 // systemd took the whole engine down with it (#191).
                 libc::setsid();
                 let input = match stdin {
@@ -3487,7 +3487,7 @@ mod tests {
         use super::{ChildStdio, child_fds, sys};
         use std::os::fd::{AsRawFd, RawFd};
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri1", ip: [10, 5, 0, 2], prefix: 24, gateway: [10, 5, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
+        let net = Net { bridge: "hangar1", ip: [10, 5, 0, 2], prefix: 24, gateway: [10, 5, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
         encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", run_flags::INIT, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(spec)) = decode(&buf) else { panic!() };
         let mut p = super::prepare(spec.argv, spec.env, spec.cwd, spec.user, Some(spec.hostname), spec.flags, spec.caps).unwrap();
@@ -3567,7 +3567,7 @@ mod tests {
         let (err_r, err_w) = super::sys::pipe().unwrap();
         let r_fd = r.as_raw_fd();
         let mut p = Process::starting_for_test("c1", 100, r, Some(err_r));
-        let said = b"kiri: cannot start container: mount /payload: No space left on device (os error 28)\n";
+        let said = b"hangar: cannot start container: mount /payload: No space left on device (os error 28)\n";
         // SAFETY: writing a local buffer to a pipe we own.
         assert_eq!(unsafe { libc::write(err_w.as_raw_fd(), said.as_ptr().cast(), said.len()) }, said.len() as isize);
         assert_eq!(p.root(), Root::Starting, "its message alone settles nothing");
@@ -4150,32 +4150,32 @@ mod tests {
     /// said, not the later step that noticed.
     #[test]
     fn a_start_failure_is_the_childs_own_reason() {
-        assert_eq!(super::start_failure("kiri: cannot start container: mount etc/hosts: mount /proc/self/fd/24: Not a directory (os error 20)\n"), Some("mount etc/hosts: mount /proc/self/fd/24: Not a directory (os error 20)"));
+        assert_eq!(super::start_failure("hangar: cannot start container: mount etc/hosts: mount /proc/self/fd/24: Not a directory (os error 20)\n"), Some("mount etc/hosts: mount /proc/self/fd/24: Not a directory (os error 20)"));
         assert_eq!(super::start_failure("noise\nkiri: cannot start container: mount: boom\nmore"), Some("mount: boom"));
         assert_eq!(super::start_failure("hello from the program\n"), None);
-        assert_eq!(super::start_failure("kiri: cannot start container: \n"), None);
+        assert_eq!(super::start_failure("hangar: cannot start container: \n"), None);
         // As the child writes it: a backslash as it is, line breaks as spaces.
-        let said = format!("kiri: cannot start container: {}\n", super::sys::one_line("user: unknown user DOM\\bob"));
+        let said = format!("hangar: cannot start container: {}\n", super::sys::one_line("user: unknown user DOM\\bob"));
         assert_eq!(super::start_failure(&said), Some("user: unknown user DOM\\bob"));
-        let said = format!("kiri: cannot start container: {}\n", super::sys::one_line("user: unknown user a\nb"));
+        let said = format!("hangar: cannot start container: {}\n", super::sys::one_line("user: unknown user a\nb"));
         assert_eq!(super::start_failure(&said), Some("user: unknown user a b"));
         assert_eq!(super::start_failure(""), None);
     }
 
     /// `network connect` to a user network (#449): the embedded DNS becomes
     /// the only nameserver; search and options stay; `--dns` servers are
-    /// handed back for it to forward to, Kiri's own resolvers are not.
+    /// handed back for it to forward to, Hangar's own resolvers are not.
     #[test]
     fn joining_a_user_network_names_the_embedded_dns() {
-        let kiri = |a: [u8; 4]| a == [172, 17, 0, 1] || a == [192, 168, 64, 1];
-        let (text, fwd) = super::joined_user_network("nameserver 172.17.0.1\nsearch corp.example\noptions ndots:2\n", kiri).expect("rewritten");
+        let hangar = |a: [u8; 4]| a == [172, 17, 0, 1] || a == [192, 168, 64, 1];
+        let (text, fwd) = super::joined_user_network("nameserver 172.17.0.1\nsearch corp.example\noptions ndots:2\n", hangar).expect("rewritten");
         assert_eq!(text, "nameserver 127.0.0.11\nsearch corp.example\noptions ndots:2\n");
         assert!(fwd.is_empty(), "the bridge gateway is Hangar's own resolver");
-        let (text, fwd) = super::joined_user_network("nameserver 8.8.8.8\nnameserver 192.168.64.1\n", kiri).expect("rewritten");
+        let (text, fwd) = super::joined_user_network("nameserver 8.8.8.8\nnameserver 192.168.64.1\n", hangar).expect("rewritten");
         assert_eq!(text, "nameserver 127.0.0.11\n");
         assert_eq!(fwd, [[8, 8, 8, 8]], "--dns servers are forwarded to");
-        assert!(super::joined_user_network("nameserver 127.0.0.11\n", kiri).is_none(), "already on the embedded DNS");
-        assert!(super::joined_user_network("", kiri).is_none(), "no file to speak of");
+        assert!(super::joined_user_network("nameserver 127.0.0.11\n", hangar).is_none(), "already on the embedded DNS");
+        assert!(super::joined_user_network("", hangar).is_none(), "no file to speak of");
     }
 
     /// The marker is made empty where the root has none. What is there
@@ -4235,7 +4235,7 @@ mod tests {
 
     fn resolv(flags: u32, opts: &[&str], upstream: &[[u8; 4]]) -> String {
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri1", ip: [10, 5, 0, 2], prefix: 24, gateway: [10, 5, 0, 1], extra_hosts: &[], dns_names: &[], opts };
+        let net = Net { bridge: "hangar1", ip: [10, 5, 0, 2], prefix: 24, gateway: [10, 5, 0, 1], extra_hosts: &[], dns_names: &[], opts };
         encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", flags, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(spec)) = decode(&buf) else { panic!() };
         super::resolv_conf(&spec, upstream, (flags & run_flags::DNS_GATEWAY != 0).then_some(super::super::dns::EMBEDDED))
@@ -4254,7 +4254,7 @@ mod tests {
     #[test]
     fn a_resolver_at_one_of_the_hosts_own_addresses_goes_through_the_agent() {
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
+        let net = Net { bridge: "hangar0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
         encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", 0, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(spec)) = decode(&buf) else { panic!() };
         // TEST-NET-3: no machine running the tests has it.
@@ -4277,7 +4277,7 @@ mod tests {
     fn in_the_vm_the_default_bridge_goes_through_the_agent() {
         let spec_with = |flags: u32, opts: &[&str], f: &dyn Fn(&kiri_proto::RunSpec<'_>)| {
             let mut buf = Vec::new();
-            let net = Net { bridge: "kiri0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts };
+            let net = Net { bridge: "hangar0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts };
             encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", flags, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
             let Ok(Msg::Run(spec)) = decode(&buf) else { panic!() };
             f(&spec);
@@ -4340,7 +4340,7 @@ mod tests {
         assert!(super::net::local_resolver_among(&wsl, &[[192, 168, 5, 15], [10, 255, 255, 254]]), "an address of this machine's");
         assert!(!super::net::local_resolver_among(&[[192, 168, 5, 2]], &[[192, 168, 5, 15], [10, 255, 255, 254]]), "a LAN resolver is asked directly");
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
+        let net = Net { bridge: "hangar0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
         encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", 0, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(spec)) = decode(&buf) else { panic!() };
         assert!(super::embedded_dns_if(&spec, || true));
@@ -4366,13 +4366,13 @@ mod tests {
         // as #477's EINVAL does, and the start does not.
         let mut dns = Dns::default();
         let doc = [192, 0, 2, 1];
-        assert!(!dns.serve_or_warn("kiri0", doc));
+        assert!(!dns.serve_or_warn("hangar0", doc));
         assert!(!dns.serves_at(doc));
-        assert!(!dns.serve_or_warn("kiri0", doc), "asked again by the next container; warned once");
+        assert!(!dns.serve_or_warn("hangar0", doc), "asked again by the next container; warned once");
         let gateway = dns.serves_at(doc).then_some(doc);
 
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri0", ip: [172, 17, 0, 2], prefix: 16, gateway: gw, extra_hosts: &[], dns_names: &[], opts: &[] };
+        let net = Net { bridge: "hangar0", ip: [172, 17, 0, 2], prefix: 16, gateway: gw, extra_hosts: &[], dns_names: &[], opts: &[] };
         encode_run(&mut buf, "c1", &[], &["sh"], &[], "/", "", "c1", 0, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(bridge)) = decode(&buf) else { panic!() };
         // Default bridge, WSL shape: wanted the gateway; it refused.
@@ -4392,7 +4392,7 @@ mod tests {
 
         // A user network: 127.0.0.11, refused gateway or not.
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri1", ip: [172, 18, 0, 2], prefix: 16, gateway: [172, 18, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
+        let net = Net { bridge: "hangar1", ip: [172, 18, 0, 2], prefix: 16, gateway: [172, 18, 0, 1], extra_hosts: &[], dns_names: &[], opts: &[] };
         encode_run(&mut buf, "c2", &[], &["sh"], &[], "/", "", "c2", run_flags::DNS_GATEWAY, net, &[], &Limits::default(), 0, &[] as &[&str], &[]);
         let Ok(Msg::Run(user)) = decode(&buf) else { panic!() };
         let wanted = super::embedded_address(&user);
@@ -4451,7 +4451,7 @@ mod tests {
             super::parse_mounts(spec.mounts)
         };
         // What a VOLUME key of `/app\tx\tnone\t/mnt/mac\t1000\ty` becomes.
-        let injected = "/var/lib/kiri/volumes/anon/_data\t/app\tx\tnone\t/mnt/mac\t1000\ty\tcreate,copyup";
+        let injected = "/var/lib/hangar/volumes/anon/_data\t/app\tx\tnone\t/mnt/mac\t1000\ty\tcreate,copyup";
         let e = parse(&[injected]).err().expect("an eight-field line is refused");
         assert_eq!(e.kind(), std::io::ErrorKind::InvalidInput);
         assert!(e.to_string().contains("bad mount"), "{e}");
@@ -4677,7 +4677,7 @@ mod tests {
         assert!(!super::is_cgroup_self_bind_paths(Path::new("/sys/fs/cgroup"), Path::new("mnt")));
 
         assert!(super::is_cgroup_source(Path::new("/sys/fs/cgroup")));
-        assert!(super::is_cgroup_source(Path::new("/sys/fs/cgroup/kiri")));
+        assert!(super::is_cgroup_source(Path::new("/sys/fs/cgroup/hangar")));
         assert!(super::is_cgroup_source(Path::new("/sys/fs/./cgroup")));
         assert!(super::is_cgroup_source(Path::new("/sys/fs/cgroup/kiri/../other")));
         assert!(!super::is_cgroup_source(Path::new("/sys/fs/cgroup2")));
@@ -4717,45 +4717,45 @@ mod tests {
     fn mountinfo_finds_nested_cgroup_submounts_under_parent_bind() {
         use std::path::{Path, PathBuf};
 
-        let target = Path::new("/var/lib/kiri/containers/c1/rootfs/hostsys");
+        let target = Path::new("/var/lib/hangar/containers/c1/rootfs/hostsys");
         // Pure cgroup v2 parent bind plus a sibling prefix `/hostsystemd` that must not match.
         let pure_v2 = "\
 28 24 0:26 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
-101 24 0:30 / /var/lib/kiri/containers/c1/rootfs/hostsys rw,relatime - sysfs sysfs rw
-102 101 0:26 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
-103 24 0:30 / /var/lib/kiri/containers/c1/rootfs/hostsystemd rw,relatime - sysfs sysfs rw
-104 103 0:26 / /var/lib/kiri/containers/c1/rootfs/hostsystemd/fs/cgroup rw,relatime - cgroup2 cgroup2 rw
+101 24 0:30 / /var/lib/hangar/containers/c1/rootfs/hostsys rw,relatime - sysfs sysfs rw
+102 101 0:26 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
+103 24 0:30 / /var/lib/hangar/containers/c1/rootfs/hostsystemd rw,relatime - sysfs sysfs rw
+104 103 0:26 / /var/lib/hangar/containers/c1/rootfs/hostsystemd/fs/cgroup rw,relatime - cgroup2 cgroup2 rw
 ";
         let cg_v2: Vec<PathBuf> = super::cgroup_mounts_under(pure_v2, target).into_iter().map(|e| e.mount_point).collect();
-        assert_eq!(cg_v2, vec![PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup")]);
+        assert_eq!(cg_v2, vec![PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup")]);
         let all_v2: Vec<PathBuf> = super::submounts_under(pure_v2, target).into_iter().map(|e| e.mount_point).collect();
         assert_eq!(
             all_v2,
             vec![
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys"),
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup"),
             ]
         );
 
         // Hybrid WSL 2 parent bind: tmpfs overmounts an earlier cgroup2 at `/hostsys/fs/cgroup`,
         // with `unified` (cgroup2) and v1 controllers (`memory`, `pids`) beneath it, plus an escaped space mount.
         let hybrid = "\
-101 24 0:30 / /var/lib/kiri/containers/c1/rootfs/hostsys rw,relatime - sysfs sysfs rw
-102 101 0:26 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup rw,relatime - cgroup2 cgroup2 rw
-103 102 0:31 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup rw,nosuid,nodev,noexec,relatime - tmpfs tmpfs rw,mode=755
-104 103 0:26 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/unified rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
-105 103 0:32 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/memory rw,nosuid,nodev,noexec,relatime - cgroup cgroup rw,memory
-106 103 0:33 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/pids rw,nosuid,nodev,noexec,relatime - cgroup cgroup rw,pids
-107 103 0:34 / /var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/my\\040cg\\134v1 rw,noatime,nodiratime - cgroup cgroup rw
+101 24 0:30 / /var/lib/hangar/containers/c1/rootfs/hostsys rw,relatime - sysfs sysfs rw
+102 101 0:26 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup rw,relatime - cgroup2 cgroup2 rw
+103 102 0:31 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup rw,nosuid,nodev,noexec,relatime - tmpfs tmpfs rw,mode=755
+104 103 0:26 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/unified rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
+105 103 0:32 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/memory rw,nosuid,nodev,noexec,relatime - cgroup cgroup rw,memory
+106 103 0:33 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/pids rw,nosuid,nodev,noexec,relatime - cgroup cgroup rw,pids
+107 103 0:34 / /var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/my\\040cg\\134v1 rw,noatime,nodiratime - cgroup cgroup rw
 ";
         let cg_hybrid: Vec<PathBuf> = super::cgroup_mounts_under(hybrid, target).into_iter().map(|e| e.mount_point).collect();
         assert_eq!(
             cg_hybrid,
             vec![
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/memory"),
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/my cg\\v1"),
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/pids"),
-                PathBuf::from("/var/lib/kiri/containers/c1/rootfs/hostsys/fs/cgroup/unified"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/memory"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/my cg\\v1"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/pids"),
+                PathBuf::from("/var/lib/hangar/containers/c1/rootfs/hostsys/fs/cgroup/unified"),
             ]
         );
         let all_hybrid = super::submounts_under(hybrid, target);

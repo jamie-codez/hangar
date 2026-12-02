@@ -1,4 +1,4 @@
-//! The Activity Monitor's samples (`GET /kiri/activity`): the guest's CPU,
+//! The Activity Monitor's samples (`GET /hangar/activity`): the guest's CPU,
 //! memory, disk and network counters, and each running container's counters
 //! as the guest keeps them. Everything here is a total since boot or a
 //! reading at the moment asked; the window works out the rates from two

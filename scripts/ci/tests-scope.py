@@ -76,7 +76,7 @@ TARGET = {
 JOBS = {
     "linux": {"workspace": True, "exclude": ()},
     "mac": {"workspace": True, "exclude": ("kiri-init",)},
-    "windows": {"workspace": False, "packages": ("kiri-win", "kiri")},
+    "windows": {"workspace": False, "packages": ("kiri-win", "hangar")},
 }
 
 # Files that are not Rust: the first pattern that matches gives the jobs.
@@ -85,14 +85,14 @@ PATHS = [
     (("*.md", "docs/*", "LICENSE", "NOTICE", ".gitignore", "brand/*", ".github/ISSUE_TEMPLATE/*"), NONE, "words and pictures"),
     (("crates/kiri/src/ui/index.html", "crates/kiri/src/ui/lang/*", "crates/kiri/src/ui/*.js", "crates/kiri/src/ui/xterm/*",
       "crates/kiri-win/src/*.html", "tests/ui/*"), NONE, "the window's page: the UI tests workflow"),
-    (("guest/kernel/*",), NONE, "Kiri's kernel: a runner runs its own kernel and can't start Kiri's VM"),
+    (("guest/kernel/*",), NONE, "Hangar's kernel: a runner runs its own kernel and can't start Hangar's VM"),
     (("tests/*", "bench/*"), NONE, "the suites: the label run-tests runs them"),
     ((".github/workflows/codeql.yml", ".github/workflows/perf.yml", ".github/workflows/ui-tests.yml", "scripts/perf*", "scripts/ui-*",
       "scripts/i18n-check.py", "scripts/dmg-*", "scripts/ci/tests-scope.py", "scripts/ci/test_tests_scope.py", "scripts/ci/tests-scope-replay.py",
       "scripts/ci/page-scan.py", "scripts/ci/test_page_scan.py"), NONE, "another workflow's or job's own file"),
     (("crates/kiri/kiri.entitlements", "xtask/dev-icon.swift"), frozenset({"mac"}), "the Mac app's packaging"),
     (("contrib/windows/*", "installer/windows/*"), frozenset({"windows"}), "the Windows app's packaging"),
-    (("contrib/linux/*", "contrib/wsl/*", "packaging/linux/*", "scripts/kiri-linux.sh", "scripts/windows-engine.sh", "scripts/ci/linux-*"),
+    (("contrib/linux/*", "contrib/wsl/*", "packaging/linux/*", "scripts/hangar-linux.sh", "scripts/windows-engine.sh", "scripts/ci/linux-*"),
      frozenset({"linux"}), "Linux's packaging and what runs in WSL"),
 ]
 

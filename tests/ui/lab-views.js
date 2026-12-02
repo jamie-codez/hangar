@@ -8,7 +8,7 @@ const lists = { type: "lab", ok: true, action: "list",
     { name: "lab", kind: "vlan", subnet: "10.10.0.0/24", gateway: "10.10.0.1", vlan: "100", parent: "eth0", dhcp: true, containers: 3 }],
   devices: [{ name: "edge", container: "d1", template: "router", state: "running", status: "Up 1 hour", networks: ["lab"] },
     { name: "wan", container: "d2", template: "firewall", state: "exited", status: "Exited (0)", networks: ["lab"] }] };
-kiri.on(lists);
+hangar.on(lists);
 const rows = (view) => [...document.querySelectorAll(`#content table[data-view="${view}"] tbody tr`)].map((r) => r.children[0].textContent.trim());
 
 t("virtual networks list their kind, subnet and DHCP", () => {

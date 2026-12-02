@@ -414,28 +414,28 @@ pub fn format_readonly_storage_error(kind: ReadOnlyKind, wsl: bool, host_process
             ReadOnlyKind::ReadOnly => "is mounted read-only (emergency_ro)",
         };
         format!(
-            "Kiri's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
+            "Hangar's WSL2 disk (ext4.vhdx) {state} after an unclean shutdown or filesystem error. \
              To recover: 1) run `wsl --shutdown` in PowerShell; \
-             2) attach the disk bare with `wsl --mount <path>\\ext4.vhdx --vhd --bare` (default `%LOCALAPPDATA%\\Kiri\\wsl\\kiri\\ext4.vhdx`); \
+             2) attach the disk bare with `wsl --mount <path>\\ext4.vhdx --vhd --bare` (default `%LOCALAPPDATA%\\Hangar\\wsl\\hangar\\ext4.vhdx`); \
              3) from another Linux distro in WSL, find the device with `lsblk` and run `sudo e2fsck -f -y -D /dev/<disk>`, then `wsl --unmount`; \
              or move/recreate storage in Settings -> Storage."
         )
     } else if host_process {
         match kind {
             ReadOnlyKind::EmergencyRo => {
-                "Hangar's container storage filesystem (/var/lib/kiri) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg` and run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
             ReadOnlyKind::ReadOnly => {
-                "Hangar's container storage filesystem (/var/lib/kiri) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) is mounted read-only: check `dmesg` and mount options, or run `fsck` to repair the filesystem, then restart Hangar.".to_owned()
             }
         }
     } else {
         match kind {
             ReadOnlyKind::EmergencyRo => {
-                "Hangar's container storage filesystem (/var/lib/kiri) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg`, restart Hangar, or run `fsck` on the VM data disk.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) was remounted read-only by Linux (emergency_ro) after a filesystem error: check `dmesg`, restart Hangar, or run `fsck` on the VM data disk.".to_owned()
             }
             ReadOnlyKind::ReadOnly => {
-                "Hangar's container storage filesystem (/var/lib/kiri) is mounted read-only: check `dmesg`, restart Hangar, or run `fsck` on the VM data disk.".to_owned()
+                "Hangar's container storage filesystem (/var/lib/hangar) is mounted read-only: check `dmesg`, restart Hangar, or run `fsck` on the VM data disk.".to_owned()
             }
         }
     }
@@ -604,7 +604,7 @@ pub fn unshare(flags: libc::c_int) -> io::Result<()> {
 /// over several lines (a key a `user:` named) never goes on, unhidden, over
 /// the lines after it.
 /// Each line break is one space; every other character stays as it is, so
-/// what Kiri hides in Logs finds the value as it is.
+/// what Hangar hides in Logs finds the value as it is.
 pub fn one_line(s: &str) -> String {
     s.replace("\r\n", " ").replace(['\n', '\r'], " ")
 }
@@ -643,7 +643,7 @@ pub fn cwd_inside_root() -> bool {
 /// Writes `msg` straight to `fd` and exits without unwinding or running any
 /// destructors. Only for the child between clone and exec.
 pub fn child_fail(fd: RawFd, what: &str, err: io::Error) -> ! {
-    let msg = format!("kiri: cannot start container: {}\n", one_line(&format!("{what}: {err}")));
+    let msg = format!("hangar: cannot start container: {}\n", one_line(&format!("{what}: {err}")));
     // SAFETY: writing a valid buffer to a descriptor we hold, then exiting.
     unsafe {
         libc::write(fd, msg.as_ptr().cast(), msg.len());
@@ -663,7 +663,7 @@ pub fn exec_fail(fd: RawFd, exe: &CStr, err: io::Error, init: bool) -> ! {
     let (code, why) = exec_failure(&exe, &err, found, init);
     // runc reports what it refuses before the start as the daemon's error,
     // and a failed exec after it on the container's stderr, as is.
-    let msg = if code == 255 { format!("{why}\n") } else { format!("kiri: cannot start container: {}\n", one_line(&why)) };
+    let msg = if code == 255 { format!("{why}\n") } else { format!("hangar: cannot start container: {}\n", one_line(&why)) };
     // SAFETY: writing a valid buffer to a descriptor we hold, then exiting.
     unsafe {
         libc::write(fd, msg.as_ptr().cast(), msg.len());
@@ -1003,7 +1003,7 @@ mod tests {
     /// this test binary, so it does not outlive the test.
     #[test]
     fn blocked_clone3_falls_back_to_clone() {
-        if let Some(val) = std::env::var_os("KIRI_CLONE3_SEccomp") {
+        if let Some(val) = std::env::var_os("HANGAR_CLONE3_SEccomp") {
             let code = if val == "EPERM" { libc::EPERM } else { libc::ENOSYS };
             install_clone3_denial(code);
             // SAFETY: this helper process runs no other thread, as clone(2)
@@ -1030,7 +1030,7 @@ mod tests {
         for kind in ["1", "EPERM"] {
             let out = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &name, "--nocapture", "--test-threads=1"])
-                .env("KIRI_CLONE3_SEccomp", kind)
+                .env("HANGAR_CLONE3_SEccomp", kind)
                 .output()
                 .expect("spawn this test binary");
             assert!(
@@ -1080,14 +1080,14 @@ mod tests {
     fn parses_readonly_mounts_and_formats_wsl_and_linux_diagnostics() {
         use std::path::Path;
         let healthy = "/dev/sdd / ext4 rw,relatime,discard,errors=remount-ro,data=ordered 0 0\n";
-        assert_eq!(super::proc_mounts_readonly(healthy, Path::new("/var/lib/kiri")), None);
+        assert_eq!(super::proc_mounts_readonly(healthy, Path::new("/var/lib/hangar")), None);
 
         let emergency = "/dev/sdd / ext4 rw,relatime,discard,errors=remount-ro,data=ordered,emergency_ro 0 0\ntmpfs /run tmpfs rw,nosuid,nodev,mode=755 0 0\n";
-        assert_eq!(super::proc_mounts_readonly(emergency, Path::new("/var/lib/kiri/containers/abc")), Some(super::ReadOnlyKind::EmergencyRo));
-        assert_eq!(super::proc_mounts_readonly(emergency, Path::new("/run/kiri")), None);
+        assert_eq!(super::proc_mounts_readonly(emergency, Path::new("/var/lib/hangar/containers/abc")), Some(super::ReadOnlyKind::EmergencyRo));
+        assert_eq!(super::proc_mounts_readonly(emergency, Path::new("/run/hangar")), None);
 
         let mountinfo = "25 1 8:48 / / rw,relatime - ext4 /dev/sdd rw,discard,errors=remount-ro,data=ordered,emergency_ro\n";
-        assert_eq!(super::mountinfo_readonly(mountinfo, Path::new("/var/lib/kiri")), Some(super::ReadOnlyKind::EmergencyRo));
+        assert_eq!(super::mountinfo_readonly(mountinfo, Path::new("/var/lib/hangar")), Some(super::ReadOnlyKind::EmergencyRo));
 
         assert!(super::is_wsl_env("6.6.87.2-microsoft-standard-WSL2\n", false));
         assert!(super::is_wsl_env("6.18.58.1-1\n", true));
@@ -1096,7 +1096,7 @@ mod tests {
         let wsl = super::format_readonly_storage_error(super::ReadOnlyKind::EmergencyRo, true, true);
         assert!(wsl.contains("ext4.vhdx") && wsl.contains("emergency_ro") && wsl.contains("e2fsck -f -y -D"), "{wsl}");
         let host = super::format_readonly_storage_error(super::ReadOnlyKind::EmergencyRo, false, true);
-        assert!(host.contains("/var/lib/kiri") && host.contains("fsck"), "{host}");
+        assert!(host.contains("/var/lib/hangar") && host.contains("fsck"), "{host}");
         let vm = super::format_readonly_storage_error(super::ReadOnlyKind::ReadOnly, false, false);
         assert!(vm.contains("VM data disk"), "{vm}");
     }

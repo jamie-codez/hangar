@@ -1699,7 +1699,7 @@ mod tests {
     #[test]
     fn a_layer_with_devices_unpacks_in_a_real_user_namespace() {
         use std::os::unix::process::CommandExt;
-        const INSIDE: &str = "KIRI_TEST_IN_USER_NAMESPACE";
+        const INSIDE: &str = "HANGAR_TEST_IN_USER_NAMESPACE";
         if std::env::var_os(INSIDE).is_some() {
             assert!(in_user_namespace(), "uid_map: {:?}", fs::read_to_string("/proc/self/uid_map"));
             let bytes = layer_with_devices();

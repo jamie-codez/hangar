@@ -1,4 +1,4 @@
-//! Wire protocol between the Kiri host and the guest agent.
+//! Wire protocol between the Hangar host and the guest agent.
 //!
 //! Every frame is `len: u32 LE | kind: u16 LE | payload`, where `len` counts
 //! `kind` plus `payload`. Encoding writes into a caller-owned buffer and
@@ -299,7 +299,7 @@ pub mod copy_op {
     /// `docker commit`: the writable layer as an OCI layer tar (whiteouts as
     /// `.wh.` files).
     pub const COMMIT: u8 = 6;
-    /// `kiri import`: a writable layer brought from another engine, as an
+    /// `hangar import`: a writable layer brought from another engine, as an
     /// OCI layer tar (whiteouts as `.wh.` files) sent like `IN`'s archive,
     /// becomes the writable layer of a container that is not running and
     /// has none yet. Answers `CopyDone` (or `Error`) once it is in place.
@@ -601,13 +601,13 @@ pub mod net_opts {
     /// only the name the guest keeps it by: neither it nor the bridge gets
     /// one, and DNS has no A record for it.
     pub const NO_IPV4: &str = "noipv4";
-    /// `dnsbridge=kiri3`, one per network: a user network the container
+    /// `dnsbridge=hangar3`, one per network: a user network the container
     /// joins once it runs (`NetAttach`). Its embedded DNS answers that
     /// network's names from the start, as Docker's does with every network
     /// joined before the program runs.
     pub const DNS_BRIDGE: &str = "dnsbridge";
     /// `network=frontend`: the Docker network's name. The guest only knows
-    /// bridges (`kiri3`); a container's embedded DNS searches its networks
+    /// bridges (`hangar3`); a container's embedded DNS searches its networks
     /// in this name's order, as Docker does, not in the order it joined.
     pub const NETWORK: &str = "network";
 
@@ -1919,7 +1919,7 @@ mod tests {
     #[test]
     fn run_spec_lists_survive_encoding() {
         let mut buf = Vec::new();
-        let net = Net { bridge: "kiri0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &["1.2.3.4 x"], dns_names: &["web"], opts: &["netns=c0", "nameserver=8.8.8.8"] };
+        let net = Net { bridge: "hangar0", ip: [172, 17, 0, 2], prefix: 16, gateway: [172, 17, 0, 1], extra_hosts: &["1.2.3.4 x"], dns_names: &["web"], opts: &["netns=c0", "nameserver=8.8.8.8"] };
         let limits = Limits { memory_max: 256 << 20, cpu_quota: 150_000, cpu_period: 100_000, cpu_weight: 100, pids_max: 64, shm_size: 1 << 20, swap_max: 512 << 20 };
         encode_run(&mut buf, "c1", &["sha256:top", "sha256:base"], &["echo", "hi"], &["A=1"], "/", "", "c1", 3, net, &["/a\t/b\tro"], &limits, 0b101, &["rlimit\t7\t1024\t2048"], &[]);
         let Msg::Run(r) = decode(&buf).unwrap() else { panic!() };
@@ -1929,7 +1929,7 @@ mod tests {
         assert_eq!(r.argv.iter().collect::<Vec<_>>(), ["echo", "hi"]);
         assert_eq!(r.env.len(), 1);
         assert_eq!((r.cwd, r.user, r.hostname, r.flags), ("/", "", "c1", 3));
-        assert_eq!((r.net.bridge, r.net.ip, r.net.prefix, r.net.gateway), ("kiri0", [172, 17, 0, 2], 16, [172, 17, 0, 1]));
+        assert_eq!((r.net.bridge, r.net.ip, r.net.prefix, r.net.gateway), ("hangar0", [172, 17, 0, 2], 16, [172, 17, 0, 1]));
         assert_eq!(r.net.extra_hosts.iter().collect::<Vec<_>>(), ["1.2.3.4 x"]);
         assert_eq!(r.mounts.iter().collect::<Vec<_>>(), ["/a\t/b\tro"]);
         assert_eq!(r.net.opts.iter().collect::<Vec<_>>(), ["netns=c0", "nameserver=8.8.8.8"]);
@@ -2039,7 +2039,7 @@ mod tests {
         let mut buf = Vec::new();
         frame(&mut buf, kind::DNS_RENAME, |o| {
             put_str(o, "c1");
-            put_str(o, "kiri1");
+            put_str(o, "hangar1");
             o.extend_from_slice(&[10, 5, 0, 2]);
             put_bytes(o, &[1, 2, 3]); // neither none nor a whole address
             o.push(1);
@@ -2048,10 +2048,10 @@ mod tests {
         assert!(decode(&buf).is_err());
         let names: Vec<String> = (0..=MAX_DNS_NAMES).map(|i| format!("n{i}")).collect();
         let mut buf = Vec::new();
-        encode_dns_rename(&mut buf, "c1", "kiri1", [10, 5, 0, 2], None, true, &names);
+        encode_dns_rename(&mut buf, "c1", "hangar1", [10, 5, 0, 2], None, true, &names);
         assert!(decode(&buf).is_err());
         let mut buf = Vec::new();
-        encode_dns_rename(&mut buf, "c1", "kiri1", [10, 5, 0, 2], None, true, &names[..MAX_DNS_NAMES]);
+        encode_dns_rename(&mut buf, "c1", "hangar1", [10, 5, 0, 2], None, true, &names[..MAX_DNS_NAMES]);
         assert!(decode(&buf).is_ok());
     }
 
@@ -2061,7 +2061,7 @@ mod tests {
     fn a_bad_dns_rename_is_known_to_take_no_reply() {
         let names: Vec<String> = (0..=MAX_DNS_NAMES).map(|i| format!("n{i}")).collect();
         let mut buf = Vec::new();
-        encode_dns_rename(&mut buf, "c1", "kiri1", [10, 5, 0, 2], None, true, &names);
+        encode_dns_rename(&mut buf, "c1", "hangar1", [10, 5, 0, 2], None, true, &names);
         assert!(decode(&buf).is_err());
         assert!(takes_no_reply(&buf));
         let mut ping = Vec::new();
@@ -2118,7 +2118,7 @@ mod tests {
         round(Msg::FsReadLink { id: "c1", path: "/usr/bin/X11" });
         round(Msg::MemoryPressure(MemoryPressure { mem_available_kib: 1, mem_stall: 2 }));
         round(Msg::RemoveVolume { name: "pgdata" });
-        round(Msg::RemoveBridge { bridge: "kiri3" });
+        round(Msg::RemoveBridge { bridge: "hangar3" });
         round(Msg::CopyStat { entry: FsEntry { name: "hosts", mode: 0o100644, size: 9, mtime: 3, mtime_nsec: 4, ino: 5 }, link: "" });
         round(Msg::CopyDone);
         round(Msg::Update { id: "c1", limits: Limits { memory_max: 1, cpu_quota: 2, cpu_period: 3, cpu_weight: 4, pids_max: 5, shm_size: 6, swap_max: NO_LIMIT } });
@@ -2150,9 +2150,9 @@ mod tests {
         encode_listening(&mut buf, &["   0: 00000000:11D7 00000000:0000 0A"]);
         let Msg::Listening(lines) = decode(&buf).unwrap() else { panic!() };
         assert_eq!(lines.iter().collect::<Vec<_>>(), ["   0: 00000000:11D7 00000000:0000 0A"]);
-        round(Msg::NetDetach { id: "c1", ifname: "eth1", bridge: "kiri2", ip: [172, 18, 0, 2] });
+        round(Msg::NetDetach { id: "c1", ifname: "eth1", bridge: "hangar2", ip: [172, 18, 0, 2] });
         let mut buf = Vec::new();
-        encode_net_attach(&mut buf, "c1", "eth1", "kiri2", [10, 5, 0, 9], 24, [10, 5, 0, 1], &["web"], &["mac=02:42:0a:05:00:09"]);
+        encode_net_attach(&mut buf, "c1", "eth1", "hangar2", [10, 5, 0, 9], 24, [10, 5, 0, 1], &["web"], &["mac=02:42:0a:05:00:09"]);
         let Msg::NetAttach { net, .. } = decode(&buf).unwrap() else { panic!() };
         assert_eq!(net.opts.iter().collect::<Vec<_>>(), ["mac=02:42:0a:05:00:09"]);
         let mut again = Vec::new();
@@ -2160,7 +2160,7 @@ mod tests {
         assert_eq!(buf, again);
         // A frame without the list, as an older sender writes it.
         let mut old = Vec::new();
-        encode_net_attach::<&str>(&mut old, "c1", "eth1", "kiri2", [10, 5, 0, 9], 24, [10, 5, 0, 1], &[], &[]);
+        encode_net_attach::<&str>(&mut old, "c1", "eth1", "hangar2", [10, 5, 0, 9], 24, [10, 5, 0, 1], &[], &[]);
         old.truncate(old.len() - 4);
         let len = (old.len() - 4) as u32;
         old[..4].copy_from_slice(&len.to_le_bytes());
@@ -2173,7 +2173,7 @@ mod tests {
         round(Msg::SetUplink { ip: [10, 0, 0, 5], prefix: 16, gateway: [10, 0, 0, 1], dns: [0, 0, 0, 0] });
         round(Msg::Ack);
         let mut buf = Vec::new();
-        let mounts = ["/var/lib/kiri/volumes/pg/_data\t/var/lib/postgresql/data\tcreate,copyup", "/host/cfg\t/etc/app\tro"];
+        let mounts = ["/var/lib/hangar/volumes/pg/_data\t/var/lib/postgresql/data\tcreate,copyup", "/host/cfg\t/etc/app\tro"];
         encode_copy(&mut buf, copy_op::IN, "c1", "/etc", copy_flags::KEEP_OWNERS | copy_flags::READONLY_ROOTFS, &["sha256:a", "sha256:b"], &mounts);
         let Msg::Copy(c) = decode(&buf).unwrap() else { panic!() };
         assert_eq!((c.op, c.id, c.path, c.flags), (copy_op::IN, "c1", "/etc", copy_flags::KEEP_OWNERS | copy_flags::READONLY_ROOTFS));

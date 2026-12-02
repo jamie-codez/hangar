@@ -143,7 +143,7 @@ mod tests {
     fn summarizes_pods_and_services() {
         let list = json!({"items": [
             {"kind": "Pod", "metadata": {"namespace": "default", "name": "web-1", "labels": {"app": "web"}, "ownerReferences": [{"kind": "ReplicaSet"}]},
-             "spec": {"nodeName": "kiri", "containers": [{"name": "nginx", "image": "nginx"}, {"name": "side", "image": "busybox"}]},
+             "spec": {"nodeName": "hangar", "containers": [{"name": "nginx", "image": "nginx"}, {"name": "side", "image": "busybox"}]},
              "status": {"phase": "Running", "podIP": "10.42.0.9", "containerStatuses": [
                 {"name": "nginx", "ready": true, "restartCount": 1, "state": {"running": {"startedAt": "t"}}},
                 {"name": "side", "ready": false, "restartCount": 2, "state": {"waiting": {"reason": "CrashLoopBackOff"}}}]}},

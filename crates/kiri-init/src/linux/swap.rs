@@ -1,5 +1,5 @@
 //! The VM's swap (#326): a file on the data disk, the size the host names
-//! on the kernel command line (`kiri.swap=<MiB>`). Docker Desktop gives its
+//! on the kernel command line (`hangar.swap=<MiB>`). Docker Desktop gives its
 //! VM 1 GiB the same way; without it a container that outgrows the VM's
 //! memory is killed even when its pages could wait on disk. zswap is on in
 //! the kernel, so pages are compressed in memory first, and its shrinker
@@ -14,7 +14,7 @@ use std::path::Path;
 
 /// Where the swap file lives: the data disk's top, beside `layers` and
 /// `containers`, so nothing that sweeps those touches it.
-pub(super) const FILE: &str = "/var/lib/kiri/swapfile";
+pub(super) const FILE: &str = "/var/lib/hangar/swapfile";
 
 /// `<linux/swap.h>`: freed swap pages are discarded, so the Mac's sparse
 /// disk image gets their space back as for trimmed ext4 blocks.
@@ -26,7 +26,7 @@ const ZSWAP_SHRINKER: &str = "/sys/module/zswap/parameters/shrinker_enabled";
 /// The size the host asked for, in MiB, from the kernel command line. None
 /// when it said nothing (an older host): the file is then left as it is.
 pub(super) fn requested(cmdline: &str) -> Option<u64> {
-    cmdline.split_ascii_whitespace().filter_map(|a| a.strip_prefix("kiri.swap=")).next_back().and_then(|v| v.parse().ok())
+    cmdline.split_ascii_whitespace().filter_map(|a| a.strip_prefix("hangar.swap=")).next_back().and_then(|v| v.parse().ok())
 }
 
 /// Reads the command line and keeps the swap file as asked; only says why
@@ -140,12 +140,12 @@ mod tests {
 
     #[test]
     fn the_size_comes_from_the_kernel_command_line() {
-        assert_eq!(requested("console=hvc0 rdinit=/init kiri.swap=1024 quiet"), Some(1024));
-        assert_eq!(requested("kiri.swap=0"), Some(0));
-        assert_eq!(requested("kiri.swap=512 kiri.swap=2048"), Some(2048), "the last one counts, as for the kernel's own");
+        assert_eq!(requested("console=hvc0 rdinit=/init hangar.swap=1024 quiet"), Some(1024));
+        assert_eq!(requested("hangar.swap=0"), Some(0));
+        assert_eq!(requested("hangar.swap=512 hangar.swap=2048"), Some(2048), "the last one counts, as for the kernel's own");
         assert_eq!(requested("console=hvc0 quiet"), None, "an older host says nothing");
-        assert_eq!(requested("kiri.swap=lots"), None);
-        assert_eq!(requested("kiri.swapfile=1"), None);
+        assert_eq!(requested("hangar.swap=lots"), None);
+        assert_eq!(requested("hangar.swapfile=1"), None);
     }
 
     #[test]

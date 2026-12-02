@@ -1,14 +1,14 @@
-//! Diagnostics: Kiri's own log, crash reports and `kiri diag`.
+//! Diagnostics: Hangar's own log, crash reports and `hangar diag`.
 //!
 //! Each process, the window (`ui`), the engine (`daemon`) and the command
-//! line (`cli`), writes one JSON line per event to `~/.kiri/logs/<part>.log`:
+//! line (`cli`), writes one JSON line per event to `~/.hangar/logs/<part>.log`:
 //!
 //! ```text
 //! {"time":"2026-10-28T09:41:07.123Z","level":"warn","part":"daemon","msg":"container exited","fields":{"id":"3f2a9c1e0b7d","exit_code":"137"}}
 //! ```
 //!
 //! `fields` is there only when there are some; their values are strings.
-//! A log over 5 MB moves to `.1` (and `.1` to `.2`). `KIRI_LOG=debug` (or
+//! A log over 5 MB moves to `.1` (and `.1` to `.2`). `HANGAR_LOG=debug` (or
 //! `error`, `warn`, `info`, the default) sets how much is written.
 //!
 //! Only what helps explain a problem is logged: the VM, container and image
@@ -19,11 +19,11 @@
 //! The window and the engine also send their stderr through a pipe (see
 //! [`capture_stderr`]): each line gets a timestamp in the log, and a
 //! timestamped copy goes on to the original stderr (the engine's
-//! `~/.kiri/daemon.log`), with the log's own events beside them.
+//! `~/.hangar/daemon.log`), with the log's own events beside them.
 //!
-//! A panic in any process leaves `~/.kiri/crashes/<unix time>-<part>.txt`.
-//! `kiri diag report` gathers logs and crashes, redacted, into one file
-//! (see [`report`]); crash files go to Kiri Cloud by themselves only when
+//! A panic in any process leaves `~/.hangar/crashes/<unix time>-<part>.txt`.
+//! `hangar diag report` gathers logs and crashes, redacted, into one file
+//! (see [`report`]); crash files go to Hangar Cloud by themselves only when
 //! the person turned that on (`"crashReports": true` in `ui.json`).
 
 use std::fmt::Write as _;
@@ -109,7 +109,7 @@ static ECHO: AtomicI32 = AtomicI32::new(-1);
 /// keeps under [`MAX_LOG`]; -1 when it isn't (a terminal, journald).
 static ECHO_SIZE: AtomicI64 = AtomicI64::new(-1);
 /// The same file as the original stderr, open for reading: launchd opens
-/// `~/.kiri/daemon.log` write-only.
+/// `~/.hangar/daemon.log` write-only.
 static ECHO_READ: OnceLock<File> = OnceLock::new();
 
 /// This process's part; `cli` until [`init`] says otherwise.
@@ -119,7 +119,7 @@ pub fn part() -> Part {
 
 fn max_level() -> Level {
     static LEVEL: OnceLock<Level> = OnceLock::new();
-    *LEVEL.get_or_init(|| std::env::var("KIRI_LOG").ok().and_then(|v| Level::parse(&v)).unwrap_or(Level::Info))
+    *LEVEL.get_or_init(|| std::env::var("HANGAR_LOG").ok().and_then(|v| Level::parse(&v)).unwrap_or(Level::Info))
 }
 
 pub fn enabled(level: Level) -> bool {
@@ -168,7 +168,7 @@ pub fn new_op(kind: &str) -> String {
     format!("{}-{n:04x}", if kind.is_empty() { "op" } else { &kind })
 }
 
-/// An op id as it may arrive from elsewhere (a header, `KIRI_OP`).
+/// An op id as it may arrive from elsewhere (a header, `HANGAR_OP`).
 pub fn valid_op(op: &str) -> bool {
     !op.is_empty() && op.len() <= 40 && op.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
@@ -196,10 +196,10 @@ pub fn enter_op(op: String) -> OpScope {
 
 /// The header that carries this thread's op to the engine, or nothing.
 pub fn op_header() -> String {
-    op().map(|o| format!("X-Kiri-Op: {o}\r\n")).unwrap_or_default()
+    op().map(|o| format!("X-Hangar-Op: {o}\r\n")).unwrap_or_default()
 }
 
-/// `~/.kiri` (`~/.kiri-dev` for Kiri Dev).
+/// `~/.hangar` (`~/.hangar-dev` for Hangar Dev).
 pub fn state_dir() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|h| PathBuf::from(h).join(crate::flavor::STATE.get()))
 }
@@ -216,8 +216,8 @@ pub fn crashes_dir() -> Option<PathBuf> {
 /// the engine also log their stderr.
 pub fn init(part: Part) {
     let _ = PART.set(part);
-    // A command the window runs for an action (`kiri k8s start`) works for its op.
-    if let Ok(op) = std::env::var("KIRI_OP")
+    // A command the window runs for an action (`hangar k8s start`) works for its op.
+    if let Ok(op) = std::env::var("HANGAR_OP")
         && valid_op(&op)
     {
         std::mem::forget(enter_op(op));
@@ -293,7 +293,7 @@ pub fn rotated(path: &Path, n: usize) -> PathBuf {
 
 fn append(part: Part, line: &str) -> io::Result<()> {
     // Unit tests log too (a setup step that fails on purpose): never into
-    // the real ~/.kiri/logs of whoever runs them.
+    // the real ~/.hangar/logs of whoever runs them.
     if cfg!(test) {
         return Ok(());
     }
@@ -303,7 +303,7 @@ fn append(part: Part, line: &str) -> io::Result<()> {
 
 /// Appends a line, first moving the file aside if the line would take it
 /// past `max`. One write per line, in append mode: lines from several
-/// processes (two `kiri` commands at once) don't interleave.
+/// processes (two `hangar` commands at once) don't interleave.
 pub fn append_to(path: &Path, line: &str, max: u64) -> io::Result<()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _held = LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -341,7 +341,7 @@ fn echo(text: &str) {
     let mut f = ManuallyDrop::new(unsafe { File::from_raw_fd(fd) });
     let line = format!("{text}\n");
     let _ = f.write_all(line.as_bytes());
-    // Nothing rotates the engine's ~/.kiri/daemon.log (launchd only appends),
+    // Nothing rotates the engine's ~/.hangar/daemon.log (launchd only appends),
     // and logs/daemon.log already has these lines: keep it bounded here.
     // Counted, not stat'ed per line; what else writes to it (stdout) is
     // caught up when it's trimmed.
@@ -360,7 +360,7 @@ fn echo(text: &str) {
 }
 
 /// What's left of the original stderr once it passes [`MAX_LOG`]: the
-/// output just before a crash stays for `kiri diag report`.
+/// output just before a crash stays for `hangar diag report`.
 const ECHO_KEEP: u64 = 1 << 20;
 
 /// Cuts a file opened for append (`file`, with `read` on the same file) to
@@ -562,10 +562,10 @@ pub fn system() -> System {
     System { os, build, arch: std::env::consts::ARCH, model }
 }
 
-/// `kiri` or `kiri-dev`, as an upload names the flavor (a feature app
+/// `hangar` or `hangar-dev`, as an upload names the flavor (a feature app
 /// counts as Dev); crash files say the exact one.
 pub fn flavor() -> &'static str {
-    if crate::flavor::dev() { "kiri-dev" } else { "kiri" }
+    if crate::flavor::dev() { "hangar-dev" } else { "hangar" }
 }
 
 /// Writes a crash file (and an error line) on every panic, then lets the
@@ -581,7 +581,7 @@ fn install_panic_hook() {
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "(no message)".into());
         let at = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
-        // A command whose output was closed under it (`kiri share | head`,
+        // A command whose output was closed under it (`hangar share | head`,
         // a closed terminal, the reader gone): not a crash. End quietly, as
         // a command killed by SIGPIPE would, with no crash file.
         if part() == Part::Cli && closed_output(&message) {
@@ -612,7 +612,7 @@ pub fn crash_text(t: SystemTime, thread: &str, at: &str, message: &str, backtrac
     // The subcommand only: arguments can carry values (`-e KEY=VALUE`).
     let command = std::env::args().nth(1).filter(|a| a.len() <= 20 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
     let text = format!(
-        "Kiri crash report\n\
+        "Hangar crash report\n\
          Version:  {app} {version}\n\
          Flavor:   {flavor}\n\
          Part:     {part}\n\
@@ -621,7 +621,7 @@ pub fn crash_text(t: SystemTime, thread: &str, at: &str, message: &str, backtrac
          Location: {at}\n\
          Message:  {message}\n\
          System:   {system}\n\
-         Command:  kiri {command}\n\
+         Command:  hangar {command}\n\
          \n\
          Backtrace:\n{backtrace}\n",
         app = crate::flavor::APP,
@@ -705,7 +705,7 @@ mod tests {
             let _outer = enter_op("pull-0001".into());
             {
                 let _inner = enter_op("run-0002".into());
-                assert_eq!(op_header(), "X-Kiri-Op: run-0002\r\n");
+                assert_eq!(op_header(), "X-Hangar-Op: run-0002\r\n");
                 std::thread::spawn(|| assert_eq!(super::op(), None)).join().unwrap();
             }
             assert_eq!(super::op().as_deref(), Some("pull-0001"));

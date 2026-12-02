@@ -1127,7 +1127,7 @@ fn layer_job(conn: &mut fs::File, spec: &CopySpec<'_>, paths: &Paths) -> io::Res
     w.flush()
 }
 
-/// `kiri import`: the writable layer a container had on the engine it came
+/// `hangar import`: the writable layer a container had on the engine it came
 /// from, as an OCI layer tar (see `copy_op::UPPER`), becomes its own before
 /// it ever runs. Writing under the upper dir of a mounted overlay is
 /// undefined behaviour to the kernel, so a running container, or one whose
@@ -1264,7 +1264,7 @@ mod tests {
         assert!(!overlay_own(b"trusted.overlayx"));
     }
 
-    /// `kiri import` (#410): a writable layer from another engine becomes
+    /// `hangar import` (#410): a writable layer from another engine becomes
     /// the container's `upper`, whiteouts and opaque marks as overlayfs reads
     /// them, owners and links kept, overlayfs's own attributes gone, marked
     /// plain; one cut short leaves nothing behind.

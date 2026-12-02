@@ -1,12 +1,12 @@
-//! `~/.kiri/daemon.json`: Kiri's own daemon.json, with Docker's key names,
-//! so a setup copied from Docker's file works unchanged. Kiri reads the
+//! `~/.hangar/daemon.json`: Hangar's own daemon.json, with Docker's key names,
+//! so a setup copied from Docker's file works unchanged. Hangar reads the
 //! registry keys (`insecure-registries`, `registry-mirrors`; see
 //! kiri_image::config) and keeps every other key as it finds it. Docker
 //! Desktop's daemon.json is never read or written.
 //!
 //! The file is the daemon's, because pulls, pushes and logins happen here;
-//! Settings → Registries and `kiri registry` change it through the API
-//! (`GET`/`POST /kiri/registries`). An edit by hand applies at the next
+//! Settings → Registries and `hangar registry` change it through the API
+//! (`GET`/`POST /hangar/registries`). An edit by hand applies at the next
 //! pull, push or login, without a restart: the file is read again when it
 //! changes (its size or time), and otherwise not at all.
 
@@ -82,7 +82,7 @@ struct Read {
     stamp: Option<Stamp>,
     config: Arc<RegistryConfig>,
     /// Every mirror the file lists, in order, those not used included (a
-    /// plain-HTTP one whose host is not listed), so Settings and `kiri
+    /// plain-HTTP one whose host is not listed), so Settings and `hangar
     /// registry mirror remove` can take one out.
     listed: Vec<Mirror>,
     problems: Vec<String>,
@@ -91,7 +91,7 @@ struct Read {
 static READ: Mutex<Option<Read>> = Mutex::new(None);
 
 /// What the file says now. A stat per call; read and parsed again only when
-/// it changed. No file, or one Kiri can't read, is no settings.
+/// it changed. No file, or one Hangar can't read, is no settings.
 pub fn current() -> Arc<RegistryConfig> {
     with_current(|r| r.config.clone())
 }
@@ -119,7 +119,7 @@ fn with_current<T>(f: impl FnOnce(&Read) -> T) -> T {
 /// The registry settings in a daemon.json, and what in it was left out and
 /// why. As Docker, a key of the wrong kind is an error; unlike Docker, the
 /// daemon keeps running with the entries it could read and says what it
-/// skipped (Settings and `kiri registry` show it).
+/// skipped (Settings and `hangar registry` show it).
 fn parse(bytes: &[u8]) -> (RegistryConfig, Vec<String>) {
     let (config, problems, _) = parse_all(bytes);
     (config, problems)
@@ -257,7 +257,7 @@ fn strings(v: &Value, key: &str, problems: &mut Problems) -> Vec<String> {
     }
 }
 
-/// What Settings and `kiri registry` show: both lists as the file keeps
+/// What Settings and `hangar registry` show: both lists as the file keeps
 /// them (a mirror not used among them, so it can be taken out), the file's
 /// path, and what in it was skipped.
 pub fn report() -> Value {
@@ -477,7 +477,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("kiri-daemon-json-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("hangar-daemon-json-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

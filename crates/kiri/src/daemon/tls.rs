@@ -1,6 +1,6 @@
-//! HTTPS for container names: `https://myapp.kiri.local`. Kiri keeps its own
-//! certificate authority in `~/.kiri/tls`, made once, whose name constraints
-//! let it vouch for `*.kiri.local` and `*.kiri.localhost` only, so even its
+//! HTTPS for container names: `https://myapp.hangar.local`. Hangar keeps its own
+//! certificate authority in `~/.hangar/tls`, made once, whose name constraints
+//! let it vouch for `*.hangar.local` and `*.hangar.localhost` only, so even its
 //! key could not impersonate any other site. The router (domains.rs) asks
 //! for a certificate per name as browsers connect (SNI), signed here on
 //! first use. macOS trusts the authority once the user says so in Settings
@@ -22,7 +22,7 @@ use rustls::sign::CertifiedKey;
 
 /// The authority's name, as Keychain Access shows it.
 pub const CA_NAME: &str = "Hangar Local Certificate Authority";
-const SUFFIXES: [&str; 2] = ["kiri.local", "kiri.localhost"];
+const SUFFIXES: [&str; 2] = ["hangar.local", "hangar.localhost"];
 
 pub fn dir() -> Option<PathBuf> {
     super::state_dir().ok().map(|d| d.join("tls"))
@@ -40,12 +40,12 @@ fn ca_params() -> Result<CertificateParams, rcgen::Error> {
     let mut p = CertificateParams::new(Vec::<String>::new())?;
     p.is_ca = IsCa::Ca(BasicConstraints::Constrained(0));
     p.distinguished_name.push(DnType::CommonName, CA_NAME);
-    p.distinguished_name.push(DnType::OrganizationName, "Kiri");
+    p.distinguished_name.push(DnType::OrganizationName, "Hangar");
     p.name_constraints = Some(NameConstraints {
         permitted_subtrees: SUFFIXES.iter().map(|s| GeneralSubtree::DnsName((*s).to_owned())).collect(),
         // Exclude every IP address: with only the DNS subtrees permitted, an
         // IP SAN would otherwise be unconstrained, so a leaked CA key could
-        // vouch for https://<any IP>. Kiri only ever issues for its own names.
+        // vouch for https://<any IP>. Hangar only ever issues for its own names.
         excluded_subtrees: vec![
             GeneralSubtree::IpAddress(CidrSubnet::V4([0; 4], [0; 4])),
             GeneralSubtree::IpAddress(CidrSubnet::V6([0; 16], [0; 16])),
@@ -89,7 +89,7 @@ fn write_private_atomic(path: &std::path::Path, bytes: &[u8]) -> io::Result<()> 
     Ok(())
 }
 
-/// The authority: loaded from `~/.kiri/tls`, or made there the first time.
+/// The authority: loaded from `~/.hangar/tls`, or made there the first time.
 fn authority() -> io::Result<(Issuer<'static, KeyPair>, CertificateDer<'static>)> {
     let dir = dir().ok_or_else(|| io::Error::other("HOME is not set"))?;
     authority_in(&dir)
@@ -265,7 +265,7 @@ pub fn server_config() -> io::Result<Arc<rustls::ServerConfig>> {
 /// The last answer to `trusted()`, and when.
 static TRUST: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
 
-/// Whether macOS trusts Kiri's authority for this user, asked at most every
+/// Whether macOS trusts Hangar's authority for this user, asked at most every
 /// few seconds. It is this authority's own certificate that must be trusted:
 /// a replaced authority (see `CA_VERSION`) has the same name as the old one,
 /// which stays trusted until removed, so matching by name would say yes while
@@ -303,7 +303,7 @@ fn current_ca_trusted() -> bool {
     false
 }
 
-/// Trusting Kiri's authority is the Mac keychain's; Linux's stores aren't wired yet.
+/// Trusting Hangar's authority is the Mac keychain's; Linux's stores aren't wired yet.
 #[cfg(not(target_os = "macos"))]
 pub fn trust() -> io::Result<()> {
     Err(io::Error::other("HTTPS for containers isn't on Linux yet"))
@@ -317,7 +317,7 @@ pub fn untrust() -> io::Result<()> {
 #[cfg(target_os = "macos")]
 /// Makes the authority (if needed) and asks macOS to trust it for websites.
 /// macOS shows its own password prompt. The trust is set in this process,
-/// not through `security add-trusted-cert`, so the prompt names Kiri.
+/// not through `security add-trusted-cert`, so the prompt names Hangar.
 pub fn trust() -> io::Result<()> {
     let (_, der) = authority()?;
     let ca = ca_path().ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -481,19 +481,19 @@ mod tests {
 
     #[test]
     fn only_kiri_names() {
-        assert!(super::ours("myapp.kiri.local"));
-        assert!(super::ours("myapp.kiri.local."));
-        assert!(super::ours("web.shop.kiri.localhost"));
-        assert!(!super::ours("kiri.local"));
+        assert!(super::ours("myapp.hangar.local"));
+        assert!(super::ours("myapp.hangar.local."));
+        assert!(super::ours("web.shop.hangar.localhost"));
+        assert!(!super::ours("hangar.local"));
         assert!(!super::ours("example.com"));
-        assert!(!super::ours("evil.kiri.local.example.com"));
+        assert!(!super::ours("evil.hangar.local.example.com"));
         for bad in [
-            "*.kiri.local",
-            "-bad.kiri.local",
-            "bad-.kiri.local",
-            "foo/bar.kiri.local",
-            "myapp.kiri.local..",
-            &format!("{}.{}.{}.{}.kiri.localhost", "a".repeat(63), "b".repeat(63), "c".repeat(63), "d".repeat(47)),
+            "*.hangar.local",
+            "-bad.hangar.local",
+            "bad-.hangar.local",
+            "foo/bar.hangar.local",
+            "myapp.hangar.local..",
+            &format!("{}.{}.{}.{}.hangar.localhost", "a".repeat(63), "b".repeat(63), "c".repeat(63), "d".repeat(47)),
         ] {
             assert!(!super::ours(bad), "{bad}");
         }
@@ -524,7 +524,7 @@ mod tests {
 
         // Verify leaf certificate signed by `issuer` chains validly to `rotated_der`.
         let leaf_key = rcgen::KeyPair::generate().unwrap();
-        let leaf_params = rcgen::CertificateParams::new(vec!["myapp.kiri.local".into()]).unwrap();
+        let leaf_params = rcgen::CertificateParams::new(vec!["myapp.hangar.local".into()]).unwrap();
         let leaf = leaf_params.signed_by(&leaf_key, &issuer).unwrap();
         let mut roots = rustls::RootCertStore::empty();
         roots.add(rotated_der).unwrap();
@@ -534,7 +534,7 @@ mod tests {
             &*verifier,
             leaf.der(),
             &[],
-            &rustls::pki_types::ServerName::try_from("myapp.kiri.local").unwrap(),
+            &rustls::pki_types::ServerName::try_from("myapp.hangar.local").unwrap(),
             &[],
             rustls::pki_types::UnixTime::now(),
         )

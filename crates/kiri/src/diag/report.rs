@@ -1,24 +1,24 @@
-//! `kiri diag`: Kiri's own log, read or followed, and the report to send us.
+//! `hangar diag`: Hangar's own log, read or followed, and the report to send us.
 //!
 //! The report is one text file: versions and the system, whether the
 //! engine runs, the last lines of every log, recent crash files and macOS's
-//! own crash reports for Kiri, all through [`Redactor::for_user`].
+//! own crash reports for Hangar, all through [`Redactor::for_user`].
 //!
-//! # Kiri Cloud
+//! # Hangar Cloud
 //!
-//! `kiri diag report --send` (and, only when the person turned crash
-//! reports on, each new crash file) goes to `POST /v1/reports` on the Kiri
+//! `hangar diag report --send` (and, only when the person turned crash
+//! reports on, each new crash file) goes to `POST /v1/reports` on the Hangar
 //! Share edge, as JSON of at most 1 MB:
 //!
 //! ```text
 //! {"kind":"crash"|"report","part":"ui"|"daemon"|"cli","app_version":"0.1.4",
-//!  "flavor":"kiri"|"kiri-dev","os":"macOS 26.1","arch":"aarch64",
-//!  "install_id":"<32 hex digits, kept in ~/.kiri/install_id>",
+//!  "flavor":"hangar"|"hangar-dev","os":"macOS 26.1","arch":"aarch64",
+//!  "install_id":"<32 hex digits, kept in ~/.hangar/install_id>",
 //!  "created_at":"<RFC 3339>","text":"<the redacted report or crash>"}
 //! ```
 //!
 //! A report the person sends carries `Authorization: Bearer <token>` when
-//! signed in to Kiri Cloud, so it can be answered. A crash never does: it
+//! signed in to Hangar Cloud, so it can be answered. A crash never does: it
 //! goes without the person's account. Crash uploads also leave out the image
 //! and container names their log lines name. It answers `201 {"id":"rep_…"}`, the id a person can quote to us. Crash
 //! files that went become `<name>.sent.txt`; any other answer leaves them
@@ -37,8 +37,8 @@ use super::Part;
 use crate::daemon::time;
 
 const USAGE: &str = "\
-usage: kiri diag logs [-f] [--ui|--engine|--cli] [--errors] [--op ID] [-n N]
-       kiri diag report [--out PATH] [--send]
+usage: hangar diag logs [-f] [--ui|--engine|--cli] [--errors] [--op ID] [-n N]
+       hangar diag report [--out PATH] [--send]
 
 logs     Hangar's own log, oldest first: the window (--ui), the engine
          (--engine) and the command line (--cli), all three by default.
@@ -54,7 +54,7 @@ report   One file to send us: versions, whether the engine runs, recent
 pub const MAX_BODY: usize = 1 << 20;
 /// Lines of each log in a report.
 const REPORT_LINES: usize = 300;
-/// How much of one log a report or `kiri diag logs` reads, from the end.
+/// How much of one log a report or `hangar diag logs` reads, from the end.
 const TAIL_BYTES: u64 = 512 << 10;
 /// How much of each log a report keeps.
 const LOG_BUDGET: usize = 120 << 10;
@@ -407,7 +407,7 @@ fn append_macos_crash_reports(s: &mut String, home: &Path) {
     // hang the system killed, an abort inside a framework).
     let reports = home.join("Library/Logs/DiagnosticReports");
     let month = SystemTime::now() - Duration::from_secs(30 * 86_400);
-    let ips: Vec<_> = newest(&reports, |n| n.to_ascii_lowercase().starts_with("kiri") && n.ends_with(".ips")).into_iter().filter(|(_, t)| *t >= month).collect();
+    let ips: Vec<_> = newest(&reports, |n| n.to_ascii_lowercase().starts_with("hangar") && n.ends_with(".ips")).into_iter().filter(|(_, t)| *t >= month).collect();
     let _ = writeln!(s, "\n==== macOS crash reports ({}, last 30 days: {}) ====", reports.display(), ips.len());
     for (path, _) in ips.iter().take(MAC_REPORTS) {
         let text = String::from_utf8_lossy(&std::fs::read(path).unwrap_or_default()).into_owned();
@@ -418,7 +418,7 @@ fn append_macos_crash_reports(s: &mut String, home: &Path) {
 }
 
 /// The report's text, redacted. `home` holds `Library/Logs/DiagnosticReports`
-/// on macOS; `state` is `~/.kiri`.
+/// on macOS; `state` is `~/.hangar`.
 pub fn assemble(home: &Path, state: &Path, facts: &Facts, redactor: &Redactor) -> String {
     #[cfg(target_os = "macos")]
     return assemble_inner(home, state, facts, redactor, true);
@@ -496,7 +496,7 @@ fn assemble_inner(home: &Path, state: &Path, facts: &Facts, redactor: &Redactor,
     redactor.apply(&s)
 }
 
-/// This Mac's report, as `kiri diag report` and the window make it; the
+/// This Mac's report, as `hangar diag report` and the window make it; the
 /// window may add the container list.
 pub fn report_text(containers: bool) -> io::Result<String> {
     let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -592,9 +592,9 @@ fn report_cli(args: &[String]) -> io::Result<()> {
     Ok(())
 }
 
-// ---------------------------------------------------------------- Kiri Cloud
+// ---------------------------------------------------------------- Hangar Cloud
 
-/// `~/.kiri/install_id`: 128 random bits in hex, made on first use, so
+/// `~/.hangar/install_id`: 128 random bits in hex, made on first use, so
 /// reports from one Mac can be told apart without saying whose it is.
 pub fn install_id(state: &Path) -> String {
     let path = state.join("install_id");
@@ -647,7 +647,7 @@ pub fn body(kind: &str, part: Part, created: SystemTime, text: &str, install_id:
     }
 }
 
-/// Sends a report or crash; returns the id Kiri Cloud gave it.
+/// Sends a report or crash; returns the id Hangar Cloud gave it.
 pub fn send(kind: &str, part: Part, created: SystemTime, text: &str) -> io::Result<String> {
     let state = super::state_dir().ok_or_else(|| io::Error::other("HOME is not set"))?;
     let body = body(kind, part, created, text, &install_id(&state));
@@ -793,7 +793,7 @@ fn without_names(text: &str, lines: &[Value]) -> String {
 }
 
 /// Every `name` in `s` that stands alone (not inside a longer word, so a
-/// container `web` leaves `webpki` be, but not `web.kiri.local`).
+/// container `web` leaves `webpki` be, but not `web.hangar.local`).
 fn replace_whole(s: &str, name: &str, with: &str) -> String {
     let joins = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '-');
     let (mut out, mut last, mut from) = (String::with_capacity(s.len()), 0, 0);
@@ -933,7 +933,7 @@ mod tests {
     #[test]
     fn reads_the_last_lines_of_several_logs_in_time_order() {
         let home = temp_home("read");
-        let state = home.join(".kiri");
+        let state = home.join(".hangar");
         std::fs::create_dir_all(state.join("logs")).unwrap();
         let tagged = |t: &str, part: Part, msg: &str| super::super::json_line(t, Level::Info, part, msg, &[("op", "run-7c2e".into())]);
         let daemon = [tagged("2026-10-28T09:00:01.000Z", Part::Daemon, "a"), line("2026-10-28T09:00:03.000Z", Level::Error, Part::Daemon, "c")].join("\n");
@@ -956,10 +956,10 @@ mod tests {
             line("image pull failed", &[("image", "registry.acme.corp/secret-app:1.2".into()), ("error", "registry.acme.corp/secret-app:1.2: unauthorized".into())]),
             line("container exited", &[("name", "web".into()), ("image", "nginx".into())]),
         ];
-        let text = format!("panic at webpki: web.kiri.local is gone\n{}\n{}", render(&lines[0], true, false), render(&lines[1], true, false));
+        let text = format!("panic at webpki: web.hangar.local is gone\n{}\n{}", render(&lines[0], true, false), render(&lines[1], true, false));
         let out = without_names(&text, &lines);
         assert!(!out.contains("secret-app") && !out.contains("acme") && !out.contains("nginx"), "{out}");
-        assert!(out.contains("webpki") && out.contains("[name].kiri.local") && out.contains("name=[name]"), "{out}");
+        assert!(out.contains("webpki") && out.contains("[name].hangar.local") && out.contains("name=[name]"), "{out}");
     }
 
     #[test]
@@ -982,7 +982,7 @@ mod tests {
     #[test]
     fn assembles_a_redacted_report() {
         let home = temp_home("assemble");
-        let state = home.join(".kiri");
+        let state = home.join(".hangar");
         let h = home.display().to_string();
         std::fs::create_dir_all(state.join("logs")).unwrap();
         std::fs::create_dir_all(state.join("crashes")).unwrap();
@@ -990,14 +990,14 @@ mod tests {
         std::fs::create_dir_all(&reports).unwrap();
         let mut log = String::new();
         for i in 0..400 {
-            log += &line(&format!("2026-10-28T09:{:02}:{:02}.000Z", i / 60, i % 60), Level::Info, Part::Daemon, &format!("event {i} in {h}/.kiri"));
+            log += &line(&format!("2026-10-28T09:{:02}:{:02}.000Z", i / 60, i % 60), Level::Info, Part::Daemon, &format!("event {i} in {h}/.hangar"));
             log.push('\n');
         }
         std::fs::write(state.join("logs/daemon.log"), log).unwrap();
-        std::fs::write(state.join("daemon.log"), format!("2026-10-28T09:00:00.000Z kiri daemon: ready on unix://{h}/.kiri/run/docker.sock\n")).unwrap();
+        std::fs::write(state.join("daemon.log"), format!("2026-10-28T09:00:00.000Z hangar daemon: ready on unix://{h}/.hangar/run/docker.sock\n")).unwrap();
         std::fs::write(state.join("crashes/1792800000-daemon.txt"), "Hangar crash report\nMessage:  boom with Bearer abcdefghijklmnop\n").unwrap();
         std::fs::write(state.join("crashes/1792700000-ui.sent.txt"), "Hangar crash report\nMessage:  older\n").unwrap();
-        std::fs::write(reports.join("kiri-2026-10-28-094107.ips"), format!("{{\"app_name\":\"kiri\",\"crashReporterKey\":\"ABCD-1234\"}}\n{{\"procPath\":\"{h}/Applications/Hangar.app\"}}")).unwrap();
+        std::fs::write(reports.join("hangar-2026-10-28-094107.ips"), format!("{{\"app_name\":\"hangar\",\"crashReporterKey\":\"ABCD-1234\"}}\n{{\"procPath\":\"{h}/Applications/Hangar.app\"}}")).unwrap();
         std::fs::write(reports.join("Safari-2026-10-28-094107.ips"), "not ours").unwrap();
         let facts = Facts { engine: "not running".into(), crash_reports: false, created: UNIX_EPOCH + Duration::from_secs(1_792_800_000), containers: Some("web  nginx:alpine  Up 2 hours\n".into()), vm_network: None, storage_warning: None };
         let redactor = Redactor::new(Some(h.clone()), Vec::new());
@@ -1005,21 +1005,21 @@ mod tests {
 
         assert!(text.starts_with("Hangar diagnostics report\nCreated:  2026-10-24T00:00:00"), "{text}");
         assert!(text.contains("Engine:   not running") && text.contains("Crash reports: not sent automatically"));
-        assert!(text.contains("==== Log: engine (~/.kiri/logs/daemon.log) ===="));
+        assert!(text.contains("==== Log: engine (~/.hangar/logs/daemon.log) ===="));
         // The last 300 of 400 lines.
-        assert!(text.contains("event 399 in ~/.kiri") && text.contains("event 100 in") && !text.contains("event 99 in"));
+        assert!(text.contains("event 399 in ~/.hangar") && text.contains("event 100 in") && !text.contains("event 99 in"));
         assert!(text.contains("==== Log: window") && text.contains("(empty)"));
-        assert!(text.contains("kiri daemon: ready on unix://~/.kiri/run/docker.sock"));
+        assert!(text.contains("hangar daemon: ready on unix://~/.hangar/run/docker.sock"));
         assert!(text.contains("==== Containers (names, images and status only) ====\nweb  nginx:alpine  Up 2 hours\n"));
         assert!(text.contains("2 in all") && text.contains("--- 1792800000-daemon.txt ---") && text.contains("boom with Bearer [redacted]"));
         assert!(text.find("1792800000-daemon").unwrap() < text.find("1792700000-ui").unwrap(), "newest crash first");
         let mac_text = assemble_inner(&home, &state, &facts, &redactor, true);
-        assert!(mac_text.contains("--- kiri-2026-10-28-094107.ips ---") && mac_text.contains("~/Applications/Hangar.app") && !mac_text.contains("Safari"));
+        assert!(mac_text.contains("--- hangar-2026-10-28-094107.ips ---") && mac_text.contains("~/Applications/Hangar.app") && !mac_text.contains("Safari"));
         assert!(!mac_text.contains("ABCD-1234") && !mac_text.contains(&h), "{mac_text}");
         let non_mac_text = assemble_inner(&home, &state, &facts, &redactor, false);
         assert!(!non_mac_text.contains("macOS crash reports") && !non_mac_text.contains("DiagnosticReports") && !non_mac_text.contains(".ips"), "{non_mac_text}");
         if cfg!(target_os = "macos") {
-            assert!(text.contains("==== macOS crash reports") && text.contains("--- kiri-2026-10-28-094107.ips ---"), "{text}");
+            assert!(text.contains("==== macOS crash reports") && text.contains("--- hangar-2026-10-28-094107.ips ---"), "{text}");
         } else {
             assert!(!text.contains("macOS crash reports") && !text.contains("DiagnosticReports") && !text.contains(".ips"), "{text}");
         }
@@ -1036,7 +1036,7 @@ mod tests {
         for k in ["kind", "part", "app_version", "flavor", "os", "arch", "install_id", "created_at", "text"] {
             assert!(keys.contains(&k), "{k} missing");
         }
-        assert_eq!((v["kind"].as_str(), v["part"].as_str(), v["flavor"].as_str()), (Some("crash"), Some("daemon"), Some("kiri")));
+        assert_eq!((v["kind"].as_str(), v["part"].as_str(), v["flavor"].as_str()), (Some("crash"), Some("daemon"), Some("hangar")));
         assert_eq!(v["created_at"].as_str().unwrap()[..19], *"2026-10-24T00:00:00");
         // Quotes and newlines double in JSON: still under 1 MB.
         let big = "\"\n".repeat(700_000);
@@ -1068,7 +1068,7 @@ mod tests {
         assert_eq!(crash_list(&home, 1).len(), 1);
         assert!(claim(&home, "notes.txt").is_none());
         // An upload carries its part's lines up to the crash, not after.
-        let state = home.join(".kiri");
+        let state = home.join(".hangar");
         std::fs::create_dir_all(state.join("logs")).unwrap();
         let log: Vec<String> = (0..250).map(|i| line(&format!("2026-10-24T00:{:02}:{:02}.000Z", i / 60, i % 60), Level::Info, Part::Daemon, &format!("e{i}"))).collect();
         std::fs::write(state.join("logs/daemon.log"), log.join("\n") + "\n").unwrap();
@@ -1113,20 +1113,20 @@ mod tests {
         assert_eq!(vm_network_summary(None, None, None), None);
 
         let home = temp_home("vm-net");
-        let state = home.join(".kiri");
+        let state = home.join(".hangar");
         std::fs::create_dir_all(state.join("logs")).unwrap();
         std::fs::write(state.join("logs/guest-console.log"), "kiri-init: DHCP did not answer; configured eth0 statically as 192.168.64.2/24 via 192.168.64.1 from host\n").unwrap();
         let facts = Facts { engine: "running".into(), crash_reports: false, created: UNIX_EPOCH + Duration::from_secs(1_792_800_000), containers: None, vm_network: Some(summary), storage_warning: Some("Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)".into()) };
         let text = assemble(&home, &state, &facts, &Redactor::new(Some(home.display().to_string()), Vec::new()));
         assert!(text.contains("Storage:  Hangar's WSL2 disk (ext4.vhdx) was remounted read-only by Linux (emergency_ro)"), "{text}");
         assert!(text.contains("VM uplink: static fallback on bridge100") && text.contains("Host UDP port 67: kavd (pid 412)"), "{text}");
-        assert!(text.contains("==== Guest console (~/.kiri/logs/guest-console.log) ====") && text.contains("configured eth0 statically as 192.168.64.2/24"), "{text}");
+        assert!(text.contains("==== Guest console (~/.hangar/logs/guest-console.log) ====") && text.contains("configured eth0 statically as 192.168.64.2/24"), "{text}");
         let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
     fn resolves_windows_out_path_in_wsl() {
-        let wsl = crate::daemon::binds::Wsl { root: "/mnt/".into(), distro: Some("kiri".into()) };
+        let wsl = crate::daemon::binds::Wsl { root: "/mnt/".into(), distro: Some("hangar".into()) };
         assert_eq!(
             resolve_out_path(Some(PathBuf::from(r"C:\Temp\kiri-test-report.txt")), Some(&wsl)).unwrap(),
             PathBuf::from("/mnt/c/Temp/kiri-test-report.txt")

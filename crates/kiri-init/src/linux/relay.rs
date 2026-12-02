@@ -553,7 +553,7 @@ pub fn accept_host_bound(listener: &OwnedFd, host_addr: [u8; 4], relay_port: u16
 }
 
 /// Pre-redirect destination port of an accepted `host_bound` connection, if
-/// it came from one of Kiri's IPv4 (`SOL_IP` / `SO_ORIGINAL_DST`) or IPv6
+/// it came from one of Hangar's IPv4 (`SOL_IP` / `SO_ORIGINAL_DST`) or IPv6
 /// (`SOL_IPV6` / `IP6T_SO_ORIGINAL_DST`) redirect rules.
 fn original_dst_port(fd: RawFd, host_addr: [u8; 4], relay_port: u16) -> Option<u16> {
     const SO_ORIGINAL_DST: libc::c_int = 80; // also IP6T_SO_ORIGINAL_DST on SOL_IPV6
@@ -605,16 +605,16 @@ impl Relay {
 /// SSH agent forwarding: containers that mount this socket reach the Mac's
 /// SSH agent. Each connection is relayed over vsock; keys never leave the Mac.
 pub const SSH_AGENT_SOCK: &str = "/run/host-services/ssh-auth.sock";
-/// The same socket on a Linux host: under Kiri's own runtime directory, not
+/// The same socket on a Linux host: under Hangar's own runtime directory, not
 /// the host's /run/host-services, which Docker Desktop for Linux also uses
 /// for its docker.proxy.sock. Creating that directory root 0700 stopped
 /// Docker Desktop from starting (#420), so on a host process the agent
 /// never creates or chmods it.
-pub const HOST_SSH_AGENT_SOCK: &str = "/run/kiri/host-services/ssh-auth.sock";
+pub const HOST_SSH_AGENT_SOCK: &str = "/run/hangar/host-services/ssh-auth.sock";
 pub const SSH_VSOCK_PORT: u32 = 1027;
 
 /// Where the agent listens for SSH agent connections: the VM's
-/// /run/host-services, or Kiri's own directory on a Linux host.
+/// /run/host-services, or Hangar's own directory on a Linux host.
 fn ssh_agent_sock() -> &'static str {
     ssh_agent_sock_for(super::transport::is_host_process())
 }
@@ -647,7 +647,7 @@ fn listen_ssh_agent_at(sock_path: &str) -> io::Result<OwnedFd> {
     unsafe {
         // The socket below is 0777 for any user in a container. This
         // directory is the agent's own (the VM's /run/host-services, or
-        // Kiri's /run/kiri/host-services on a Linux host), so only root,
+        // Hangar's /run/hangar/host-services on a Linux host), so only root,
         // which bind-mounts the socket into containers, may reach it by path.
         // Opened with O_DIRECTORY | O_NOFOLLOW before unlinking or binding so
         // a symlink there is refused without touching its target.
@@ -810,10 +810,10 @@ mod tests {
     fn ssh_agent_socket_stays_out_of_the_host_run_host_services() {
         use std::os::unix::fs::{FileTypeExt, PermissionsExt};
         // In the VM the socket is the VM's own /run/host-services; on a Linux
-        // host it moves under Kiri's /run/kiri, so Docker Desktop for Linux
+        // host it moves under Hangar's /run/hangar, so Docker Desktop for Linux
         // keeps its docker.proxy.sock there (#420).
         assert_eq!(super::ssh_agent_sock_for(false), "/run/host-services/ssh-auth.sock");
-        assert_eq!(super::ssh_agent_sock_for(true), "/run/kiri/host-services/ssh-auth.sock");
+        assert_eq!(super::ssh_agent_sock_for(true), "/run/hangar/host-services/ssh-auth.sock");
 
         let root = std::path::PathBuf::from(format!("/tmp/kiri-ssh-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -929,7 +929,7 @@ mod tests {
             let mut bridges = net::Bridges::default();
             net::attach_container(
                 &mut bridges,
-                "kiri0",
+                "hangar0",
                 "kv_eg1",
                 c1_pid,
                 None,
@@ -943,7 +943,7 @@ mod tests {
             .unwrap();
             net::attach_container(
                 &mut bridges,
-                "kiri0",
+                "hangar0",
                 "kv_eg2",
                 c2_pid,
                 None,
@@ -964,7 +964,7 @@ mod tests {
                 true,
                 &[],
                 [192, 168, 64, 1],
-                &["kiri0".to_owned()],
+                &["hangar0".to_owned()],
                 None,
                 net::EGRESS_RELAY_PORT,
                 &[([10, 254, 99, 0], 24)],
@@ -1034,7 +1034,7 @@ mod tests {
                 true,
                 &[],
                 [192, 168, 64, 1],
-                &["kiri0".to_owned()],
+                &["hangar0".to_owned()],
                 None,
                 net::EGRESS_RELAY_PORT,
                 &[([0, 0, 0, 0], 0)],

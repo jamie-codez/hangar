@@ -1,5 +1,5 @@
-//! `kiri daemon`: owns the VM and serves the Docker Engine API on a Unix
-//! socket. The docker CLI (context `kiri`), the kiri CLI and the window are
+//! `hangar daemon`: owns the VM and serves the Docker Engine API on a Unix
+//! socket. The docker CLI (context `hangar`), the hangar CLI and the window are
 //! all clients of it.
 
 #[cfg(target_os = "linux")]
@@ -60,8 +60,8 @@ use std::time::{Duration, Instant};
 
 use crate::diag;
 
-/// `~/.kiri` (`~/.kiri-dev` for Kiri Dev): the daemon's state (the CA key, proxy settings). Always under
-/// HOME: `KIRI_SOCKET` may point the socket anywhere, but it must not move
+/// `~/.hangar` (`~/.hangar-dev` for Hangar Dev): the daemon's state (the CA key, proxy settings). Always under
+/// HOME: `HANGAR_SOCKET` may point the socket anywhere, but it must not move
 /// private state into a directory another user can prepare.
 pub fn state_dir() -> io::Result<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -70,7 +70,7 @@ pub fn state_dir() -> io::Result<PathBuf> {
 
 static BOUND_SOCKET: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
-/// Root on Linux uses `/run/kiri/docker.sock`; other users use `~/.kiri/run/docker.sock`,
+/// Root on Linux uses `/run/hangar/docker.sock`; other users use `~/.hangar/run/docker.sock`,
 /// beside OrbStack's `~/.orbstack/run/docker.sock`.
 pub fn socket_path() -> io::Result<PathBuf> {
     if let Some(s) = BOUND_SOCKET.get() {
@@ -78,7 +78,7 @@ pub fn socket_path() -> io::Result<PathBuf> {
     }
     // SAFETY: geteuid cannot fail.
     let linux_root = cfg!(target_os = "linux") && unsafe { libc::geteuid() } == 0;
-    socket_path_for(std::env::var_os("KIRI_SOCKET").as_deref(), linux_root, std::env::var_os("HOME").as_deref())
+    socket_path_for(std::env::var_os("HANGAR_SOCKET").as_deref(), linux_root, std::env::var_os("HOME").as_deref())
 }
 
 pub(crate) fn home_socket_path() -> io::Result<PathBuf> {
@@ -95,7 +95,7 @@ fn socket_path_for(override_path: Option<&std::ffi::OsStr>, linux_root: bool, ho
         return Ok(PathBuf::from(s));
     }
     if linux_root {
-        return Ok(PathBuf::from("/run/kiri/docker.sock"));
+        return Ok(PathBuf::from("/run/hangar/docker.sock"));
     }
     home_socket_path_for(home)
 }
@@ -125,7 +125,7 @@ fn ensure_linux_root(euid: u32) -> io::Result<()> {
     if euid != 0 {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)",
+            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo hangar host-access $USER` (or `sudo hangar daemon`)",
         ));
     }
     Ok(())
@@ -150,9 +150,9 @@ fn path_occupied(path: &std::path::Path) -> bool {
     }
 }
 
-/// Best-effort links `/run/docker.sock -> /run/kiri/docker.sock` when neither
+/// Best-effort links `/run/docker.sock -> /run/hangar/docker.sock` when neither
 /// `/run/docker.sock` nor `/var/run/docker.sock` exists (no file, socket, or
-/// symlink), matching `kiri.service`'s `ExecStartPost`.
+/// symlink), matching `hangar.service`'s `ExecStartPost`.
 #[cfg(any(target_os = "linux", test))]
 fn maybe_link_docker_sock(run_link: &std::path::Path, var_run_link: &std::path::Path, target: &std::path::Path) {
     if path_occupied(run_link) || path_occupied(var_run_link) {
@@ -162,7 +162,7 @@ fn maybe_link_docker_sock(run_link: &std::path::Path, var_run_link: &std::path::
 }
 
 /// Removes `/run/docker.sock` on clean shutdown only if it still symlinks to
-/// `/run/kiri/docker.sock`, matching `kiri.service`'s `ExecStopPost`.
+/// `/run/hangar/docker.sock`, matching `hangar.service`'s `ExecStopPost`.
 #[cfg(any(target_os = "linux", test))]
 fn cleanup_docker_sock_symlink(link: &std::path::Path, target: &std::path::Path) {
     if std::fs::read_link(link).ok().as_deref() == Some(target) {
@@ -196,7 +196,7 @@ pub fn run(_args: &[String]) -> io::Result<()> {
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut socket = socket_path()?;
     #[cfg(target_os = "linux")]
-    let mut extra_home_socket = if std::env::var_os("KIRI_SOCKET").is_none() {
+    let mut extra_home_socket = if std::env::var_os("HANGAR_SOCKET").is_none() {
         home_socket_path().ok().filter(|p| p != &socket)
     } else {
         None
@@ -236,12 +236,12 @@ pub fn run(_args: &[String]) -> io::Result<()> {
         }
         e
     };
-    // On a Linux host the daemon runs as root; `KIRI_SOCKET_GROUP=kiri`
+    // On a Linux host the daemon runs as root; `HANGAR_SOCKET_GROUP=hangar`
     // lets that group's users in, as the docker group does for dockerd.
     // Without an explicit group, root on Linux uses ordinary 0660 Unix
     // group access (`docker` when present), so containerized SDK clients
     // whose numeric uid has no host account can connect via socket gid.
-    let access_group = std::env::var_os("KIRI_SOCKET_GROUP");
+    let access_group = std::env::var_os("HANGAR_SOCKET_GROUP");
     let listener = bind_daemon_socket(&socket, access_group.as_deref()).map_err(|e| enrich_rofs(e, None))?;
     // On a Linux host (and WSL) containers that mount the engine's socket
     // are given this one instead (binds.rs), so the API knows their
@@ -313,7 +313,7 @@ pub fn run(_args: &[String]) -> io::Result<()> {
     storage::after_restart(&engine);
     // Crash files from earlier runs, if the person said they may go.
     diag::report::spawn_crash_sender(Duration::from_secs(30), Some(Duration::from_secs(6 * 3600)));
-    // Container files in Finder, at ~/Kiri. A Linux host has them on its
+    // Container files in Finder, at ~/Hangar. A Linux host has them on its
     // own disk already.
     #[cfg(target_os = "macos")]
     finder(&engine);
@@ -335,16 +335,16 @@ pub fn run(_args: &[String]) -> io::Result<()> {
     builder::watch(engine.clone());
     // A Kubernetes node the engine restarted gets its kubectl context.
     crate::k8s::sync_at_start();
-    // Kiri Dev leaves *.kiri.local and ports 80 and 443 to the installed
-    // Kiri, unless given ports of its own (Settings → Domains, or
-    // KIRI_HTTP_PORT and KIRI_HTTPS_PORT).
+    // Hangar Dev leaves *.hangar.local and ports 80 and 443 to the installed
+    // Hangar, unless given ports of its own (Settings → Domains, or
+    // HANGAR_HTTP_PORT and HANGAR_HTTPS_PORT).
     let routers = !crate::flavor::dev() || domains::own_ports();
     if crate::flavor::dev() {
         if !routers {
             diag::info!(format!("{}: container domains off (ports in Settings → Domains turn them on)", crate::flavor::APP));
         }
     } else if let Err(e) = dns::start() {
-        diag::warn!("*.kiri.local off", error = e);
+        diag::warn!("*.hangar.local off", error = e);
     }
     if routers {
         match domains::start_tls(engine.clone()) {
@@ -354,7 +354,7 @@ pub fn run(_args: &[String]) -> io::Result<()> {
         match domains::start(engine.clone()) {
             Ok(port) => diag::info!(format!(
                 "container domains on http://<name>.{}{}",
-                if dns::installed() { "kiri.local" } else { "kiri.localhost" },
+                if dns::installed() { "hangar.local" } else { "hangar.localhost" },
                 if port == 80 { String::new() } else { format!(":{port}") }
             )),
             Err(e) => diag::warn!("container domains off", error = e),
@@ -362,7 +362,7 @@ pub fn run(_args: &[String]) -> io::Result<()> {
     }
 
     #[cfg(target_os = "linux")]
-    let manage_docker_sock = std::env::var_os("KIRI_SOCKET").is_none() && socket == std::path::Path::new(crate::client::SERVICE_SOCKET);
+    let manage_docker_sock = std::env::var_os("HANGAR_SOCKET").is_none() && socket == std::path::Path::new(crate::client::SERVICE_SOCKET);
     #[cfg(target_os = "linux")]
     if manage_docker_sock {
         maybe_link_docker_sock(
@@ -480,7 +480,7 @@ fn accept(
 /// Maximum concurrent open client connections from host or WSL callers, kept
 /// separate from [`MAX_CONTAINER_OPEN_CONNS`] so a container mounting
 /// `/var/run/docker.sock` can never starve host UI `/events`, `docker ps`,
-/// `exec`, or `kiri stop`.
+/// `exec`, or `hangar stop`.
 const MAX_HOST_OPEN_CONNS: usize = 512;
 
 /// Maximum concurrent open client connections from containers mounting the
@@ -725,12 +725,12 @@ fn watch_own_app(
     });
 }
 
-/// Serves container files over NFS and mounts them at ~/Kiri.
-/// KIRI_NO_FINDER=1 skips the mount.
+/// Serves container files over NFS and mounts them at ~/Hangar.
+/// HANGAR_NO_FINDER=1 skips the mount.
 #[cfg(target_os = "macos")]
 fn finder(engine: &std::sync::Arc<engine::Engine>) {
     match nfs::start(engine.clone()) {
-        Ok(socket) if std::env::var_os("KIRI_NO_FINDER").is_none() => match nfs::mount(&socket) {
+        Ok(socket) if std::env::var_os("HANGAR_NO_FINDER").is_none() => match nfs::mount(&socket) {
             Ok(dir) => diag::info!("container files in Finder", at = dir.display()),
             Err(e) => diag::warn!("Finder mount failed", error = e, nfs = socket.display()),
         },
@@ -742,7 +742,7 @@ fn finder(engine: &std::sync::Arc<engine::Engine>) {
 fn bind_daemon_socket(socket: &std::path::Path, access_group: Option<&std::ffi::OsStr>) -> io::Result<UnixListener> {
     if let Some(dir) = socket.parent() {
         std::fs::create_dir_all(dir)?;
-        if dir == std::path::Path::new("/run/kiri") {
+        if dir == std::path::Path::new("/run/hangar") {
             std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755))?;
         }
     }
@@ -759,8 +759,8 @@ fn bind_daemon_socket(socket: &std::path::Path, access_group: Option<&std::ffi::
 }
 
 /// Docker-compatible permissions for a root-run Linux daemon when no explicit
-/// `KIRI_SOCKET_GROUP` is configured: mode 0660 (never world-writable), with
-/// the `docker` group when present, else `kiri` when present, else root's group.
+/// `HANGAR_SOCKET_GROUP` is configured: mode 0660 (never world-writable), with
+/// the `docker` group when present, else `hangar` when present, else root's group.
 fn default_socket_access(socket: &std::path::Path) -> io::Result<()> {
     // SAFETY: geteuid cannot fail.
     let linux_root = cfg!(target_os = "linux") && unsafe { libc::geteuid() } == 0;
@@ -776,7 +776,7 @@ fn default_socket_access_with(
     if !linux_root {
         return Ok(());
     }
-    let gid = lookup_gid(std::ffi::OsStr::new("docker")).or_else(|_| lookup_gid(std::ffi::OsStr::new("kiri")));
+    let gid = lookup_gid(std::ffi::OsStr::new("docker")).or_else(|_| lookup_gid(std::ffi::OsStr::new("hangar")));
     match gid {
         Ok(gid) => match apply_gid(socket, Some(gid)) {
             Ok(()) => Ok(()),
@@ -785,7 +785,7 @@ fn default_socket_access_with(
             Err(e) if e.raw_os_error() == Some(libc::EINVAL) => apply_gid(socket, None),
             Err(e) => Err(e),
         },
-        // When `KIRI_SOCKET_GROUP` is unset, `docker` and `kiri` are optional:
+        // When `HANGAR_SOCKET_GROUP` is unset, `docker` and `hangar` are optional:
         // Alpine / BusyBox `getent group ...` exits 1 (`ErrorKind::Other`) when
         // absent, while glibc exits 2 (`ErrorKind::NotFound`). Keep root's
         // group at 0660 rather than refusing to start the daemon.
@@ -845,7 +845,7 @@ struct ActiveWslSocket {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// Manages per-distro Unix sockets under `/mnt/wsl/kiri/sockets/<NAME>/docker.sock`.
+/// Manages per-distro Unix sockets under `/mnt/wsl/hangar/sockets/<NAME>/docker.sock`.
 /// Each socket has a `0750` parent directory and a `0660` socket file owned by
 /// `0:<gid>`, tagging accepted HTTP requests with `Caller::Wsl("<NAME>")`.
 pub struct WslSockets {
@@ -1049,11 +1049,11 @@ mod tests {
 
     #[test]
     fn root_linux_default_socket_and_overrides() {
-        assert_eq!(socket_path_for(None, true, Some(OsStr::new("/root"))).unwrap(), PathBuf::from("/run/kiri/docker.sock"));
-        assert_eq!(socket_path_for(None, true, None).unwrap(), PathBuf::from("/run/kiri/docker.sock"));
+        assert_eq!(socket_path_for(None, true, Some(OsStr::new("/root"))).unwrap(), PathBuf::from("/run/hangar/docker.sock"));
+        assert_eq!(socket_path_for(None, true, None).unwrap(), PathBuf::from("/run/hangar/docker.sock"));
         assert_eq!(
-            socket_path_for(Some(OsStr::new("/custom/kiri.sock")), true, Some(OsStr::new("/root"))).unwrap(),
-            PathBuf::from("/custom/kiri.sock")
+            socket_path_for(Some(OsStr::new("/custom/hangar.sock")), true, Some(OsStr::new("/root"))).unwrap(),
+            PathBuf::from("/custom/hangar.sock")
         );
         assert_eq!(
             socket_path_for(None, false, Some(OsStr::new("/home/alice"))).unwrap(),
@@ -1063,7 +1063,7 @@ mod tests {
 
     #[test]
     fn default_socket_access_uses_0660_never_world_writable_and_selects_docker_group() {
-        let dir = std::env::temp_dir().join(format!("kiri-daemon-sock-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-daemon-sock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let sock = dir.join("docker.sock");
@@ -1099,7 +1099,7 @@ mod tests {
         assert_eq!(mode(&sock) & 0o007, 0, "socket must forbid world access (never 0666)");
         assert_eq!(std::fs::metadata(&sock).unwrap().gid(), my_gid);
 
-        // Root on Linux without `docker` but with `kiri` group selects `kiri` and 0660 (never 0666).
+        // Root on Linux without `docker` but with `hangar` group selects `hangar` and 0660 (never 0666).
         std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600)).unwrap();
         let mut looked_up = Vec::new();
         let mut kiri_applied_gid = None;
@@ -1108,7 +1108,7 @@ mod tests {
             true,
             |g| {
                 looked_up.push(g.to_os_string());
-                if g == OsStr::new("kiri") {
+                if g == OsStr::new("hangar") {
                     Ok(my_gid)
                 } else {
                     Err(io::Error::new(io::ErrorKind::NotFound, "no group docker"))
@@ -1120,12 +1120,12 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(looked_up, vec![OsStr::new("docker"), OsStr::new("kiri")]);
+        assert_eq!(looked_up, vec![OsStr::new("docker"), OsStr::new("hangar")]);
         assert_eq!(kiri_applied_gid, Some(my_gid));
         assert_eq!(mode(&sock), 0o660);
         assert_eq!(mode(&sock) & 0o007, 0, "socket must forbid world access (never 0666)");
 
-        // Root on Linux without `docker` or `kiri` group keeps existing group and sets 0660 (never 0666).
+        // Root on Linux without `docker` or `hangar` group keeps existing group and sets 0660 (never 0666).
         std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600)).unwrap();
         let mut fallback_gid = Some(99999);
         default_socket_access_with(
@@ -1172,7 +1172,7 @@ mod tests {
         .unwrap();
         assert_eq!(mode(&sock), 0o660);
 
-        // Explicit KIRI_SOCKET_GROUP fails closed when the group does not exist.
+        // Explicit HANGAR_SOCKET_GROUP fails closed when the group does not exist.
         assert_eq!(socket_group(&sock, OsStr::new("kiri-no-such-group-127")).unwrap_err().kind(), io::ErrorKind::NotFound);
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -1210,14 +1210,14 @@ mod tests {
         #[cfg(target_os = "linux")]
         {
             let (_client, server) = UnixStream::pair().unwrap();
-            // 1. When KIRI_SOCKET_GROUP is unset (`gate` is `None`), a connected peer that
+            // 1. When HANGAR_SOCKET_GROUP is unset (`gate` is `None`), a connected peer that
             // passed the kernel's 0660 group check is admitted without requiring an `/etc/passwd` entry.
             assert!(admit_connection(&None, &server).is_ok());
 
-            // 2. When KIRI_SOCKET_GROUP IS explicitly set, managed account-membership check is
+            // 2. When HANGAR_SOCKET_GROUP IS explicitly set, managed account-membership check is
             // enforced: container-only numeric `uid=54321` is not a member of that managed group and is DENIED.
             let gate = access::Gate::new(&[sock.as_path()], OsStr::new("root")).unwrap();
-            assert!(!gate.allowed_for_test(PROBE_ID).unwrap(), "non-NSS peer must be denied by managed KIRI_SOCKET_GROUP gate");
+            assert!(!gate.allowed_for_test(PROBE_ID).unwrap(), "non-NSS peer must be denied by managed HANGAR_SOCKET_GROUP gate");
 
             // SAFETY: geteuid cannot fail.
             if unsafe { libc::geteuid() } == 0 {
@@ -1252,11 +1252,11 @@ mod tests {
                 };
                 // Denied by kernel 0660 when lacking `sock_gid`.
                 assert_eq!(try_connect(false), io::ErrorKind::PermissionDenied);
-                // Allowed by kernel 0660 when carrying supplementary `sock_gid`, and admitted when KIRI_SOCKET_GROUP is unset.
+                // Allowed by kernel 0660 when carrying supplementary `sock_gid`, and admitted when HANGAR_SOCKET_GROUP is unset.
                 assert_eq!(try_connect(true), io::ErrorKind::Other);
                 let (accepted, _) = listener.accept().unwrap();
                 assert!(admit_connection(&None, &accepted).is_ok());
-                // Denied by managed `KIRI_SOCKET_GROUP` gate even after kernel 0660 connect.
+                // Denied by managed `HANGAR_SOCKET_GROUP` gate even after kernel 0660 connect.
                 assert!(admit_connection(&Some(gate), &accepted).is_err());
             }
         }
@@ -1308,7 +1308,7 @@ mod tests {
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
         assert_eq!(
             err.to_string(),
-            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo kiri host-access $USER` (or `sudo kiri daemon`)"
+            "on Linux, Hangar runs containers on this machine's kernel and needs root: run `sudo hangar host-access $USER` (or `sudo hangar daemon`)"
         );
 
         // SUDO_UID parsing accepts valid non-zero uids only.
@@ -1323,9 +1323,9 @@ mod tests {
         // /run/docker.sock symlink creation and clean shutdown removal.
         let dir = std::env::temp_dir().join(format!("kiri-docker-sock-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("run/kiri")).unwrap();
+        std::fs::create_dir_all(dir.join("run/hangar")).unwrap();
         std::fs::create_dir_all(dir.join("var/run")).unwrap();
-        let target = dir.join("run/kiri/docker.sock");
+        let target = dir.join("run/hangar/docker.sock");
         let run_link = dir.join("run/docker.sock");
         let var_run_link = dir.join("var/run/docker.sock");
         std::fs::write(&target, "").unwrap();
@@ -1337,7 +1337,7 @@ mod tests {
         assert!(!path_occupied(&run_link));
 
         // Does not overwrite an existing /var/run/docker.sock (file, socket, or dangling symlink).
-        std::os::unix::fs::symlink("/mnt/wsl/kiri/sockets/Ubuntu/docker.sock", &var_run_link).unwrap();
+        std::os::unix::fs::symlink("/mnt/wsl/hangar/sockets/Ubuntu/docker.sock", &var_run_link).unwrap();
         maybe_link_docker_sock(&run_link, &var_run_link, &target);
         assert!(!path_occupied(&run_link));
         std::fs::remove_file(&var_run_link).unwrap();

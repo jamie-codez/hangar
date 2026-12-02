@@ -1,10 +1,10 @@
-//! Settings → Storage on Windows: where Kiri keeps its WSL 2 distro VHDX
-//! (`ext4.vhdx`), recorded in `%LOCALAPPDATA%\Kiri\storage.json` when changed
-//! from the default `%LOCALAPPDATA%\Kiri\wsl\<distro>`.
+//! Settings → Storage on Windows: where Hangar keeps its WSL 2 distro VHDX
+//! (`ext4.vhdx`), recorded in `%LOCALAPPDATA%\Hangar\storage.json` when changed
+//! from the default `%LOCALAPPDATA%\Hangar\wsl\<distro>`.
 //!
 //! Users who never change storage have no `storage.json` and zero behavior
-//! change. When a custom path is configured, it must hold `.kiri-storage`:
-//! if an external drive letter is unplugged or offline, Kiri refuses to
+//! change. When a custom path is configured, it must hold `.hangar-storage`:
+//! if an external drive letter is unplugged or offline, Hangar refuses to
 //! wipe or re-create an empty distro, surfaces `state: "unavailable"` in
 //! Settings → Storage, and offers Retry, Change…, or Reset to default.
 //!
@@ -18,14 +18,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// The settings file, under `%LOCALAPPDATA%\Kiri`.
+/// The settings file, under `%LOCALAPPDATA%\Hangar`.
 pub const FILE: &str = "storage.json";
 
 /// Written into a custom storage folder once a move completes so an offline
-/// drive or an unrelated non-empty folder is never mistaken for Kiri's data.
-pub const MARKER: &str = ".kiri-storage";
+/// drive or an unrelated non-empty folder is never mistaken for Hangar's data.
+pub const MARKER: &str = ".hangar-storage";
 
-const MOVING: &str = ".kiri-moving";
+const MOVING: &str = ".hangar-moving";
 const IGNORED: &[&str] = &["desktop.ini", "Thumbs.db", MOVING, MARKER];
 
 /// What `storage.json` holds.
@@ -76,7 +76,7 @@ pub fn write_atomic(file: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Writes the marker into `dir`.
 pub fn write_marker(dir: &Path) -> io::Result<()> {
-    write_atomic(&dir.join(MARKER), b"{\"kiri\":1}\n")
+    write_atomic(&dir.join(MARKER), b"{\"hangar\":1}\n")
 }
 
 /// Reads `Choice` from `file`; `None` when absent.
@@ -118,7 +118,7 @@ pub fn clear_at(file: &Path) -> io::Result<()> {
 
 /// Resolves whether a configured choice is currently offline / unavailable.
 /// Returns `Some(missing_path)` if `choice` points to a non-default folder
-/// whose `.kiri-storage` marker is missing (for example an unplugged drive).
+/// whose `.hangar-storage` marker is missing (for example an unplugged drive).
 pub fn unavailable_for(choice: Option<&Choice>, default: &Path) -> Option<PathBuf> {
     let c = choice?;
     if same_path(&c.path, default) || has_marker(&c.path) {
@@ -246,7 +246,7 @@ pub fn validate_target(
 ) -> Result<Checked, String> {
     let trimmed = target_raw.trim();
     if !is_local_windows_path(trimmed) {
-        return Err(format!("{trimmed} isn't a local drive path: choose a folder on a local drive (for example D:\\Kiri)"));
+        return Err(format!("{trimmed} isn't a local drive path: choose a folder on a local drive (for example D:\\Hangar)"));
     }
     let target = PathBuf::from(trimmed);
     if same_path(current, &target) {
@@ -344,7 +344,7 @@ mod imp {
         if !crate::client::alive_quick() {
             return (None, None);
         }
-        let Ok(v) = crate::client::get_quick("/kiri/storage") else {
+        let Ok(v) = crate::client::get_quick("/hangar/storage") else {
             return (None, None);
         };
         (v["fs_in_use"].as_u64(), v["fs_capacity"].as_u64())
@@ -355,7 +355,7 @@ mod imp {
     }
 
     fn distro_name() -> String {
-        crate::engine::distro().unwrap_or_else(|| crate::setup::KIRI_DISTRO.to_owned())
+        crate::engine::distro().unwrap_or_else(|| crate::setup::HANGAR_DISTRO.to_owned())
     }
 
     pub fn default_root() -> PathBuf {
@@ -444,10 +444,10 @@ mod imp {
     }
 
     fn probe_writable(dir: &Path) -> io::Result<()> {
-        let probe = dir.join(format!(".kiri-probe-{}", std::process::id()));
+        let probe = dir.join(format!(".hangar-probe-{}", std::process::id()));
         let res = (|| {
             let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
-            io::Write::write_all(&mut f, b"kiri")?;
+            io::Write::write_all(&mut f, b"hangar")?;
             f.sync_all()
         })();
         let _ = fs::remove_file(&probe);
@@ -578,7 +578,7 @@ mod imp {
                     .and_then(|v| v.as_array())
                     .map(|a| a.iter().filter_map(|c| c["Id"].as_str().map(str::to_owned)).collect())
                     .unwrap_or_default();
-                let _ = crate::client::request("POST", "/kiri/stop", None);
+                let _ = crate::client::request("POST", "/hangar/stop", None);
                 ids
             } else {
                 Vec::new()
@@ -589,8 +589,8 @@ mod imp {
 
             if is_unavail || fresh {
                 set_phase("switching", 0, 0);
-                // Switching to a fresh store on Kiri Linux: verify bundle before touching WSL.
-                let tar = crate::setup::verified("kiri-linux.tar.gz")?;
+                // Switching to a fresh store on Hangar Linux: verify bundle before touching WSL.
+                let tar = crate::setup::verified("hangar-linux.tar.gz")?;
                 let _ = wsl_run(&[std::ffi::OsStr::new("--unregister"), std::ffi::OsStr::new(&distro)]);
                 wsl_run(&[
                     std::ffi::OsStr::new("--import"),
@@ -818,7 +818,7 @@ mod imp {
         }
     }
 
-    /// Reclaims unused space in Kiri's WSL 2 `ext4.vhdx` via `fstrim` + sparse
+    /// Reclaims unused space in Hangar's WSL 2 `ext4.vhdx` via `fstrim` + sparse
     /// mode or offline VHDX compact, restarting the engine and previously
     /// running containers if offline compaction was needed.
     pub fn reclaim() {
@@ -862,7 +862,7 @@ mod imp {
                     std::ffi::OsStr::new("--"),
                     std::ffi::OsStr::new("sh"),
                     std::ffi::OsStr::new("-c"),
-                    std::ffi::OsStr::new("fstrim /var/lib/kiri 2>/dev/null || true; fstrim / 2>/dev/null || true"),
+                    std::ffi::OsStr::new("fstrim /var/lib/hangar 2>/dev/null || true; fstrim / 2>/dev/null || true"),
                 ]);
                 // 2. Enable sparse VHDX if WSL supports it (can reclaim immediately).
                 let _ = wsl_run(&[
@@ -878,7 +878,7 @@ mod imp {
                 let mut compact_err: Option<String> = None;
                 if still_reclaimable && vhdx.is_file() {
                     if crate::client::alive_quick() {
-                        let _ = crate::client::request("POST", "/kiri/stop", None);
+                        let _ = crate::client::request("POST", "/hangar/stop", None);
                     }
                     crate::serve::renew_bridge();
                     let _ = wsl_run(&[std::ffi::OsStr::new("--terminate"), std::ffi::OsStr::new(&distro)]);
@@ -943,8 +943,8 @@ mod tests {
     fn offline_custom_drive_is_unavailable_and_never_created() {
         let d = scratch("unavail");
         let file = d.join(FILE);
-        let default = d.join("wsl/kiri");
-        let offline = d.join("external-drive/kiri");
+        let default = d.join("wsl/hangar");
+        let offline = d.join("external-drive/hangar");
         write_at(&file, &Choice { path: offline.clone(), previous: None }).unwrap();
         assert_eq!(unavailable_for(read_at(&file).unwrap().as_ref(), &default), Some(offline.clone()));
         assert!(!offline.exists(), "offline path must never be created");
@@ -959,7 +959,7 @@ mod tests {
         let d = scratch("default");
         let file = d.join(FILE);
         assert_eq!(read_at(&file).unwrap(), None);
-        assert_eq!(unavailable_for(None, &d.join("wsl/kiri")), None);
+        assert_eq!(unavailable_for(None, &d.join("wsl/hangar")), None);
         assert!(!file.exists());
         let _ = fs::remove_dir_all(&d);
     }
@@ -968,12 +968,12 @@ mod tests {
     fn validates_windows_paths_case_insensitively_and_refuses_fat_exfat_unc() {
         assert!(is_local_windows_path(r"D:\Hangar"));
         assert!(is_local_windows_path("E:/kiri/data"));
-        assert!(!is_local_windows_path(r"\\nas\share\kiri"));
-        assert!(!is_local_windows_path(r"relative\kiri"));
+        assert!(!is_local_windows_path(r"\\nas\share\hangar"));
+        assert!(!is_local_windows_path(r"relative\hangar"));
         assert!(!is_local_windows_path(r"D:\Hangar\..\Other"));
-        assert!(same_path(Path::new(r"C:\Users\Me\Hangar"), Path::new(r"c:\users\me\kiri\")));
-        assert!(is_within(Path::new(r"D:\Hangar\sub"), Path::new(r"d:\kiri")));
-        assert!(!is_within(Path::new(r"D:\Kiri2"), Path::new(r"d:\kiri")));
+        assert!(same_path(Path::new(r"C:\Users\Me\Hangar"), Path::new(r"c:\users\me\hangar\")));
+        assert!(is_within(Path::new(r"D:\Hangar\sub"), Path::new(r"d:\hangar")));
+        assert!(!is_within(Path::new(r"D:\Kiri2"), Path::new(r"d:\hangar")));
         assert!(refused_fs("FAT32") && refused_fs("exFAT") && refused_fs("FAT"));
         assert!(!refused_fs("NTFS") && !refused_fs("ReFS"));
     }
@@ -982,7 +982,7 @@ mod tests {
     fn choice_round_trips_atomically_and_clears() {
         let d = scratch("roundtrip");
         let file = d.join(FILE);
-        let c = Choice { path: PathBuf::from(r"E:\Hangar"), previous: Some(PathBuf::from(r"C:\Users\u\AppData\Local\Hangar\wsl\kiri")) };
+        let c = Choice { path: PathBuf::from(r"E:\Hangar"), previous: Some(PathBuf::from(r"C:\Users\u\AppData\Local\Hangar\wsl\hangar")) };
         write_at(&file, &c).unwrap();
         assert_eq!(read_at(&file).unwrap(), Some(c));
         clear_at(&file).unwrap();
@@ -995,11 +995,11 @@ mod tests {
         let ok_fs = |_: &Path| Ok("NTFS".to_owned());
         let plenty = |_: &Path| Ok(100_000_000_000u64);
         let writable = |_: &Path| Ok(());
-        let cur = Path::new(r"C:\Users\u\AppData\Local\Hangar\wsl\kiri");
+        let cur = Path::new(r"C:\Users\u\AppData\Local\Hangar\wsl\hangar");
         assert!(validate_target(cur, r"relative\path", 0, true, ok_fs, plenty, writable).unwrap_err().contains("local drive path"));
-        assert!(validate_target(cur, r"\\nas\share\kiri", 0, true, ok_fs, plenty, writable).unwrap_err().contains("local drive path"));
-        assert!(validate_target(cur, r"c:\users\u\appdata\local\kiri\wsl\kiri", 0, true, ok_fs, plenty, writable).unwrap_err().contains("already in"));
-        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Hangar\wsl\kiri\sub", 0, true, ok_fs, plenty, writable).unwrap_err().contains("inside Hangar's data folder"));
+        assert!(validate_target(cur, r"\\nas\share\hangar", 0, true, ok_fs, plenty, writable).unwrap_err().contains("local drive path"));
+        assert!(validate_target(cur, r"c:\users\u\appdata\local\hangar\wsl\hangar", 0, true, ok_fs, plenty, writable).unwrap_err().contains("already in"));
+        assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Hangar\wsl\hangar\sub", 0, true, ok_fs, plenty, writable).unwrap_err().contains("inside Hangar's data folder"));
         assert!(validate_target(cur, r"C:\Users\u\AppData\Local\Hangar", 0, true, ok_fs, plenty, writable).unwrap_err().contains("is inside"));
         assert_eq!(headroom(10_000_000_000), 2_000_000_000);
         assert_eq!(reclaimable_bytes(Some(10_000_000_000), Some(10_000_000_000)), Some(0));

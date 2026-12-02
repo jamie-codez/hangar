@@ -1,7 +1,7 @@
 // Right-click: never opens the browser's menu (Search with Google, Look Up,
 // Translate, Reload…); Hangar draws its own app menu (#app-ctx) with only editing
 // actions (Copy on selected text, Cut / Copy / Paste / Select All in fields).
-kiri.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "kiri-dev", context: "kiri-dev" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "hangar-dev", context: "hangar-dev" });
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
@@ -49,8 +49,8 @@ t("a text field gets Hangar's Cut, Copy, Paste and Select All menu", () => {
   menu(i);
   $("app-ctx").querySelector('[data-ctx="paste"]').click();
   eq(sent.at(-1), { type: "term", cmd: "term", name: "paste", id: "__field" }, "Paste asks native clipboard");
-  kiri.on({ type: "term", ev: "paste", id: "__field", text: "kiri\nlogs" });
-  eq(i.value, "kiri logs world", "Paste inserts sanitized single-line text");
+  hangar.on({ type: "term", ev: "paste", id: "__field", text: "hangar\nlogs" });
+  eq(i.value, "hangar logs world", "Paste inserts sanitized single-line text");
   i.remove();
 });
 
@@ -66,7 +66,7 @@ t("number and email inputs support Cut, Copy and Paste without setRangeText Inva
   eq(sent.at(-1), { type: "term", cmd: "term", name: "copy", value: "8080" }, "Cut copied number value");
   menu(n);
   $("app-ctx").querySelector('[data-ctx="paste"]').click();
-  kiri.on({ type: "term", ev: "paste", id: "__field", text: "9090" });
+  hangar.on({ type: "term", ev: "paste", id: "__field", text: "9090" });
   eq(n.value, "9090", "Paste updates number input safely");
   n.remove();
 });

@@ -105,7 +105,7 @@ pub fn system_paths(opts: &Value, key: &str, privileged: bool) -> Value {
 }
 
 /// `--gpus` and Compose `deploy.resources.reservations.devices` arrive as
-/// DeviceRequests. Kiri has no GPU to give, and saying so beats a container
+/// DeviceRequests. Hangar has no GPU to give, and saying so beats a container
 /// that silently runs on the CPU.
 pub fn check_device_requests(host: &Value) -> Result<(), String> {
     let Some(r) = host["DeviceRequests"].as_array().and_then(|a| a.first()) else { return Ok(()) };

@@ -1,14 +1,14 @@
-//! `kiri scan <image>`: scan an image in Kiri's store for known
+//! `hangar scan <image>`: scan an image in Hangar's store for known
 //! vulnerabilities from the terminal. The same scan the window's Security
 //! tab runs (`crate::scan`): Grype reads the image through an OCI layout of
 //! the store's own blobs, so the VM isn't woken and nothing is uploaded.
 //! The first scan downloads Grype and its database (about 230 MB, 3 GB
 //! unpacked), kept for every scan after.
 //!
-//! On Windows this runs inside WSL by the engine's own `kiri` (`wsl.rs`).
-//! On a Linux host running the `kiri` system service (`/run/kiri/docker.sock`),
-//! a user without direct access to `/var/lib/kiri-daemon` scans through the
-//! daemon's `/kiri/images/scan` and `/kiri/images/scans` endpoints.
+//! On Windows this runs inside WSL by the engine's own `hangar` (`wsl.rs`).
+//! On a Linux host running the `hangar` system service (`/run/hangar/docker.sock`),
+//! a user without direct access to `/var/lib/hangar-daemon` scans through the
+//! daemon's `/hangar/images/scan` and `/hangar/images/scans` endpoints.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -17,7 +17,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use serde_json::{Map, Value};
 
-const USAGE: &str = "usage: kiri scan [--json] [--history] <image>";
+const USAGE: &str = "usage: hangar scan [--json] [--history] <image>";
 
 const SEVERITIES: [&str; 6] = ["Critical", "High", "Medium", "Low", "Negligible", "Unknown"];
 
@@ -218,14 +218,14 @@ pub(crate) fn format_report(name: &str, report: &Value) -> io::Result<String> {
     Ok(out)
 }
 
-/// On a Linux host running `kiri.service`, the store lives under
-/// `/var/lib/kiri-daemon` (root-owned); regular users scan via the daemon's
-/// socket instead of reading `~/.local/share/kiri`.
+/// On a Linux host running `hangar.service`, the store lives under
+/// `/var/lib/hangar-daemon` (root-owned); regular users scan via the daemon's
+/// socket instead of reading `~/.local/share/hangar`.
 #[cfg(target_os = "linux")]
 fn use_service_daemon() -> bool {
-    std::env::var_os("KIRI_DATA_DIR").is_none()
-        && std::env::var_os("KIRI_SOCKET").is_none()
-        && std::env::var_os("HOME").as_deref() != Some(std::ffi::OsStr::new("/var/lib/kiri-daemon"))
+    std::env::var_os("HANGAR_DATA_DIR").is_none()
+        && std::env::var_os("HANGAR_SOCKET").is_none()
+        && std::env::var_os("HOME").as_deref() != Some(std::ffi::OsStr::new("/var/lib/hangar-daemon"))
         && std::path::Path::new(crate::client::SERVICE_SOCKET).exists()
         && crate::client::alive()
 }
@@ -245,13 +245,13 @@ fn query_escape(s: &str) -> String {
 
 #[cfg(target_os = "linux")]
 fn daemon_history(name: &str) -> io::Result<Value> {
-    crate::client::get(&format!("/kiri/images/scans?name={}", query_escape(name)))
+    crate::client::get(&format!("/hangar/images/scans?name={}", query_escape(name)))
 }
 
 #[cfg(target_os = "linux")]
 fn daemon_scan(name: &str, progress: &mut dyn FnMut(&str, u8)) -> io::Result<Value> {
     let mut end = None;
-    let status = crate::client::post_lines_unbounded(&format!("/kiri/images/scan?name={}", query_escape(name)), |v| {
+    let status = crate::client::post_lines_unbounded(&format!("/hangar/images/scan?name={}", query_escape(name)), |v| {
         if let Some(phase) = v["phase"].as_str() {
             progress(phase, v["pct"].as_u64().unwrap_or(0).min(100) as u8);
         } else if let Some(e) = v["error"].as_str() {
@@ -284,7 +284,7 @@ fn run_scan(name: &str, progress: &mut dyn FnMut(&str, u8)) -> io::Result<Value>
     crate::scan::scan(name, progress)
 }
 
-/// Runs `kiri scan [--json] [--history] <image>`.
+/// Runs `hangar scan [--json] [--history] <image>`.
 pub fn run(args: &[String]) -> io::Result<()> {
     match parse(args).map_err(invalid)? {
         Action::Help => {

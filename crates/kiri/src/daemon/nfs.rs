@@ -1,5 +1,5 @@
 //! Container files in Finder: a read-only NFSv3 server on a Unix socket, one
-//! folder per running container, mounted at `~/Kiri` with macOS's own
+//! folder per running container, mounted at `~/Hangar` with macOS's own
 //! `mount_nfs` (no admin rights, no kernel extension). A socket rather than a
 //! loopback port, because every account on the Mac can reach loopback and an
 //! NFS client names its own uid: here the kernel says who connected, and only
@@ -48,7 +48,7 @@ const BADHANDLE: u32 = 10001;
 /// The export's filesystem id, `KIRI`.
 const FSID: u64 = 0x4b49_5249;
 
-/// `~/.kiri/files/nfs.sock`. Under HOME, as the daemon's state is, in a
+/// `~/.hangar/files/nfs.sock`. Under HOME, as the daemon's state is, in a
 /// folder only this user can open.
 pub fn socket_path() -> io::Result<PathBuf> {
     Ok(super::state_dir()?.join("files/nfs.sock"))
@@ -99,13 +99,13 @@ pub fn mount_point() -> io::Result<PathBuf> {
     Ok(home.join(crate::flavor::APP.get()))
 }
 
-/// Mounts the server at `~/Kiri`, as the user (no admin rights needed).
+/// Mounts the server at `~/Hangar`, as the user (no admin rights needed).
 ///
 /// Only over what is safe to cover: no folder (it is made), an empty one
 /// (Finder's `.DS_Store` and `.localized` don't count), or a mount this
 /// engine left behind, say after `kill -9`. A folder with the person's own
 /// files in it, a file, a link, or anything else mounted there is left
-/// alone and the mount fails: `~/kiri` is the same folder on a
+/// alone and the mount fails: `~/hangar` is the same folder on a
 /// case-insensitive disk, and a clone of the repo there is a likely thing
 /// to find.
 pub fn mount(socket: &Path) -> io::Result<PathBuf> {
@@ -126,7 +126,7 @@ pub fn mount(socket: &Path) -> io::Result<PathBuf> {
     // ticotsord with socket paths: mount_nfs's local transport ("<>" is the
     // host). noac: attributes are never reused, so every read sees the
     // current file. soft: if the daemon is gone, Finder gets an error
-    // instead of hanging. nobrowse: open ~/Kiri directly without Finder's
+    // instead of hanging. nobrowse: open ~/Hangar directly without Finder's
     // automatic "<" entry for the Unix socket mount.
     let opts = format!("vers=3,proto=ticotsord,port={socket},mountport={socket},rdonly,nobrowse,nolocks,soft,intr,timeo=10,retrans=2,noac");
     let status = std::process::Command::new("/sbin/mount_nfs").args(["-o", &opts, "<>:/"]).arg(&dir).status()?;
@@ -136,7 +136,7 @@ pub fn mount(socket: &Path) -> io::Result<PathBuf> {
     Ok(dir)
 }
 
-/// Removes this engine's mount at `~/Kiri`, and nothing else: another
+/// Removes this engine's mount at `~/Hangar`, and nothing else: another
 /// mount there is someone else's.
 pub fn unmount() {
     let (Ok(dir), Ok(socket)) = (mount_point(), socket_path()) else { return };
@@ -146,7 +146,7 @@ pub fn unmount() {
     }
 }
 
-/// Whether `~/Kiri` shows this engine's container files. The window asks
+/// Whether `~/Hangar` shows this engine's container files. The window asks
 /// before it reads a container's folder there, so it never lists the Mac's
 /// own files as the container's.
 pub fn is_mounted() -> bool {
@@ -968,8 +968,8 @@ mod tests {
         let long = format!("/{}", "a/".repeat(1024));
         assert_eq!(in_container("/usr/l", &long), format!("../{}", vec!["a"; 1024].join("/")));
 
-        // Chained symlinks evaluated by the Mac's VFS from ~/Kiri/<container>
-        // never step above ~/Kiri/<container>.
+        // Chained symlinks evaluated by the Mac's VFS from ~/Hangar/<container>
+        // never step above ~/Hangar/<container>.
         let links = HashMap::from([
             ("/dir1", "."),
             ("/a/b", ".."),
@@ -981,7 +981,7 @@ mod tests {
             ("/escape4", "dir1/../../.."),
             ("/escape5", "a/b/../.."),
         ]);
-        let host_root = ["Users", "victim", "Kiri", "ctr"];
+        let host_root = ["Users", "victim", "Hangar", "ctr"];
         for (&start_link, &raw_target) in &links {
             let parent_parts: Vec<&str> = start_link.split('/').filter(|c| !c.is_empty()).collect();
             let mut cur: Vec<String> = host_root.iter().chain(&parent_parts[..parent_parts.len() - 1]).map(|s| (*s).to_owned()).collect();
@@ -1064,13 +1064,13 @@ mod tests {
     /// Only an NFS mount from this engine's own socket is this engine's.
     #[test]
     fn knows_its_own_mount() {
-        let sock = "/Users/a/.kiri/files/nfs.sock";
+        let sock = "/Users/a/.hangar/files/nfs.sock";
         let m = |fstype: &str, from: &str| Mounted { fstype: fstype.into(), from: from.into() };
-        assert!(m("nfs", "</Users/a/.kiri/files/nfs.sock>:/").is_ours(sock));
+        assert!(m("nfs", "</Users/a/.hangar/files/nfs.sock>:/").is_ours(sock));
         assert!(!m("nfs", "</Users/a/.kiri-other/files/nfs.sock>:/").is_ours(sock));
         assert!(!m("nfs", "server:/export").is_ours(sock));
         assert!(!m("apfs", "/dev/disk5s1").is_ours(sock));
-        assert!(!m("hfs", "</Users/a/.kiri/files/nfs.sock>:/").is_ours(sock));
+        assert!(!m("hfs", "</Users/a/.hangar/files/nfs.sock>:/").is_ours(sock));
     }
 
     /// The kernel's table is read, and a folder with nothing on it has no mount.

@@ -3,8 +3,8 @@
 // the card, the main area's Start Hangar, Settings, or the menu bar / tray
 // (which reach the engine without the page). Asleep is still on: the VM
 // rests to save memory and wakes on the next docker command.
-kiri.on({ type: "status", version: "0.2.0", dev: false, app: "Hangar", ours: "kiri", context: "kiri" });
-kiri.on({ type: "prefs", prefs: {} });
+hangar.on({ type: "status", version: "0.2.0", dev: false, app: "Hangar", ours: "hangar", context: "hangar" });
+hangar.on({ type: "prefs", prefs: {} });
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
@@ -15,12 +15,12 @@ const main = () => document.getElementById("empty-start") ? "not running" : "lis
 // Read as a person reads it: the card keeps a number with its unit by no-break spaces.
 const mem = () => document.getElementById("vm-mem").textContent.replace(/\u00a0/g, " ");
 const ON = ["Running", "Stop"], OFF = ["Off", "Start"];
-const state = (s) => kiri.on({ type: "state", state: s });
-const vm = (awake) => kiri.on({ type: "vm", awake, used_mib: awake ? 900 : 0, target_mib: awake ? 1200 : 0, ceiling_mib: 6144, running: 0, cpus: 4 });
+const state = (s) => hangar.on({ type: "state", state: s });
+const vm = (awake) => hangar.on({ type: "vm", awake, used_mib: awake ? 900 : 0, target_mib: awake ? 1200 : 0, ceiling_mib: 6144, running: 0, cpus: 4 });
 const everywhere = () => [card(), bar().includes(VM + " running") ? "running" : bar().includes(VM + " off") ? "off" : bar(), main()];
 const RUNNING = [ON, "running", "list"], STOPPED = [OFF, "off", "not running"];
 // No container of yours running: only the switches decide.
-kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
 show("containers");
 state("stopped");
 

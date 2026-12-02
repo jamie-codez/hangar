@@ -11,7 +11,7 @@ const vol = (name, secsAgo = 3600) => ({
   Labels: {},
 });
 const baseVolumes = [vol("empty_vol", 7200), vol("pg_data", 3600), vol("big_cache", 1800), vol("nfs_mount", 900)];
-const sendLists = (volumes) => kiri.on({ type: "lists", containers: ui.containers, images: ui.images, volumes, networks: ui.networks });
+const sendLists = (volumes) => hangar.on({ type: "lists", containers: ui.containers, images: ui.images, volumes, networks: ui.networks });
 const volSizeCount = () => sent.filter((m) => m.type === "volumesizes").length;
 const sizeText = (name) => {
   const row = document.querySelector(`#content tr[data-key="${name}"]`);
@@ -38,7 +38,7 @@ t("opening Volumes renders all rows immediately with … and requests volumesize
 });
 
 t("delivering volumesizes updates each row asynchronously with formatted bytes and — for -1", () => {
-  kiri.on({
+  hangar.on({
     type: "volumesizes",
     sizes: {
       empty_vol: 0,
@@ -91,7 +91,7 @@ t("adding a new volume requests fresh sizes while keeping existing sizes visible
   eq(sizeText("pg_data"), "807.7 MB", "existing volume not blanked");
   eq(sizeText("big_cache"), "3.2 GB", "existing volume not blanked");
   eq(sizeText("fresh_vol"), "…", "new volume shows loading indicator");
-  kiri.on({
+  hangar.on({
     type: "volumesizes",
     sizes: {
       empty_vol: 0,
@@ -105,16 +105,16 @@ t("adding a new volume requests fresh sizes while keeping existing sizes visible
 });
 
 t("unmeasured response shows — and waking the VM re-requests sizes", () => {
-  kiri.on({ type: "state", state: "asleep" });
+  hangar.on({ type: "state", state: "asleep" });
   ui.volSizesAt = 0;
   const beforeAsleep = volSizeCount();
   show("volumes");
   eq(volSizeCount(), beforeAsleep + 1, "expired cache requests sizes");
-  kiri.on({ type: "volumesizes", sizes: {} });
+  hangar.on({ type: "volumesizes", sizes: {} });
   eq(ui.volSizesLoading, false, "loading cleared after empty response");
   eq(sizeText("pg_data"), "—", "unmeasured while asleep");
   const beforeWake = volSizeCount();
-  kiri.on({ type: "state", state: "running" });
+  hangar.on({ type: "state", state: "running" });
   eq(volSizeCount(), beforeWake + 1, "VM wake triggers fresh volumesizes");
   eq(sizeText("pg_data"), "…", "shows loading while fetching after wake");
 });

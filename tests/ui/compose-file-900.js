@@ -10,15 +10,15 @@ const apart = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBounding
 const L = (svc) => ({ "com.docker.compose.project": "shop", "com.docker.compose.service": svc });
 ui.vm = "running";
 const names = ["web", "api", "db"];
-kiri.on({ type: "lists", containers: names.map((n) => ({ Id: n + "1", Names: [`/shop-${n}-1`], Image: n, State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: L(n) })), images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: names.map((n) => ({ Id: n + "1", Names: [`/shop-${n}-1`], Image: n, State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: L(n) })), images: [], volumes: [], networks: [] });
 const svc = (name) => ({ name, image: name + ":latest", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1,
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1,
   services: names.map(svc), containers: names.map((n) => ({ service: n, id: n + "1", name: `shop-${n}-1`, image: n, state: "running", status: "Up" })) }] });
 show("compose"); cmpOpen("shop");
-kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text: "services:\n" + names.map((n) => `  ${n}:\n    image: ${n}:latest\n`).join(""), hash: "h", mtime: 1 });
+hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text: "services:\n" + names.map((n) => `  ${n}:\n    image: ${n}:latest\n`).join(""), hash: "h", mtime: 1 });
 click(document.querySelector('[data-cmptab="file"]'));
 const ta = $("cmp-ta"); ta.value = ta.value.replace("web:latest", "web:2"); ta.dispatchEvent(new Event("input"));
-kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "web", act: "chg", what: ["image"], from: "web:latest", to: "web:2" }, { n: "api", act: "same", what: [] }], services: [] });
+hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "web", act: "chg", what: ["image"], from: "web:latest", to: "web:2" }, { n: "api", act: "same", what: [] }], services: [] });
 t("the editor takes the page's width", () => {
   const file = document.querySelector(".cmp-file").getBoundingClientRect(), ed = document.querySelector(".cmp-edcol .ed").getBoundingClientRect();
   eq([ed.width >= file.width * 0.9, ed.width > 400, ed.height > 200], [true, true, true], `editor ${Math.round(ed.width)}x${Math.round(ed.height)} in ${Math.round(file.width)}`);

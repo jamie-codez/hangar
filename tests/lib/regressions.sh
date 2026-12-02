@@ -7,9 +7,9 @@
 #
 # and nothing for any other check.
 
-KIRI_REGRESSIONS=${KIRI_REGRESSIONS:-$(cd "$(dirname "$0")" && pwd)/regressions.tsv}
+HANGAR_REGRESSIONS=${HANGAR_REGRESSIONS:-$(cd "$(dirname "$0")" && pwd)/regressions.tsv}
 
 kiri_guard() {
-  [ -r "$KIRI_REGRESSIONS" ] || return 0
-  awk -F '\t' -v n="$1" '$1 == n { printf "    guards: %s  %s\n", $2, $3 }' "$KIRI_REGRESSIONS"
+  [ -r "$HANGAR_REGRESSIONS" ] || return 0
+  awk -F '\t' -v n="$1" '$1 == n { printf "    guards: %s  %s\n", $2, $3 }' "$HANGAR_REGRESSIONS"
 }

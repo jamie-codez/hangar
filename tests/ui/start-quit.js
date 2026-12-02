@@ -27,7 +27,7 @@ for (const [attr, name] of [["data-startlogin", "startAtLogin"], ["data-stopquit
 }
 
 t("defaults match the system before prefs arrive", () => {
-  const defaultLogin = window.KIRI_OS !== "linux";
+  const defaultLogin = window.HANGAR_OS !== "linux";
   eq(state(), {
     loginOff: String(!defaultLogin),
     loginOn: String(defaultLogin),
@@ -53,7 +53,7 @@ t("toggling Start Hangar at sign-in updates aria-pressed and sends setpref", () 
 });
 
 t("host prefs event updates or reverts both toggles", () => {
-  kiri.on({ type: "prefs", prefs: { tab: "appearance", startAtLogin: false, stopOnQuit: true } });
+  hangar.on({ type: "prefs", prefs: { tab: "appearance", startAtLogin: false, stopOnQuit: true } });
   eq(state(), { loginOff: "true", loginOn: "false", quitOff: "false", quitOn: "true" }, "host prefs applied");
 });
 

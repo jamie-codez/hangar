@@ -1,4 +1,4 @@
-//! `KIRI_TLS_ROOTS=webpki` keeps the bundled Mozilla set alone, reading
+//! `HANGAR_TLS_ROOTS=webpki` keeps the bundled Mozilla set alone, reading
 //! nothing from the platform store (or `SSL_CERT_FILE`), exporting nothing
 //! to WSL, and ignoring any host roots sent via `set_host` (#303).
 //! Its own binary: `MODE` and `ROOTS` are read once per process.
@@ -18,7 +18,7 @@ fn kiri_tls_roots_webpki_uses_only_the_bundled_roots() {
     // SAFETY: the only test in this binary, so nothing else reads the
     // environment meanwhile.
     unsafe {
-        std::env::set_var("KIRI_TLS_ROOTS", "webpki");
+        std::env::set_var("HANGAR_TLS_ROOTS", "webpki");
         std::env::set_var("SSL_CERT_FILE", &file);
         std::env::remove_var("SSL_CERT_DIR");
     }
@@ -31,7 +31,7 @@ fn kiri_tls_roots_webpki_uses_only_the_bundled_roots() {
     assert_eq!(host_export(), Host::default());
 
     // Even after set_host adds a CA and distrusts a bundled root, trusted()
-    // keeps the bundled set intact while KIRI_TLS_ROOTS=webpki is active.
+    // keeps the bundled set intact while HANGAR_TLS_ROOTS=webpki is active.
     assert!(set_host(Host {
         certs: vec![cert.der().clone()],
         distrusted: vec![bundled()[0].clone()],
@@ -41,7 +41,7 @@ fn kiri_tls_roots_webpki_uses_only_the_bundled_roots() {
     assert!(after.iter().zip(bundled()).all(|(a, b)| a.as_ref() == b.as_ref()));
 
     unsafe {
-        std::env::remove_var("KIRI_TLS_ROOTS");
+        std::env::remove_var("HANGAR_TLS_ROOTS");
         std::env::remove_var("SSL_CERT_FILE");
     }
     let _ = std::fs::remove_file(&file);

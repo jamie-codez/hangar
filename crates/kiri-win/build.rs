@@ -1,13 +1,13 @@
-//! Kiri's icon and version in kiri-win.exe. The icon is for Explorer, Start
+//! Hangar's icon and version in hangar-win.exe. The icon is for Explorer, Start
 //! and a pinned taskbar button (the running window sets its own). The
 //! version is for Explorer's Details and for Windows Installer, which
 //! replaces a file by comparing versions: a file with none it judges by
 //! its dates, and keeps one that looks hand-written, so an upgrade could
-//! leave an old kiri-win.exe behind. Windows builds only.
+//! leave an old hangar-win.exe behind. Windows builds only.
 
 use std::path::Path;
 
-// The Kiri Share build key, as crates/kiri/build.rs compiles it: kiri-win
+// The Hangar Share build key, as crates/kiri/build.rs compiles it: kiri-win
 // carries share.rs too, for the window's Share.
 include!("../kiri/build_share_key.rs");
 
@@ -15,7 +15,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../kiri/build_share_key.rs");
     write_share_build_key();
     // The bundle files' SHA-256s, set by `cargo xtask windows`.
-    println!("cargo:rerun-if-env-changed=KIRI_BUNDLE_SHA256");
+    println!("cargo:rerun-if-env-changed=HANGAR_BUNDLE_SHA256");
     println!("cargo:rerun-if-env-changed=CARGO_PKG_VERSION");
     println!("cargo:rerun-if-changed=../../brand/icon/windows/hangar.ico");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
@@ -42,12 +42,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "Kiri"
-      VALUE "FileDescription", "Kiri"
+      VALUE "CompanyName", "Hangar"
+      VALUE "FileDescription", "Hangar"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "kiri-win"
-      VALUE "OriginalFilename", "kiri-win.exe"
-      VALUE "ProductName", "Kiri"
+      VALUE "OriginalFilename", "hangar-win.exe"
+      VALUE "ProductName", "Hangar"
       VALUE "ProductVersion", "{version}"
     END
   END

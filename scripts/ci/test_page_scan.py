@@ -17,7 +17,7 @@ _spec.loader.exec_module(ps)
 BASE = {
     "crates/kiri/src/ui/index.html": "\n".join([
         "<script>",
-        "const send = (cmd, extra = {}) => window.webkit?.messageHandlers?.kiri?.postMessage(JSON.stringify({ cmd, ...extra }));",
+        "const send = (cmd, extra = {}) => window.webkit?.messageHandlers?.hangar?.postMessage(JSON.stringify({ cmd, ...extra }));",
         'const FEEDBACK_URL = "https://github.com/libracoder/kiri/issues/new";',
         'send("refresh");',
         'send("login", { name: server, value: { username: u, secret: tk.value } });',
@@ -47,7 +47,7 @@ CASES = {
     "dynamic-import": ("import(u).then(run);", "const important = 1;"),
     "window-open": ("window.open(u);", 'send("open", { name: u });'),
     "location": ("location.href = u;", "if (location.hash === '#x') go();"),
-    "post-message": ('parent.postMessage(data, "*");', "window.webkit.messageHandlers.kiri.postMessage(m);"),
+    "post-message": ('parent.postMessage(data, "*");', "window.webkit.messageHandlers.hangar.postMessage(m);"),
     "eval": ("eval(code);", "const evaluated = 1;"),
     "function-ctor": ('const f = new Function("return 1");', "function f() { return 1; }"),
     "timer-string": ('setTimeout("run()", 10);', "setTimeout(run, 10);"),

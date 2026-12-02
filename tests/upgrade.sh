@@ -1,5 +1,5 @@
 #!/bin/bash
-# The update test: what a person has on one version of Kiri must still be
+# The update test: what a person has on one version of Hangar must still be
 # there, byte for byte, and working after the engine is replaced by another
 # version. Run before every release: `populate` on the last release, switch
 # the engine to the release candidate on the same data (as the updater or
@@ -18,7 +18,7 @@
 #   GATE_SWITCHED=0   verify without an engine restart in between (a dry
 #                     run): skips the checks of what comes back by itself.
 #   GATE_BIG_MB=200   size of the large file in the data volume.
-#   GATE_MIRROR=...   where an image comes from when KIRI_TEST_REGISTRY
+#   GATE_MIRROR=...   where an image comes from when HANGAR_TEST_REGISTRY
 #                     (tests/lib/images.sh) fails: default mirror.gcr.io/library.
 #                     Never from Docker Hub, whose hourly limit runs out.
 #
@@ -30,7 +30,7 @@ X=$STATE/expect
 BIG=${GATE_BIG_MB:-200}
 PORT=${GATE_PORT:-18431}
 # shellcheck disable=SC2034 # read by lib/images.sh
-KIRI_REG_FALLBACK=${GATE_MIRROR:-mirror.gcr.io/library}
+HANGAR_REG_FALLBACK=${GATE_MIRROR:-mirror.gcr.io/library}
 # shellcheck source=SCRIPTDIR/lib/images.sh
 . "$(dirname "$0")/lib/images.sh"
 PASS=0; FAIL=0; SKIP=0; FAILED=()
@@ -87,7 +87,7 @@ populate() {
   engine > "$X/populated-by"
   echo "populating on: $(cat "$X/populated-by")"
   section "images"
-  for i in $KIRI_IMAGES_UPGRADE; do
+  for i in $HANGAR_IMAGES_UPGRADE; do
     err=$(get "$i" 2>&1) || bad "pull $i" "$(echo "$err" | tail -2 | cut -c1-200)"
   done
   # The builder's own image, for the build below (its absence is a note there, not a failure).
@@ -96,7 +96,7 @@ populate() {
   head -c 262144 /dev/urandom > "$STATE/build/payload.bin"
   # FROM a registry-qualified alpine: BuildKit asks the registry for a FROM
   # image's metadata even when the engine has it, and plain alpine is Docker Hub.
-  printf 'FROM %s\nRUN adduser -D app && mkdir -p /srv/app\nWORKDIR /srv/app\nCOPY payload.bin .\nRUN echo layer-two > two.txt && ln two.txt two-hard.txt && ln -s two.txt two-sym.txt\nUSER app\nCMD ["sh", "-c", "id -un; pwd; sha256sum payload.bin two-hard.txt; readlink two-sym.txt"]\n' "$KIRI_REG/alpine:3.21" > "$STATE/build/Dockerfile"
+  printf 'FROM %s\nRUN adduser -D app && mkdir -p /srv/app\nWORKDIR /srv/app\nCOPY payload.bin .\nRUN echo layer-two > two.txt && ln two.txt two-hard.txt && ln -s two.txt two-sym.txt\nUSER app\nCMD ["sh", "-c", "id -un; pwd; sha256sum payload.bin two-hard.txt; readlink two-sym.txt"]\n' "$HANGAR_REG/alpine:3.21" > "$STATE/build/Dockerfile"
   if build upg/built:1 "$STATE/build"; then
     $D run --rm --pull never upg/built:1 > "$X/built.out" 2>&1
   else

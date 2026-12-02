@@ -19,9 +19,9 @@ const P = [
   { name: "draft", dir: "/w/draft", files: ["/w/draft/compose.yaml"], readable: true, fresh: true, services: [svc("front", "nginx:alpine")], containers: [] },
 ];
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
-kiri.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: P });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
+hangar.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: P });
 show("compose");
 const $$c = (q) => [...document.querySelectorAll("#content " + q)];
 // What the list shows: a project's row as "project", and under it each row by its key, service or notice.

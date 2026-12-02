@@ -1,4 +1,4 @@
-//! `kiri network`: virtual networks and the devices on them. A network is a
+//! `hangar network`: virtual networks and the devices on them. A network is a
 //! Docker network whose kind is in its labels (nat, bridge, host-only, vlan,
 //! vxlan). A VLAN or VXLAN network also has a link in the guest, which the
 //! daemon makes with netlink. A device is a container from a template: a
@@ -13,13 +13,13 @@ use serde_json::{Value, json};
 use crate::client;
 use crate::machine;
 
-pub(crate) const KIND: &str = "dev.kiri.lab.kind";
-pub(crate) const VLAN: &str = "dev.kiri.lab.vlan";
-pub(crate) const PARENT: &str = "dev.kiri.lab.parent";
-pub(crate) const VNI: &str = "dev.kiri.lab.vni";
-pub(crate) const REMOTE: &str = "dev.kiri.lab.remote";
-pub(crate) const DEVICE: &str = "dev.kiri.lab-device";
-pub(crate) const DHCP_FOR: &str = "dev.kiri.lab.dhcp-for";
+pub(crate) const KIND: &str = "dev.hangar.lab.kind";
+pub(crate) const VLAN: &str = "dev.hangar.lab.vlan";
+pub(crate) const PARENT: &str = "dev.hangar.lab.parent";
+pub(crate) const VNI: &str = "dev.hangar.lab.vni";
+pub(crate) const REMOTE: &str = "dev.hangar.lab.remote";
+pub(crate) const DEVICE: &str = "dev.hangar.lab-device";
+pub(crate) const DHCP_FOR: &str = "dev.hangar.lab.dhcp-for";
 
 /// Images the templates and DHCP run. Both are public: FRRouting publishes
 /// its release images on Quay, and Alpine is on Docker Hub.
@@ -215,7 +215,7 @@ pub(crate) fn create(spec: &NetSpec) -> io::Result<String> {
     if matches!(spec.kind, Kind::Vlan | Kind::Vxlan) {
         let bridge = bridge_of(&spec.name).map_err(rollback)?;
         let link = link_body(spec, &bridge);
-        if let Err(e) = ok(client::request("POST", "/kiri/lab/links", Some(&link))) {
+        if let Err(e) = ok(client::request("POST", "/hangar/lab/links", Some(&link))) {
             return Err(rollback(e));
         }
     }
@@ -266,7 +266,7 @@ pub(crate) fn remove(name: &str) -> io::Result<()> {
     let labels = &net["Labels"];
     let kind = labels[KIND].as_str().unwrap_or("");
     if let Some(link) = link_name(kind, labels) {
-        ok(client::request("DELETE", &format!("/kiri/lab/links/{link}"), None))?;
+        ok(client::request("DELETE", &format!("/hangar/lab/links/{link}"), None))?;
     }
     let _ = client::request("DELETE", &format!("/containers/kiri-dhcp-{name}?force=1&v=1"), None);
     ok(client::request("DELETE", &format!("/networks/{}", urlish(name)), None))?;
@@ -355,7 +355,7 @@ impl Template {
         match self {
             Template::Router => "printf 'zebra=yes\\nbgpd=yes\\nospfd=yes\\nripd=yes\\nstaticd=yes\\n' > /etc/frr/daemons && exec /sbin/tini -- /usr/lib/frr/docker-start".into(),
             Template::Switch => "apk add -q openvswitch && mkdir -p /etc/openvswitch /var/run/openvswitch && ovsdb-tool create /etc/openvswitch/conf.db /usr/share/openvswitch/vswitch.ovsschema && ovsdb-server --remote=punix:/var/run/openvswitch/db.sock --pidfile --detach && ovs-vsctl --no-wait init && ovs-vswitchd --pidfile --detach && ovs-vsctl --may-exist add-br br0 && while :; do for i in $(ls /sys/class/net | grep '^eth'); do ovs-vsctl --may-exist add-port br0 $i; done; sleep 2; done".into(),
-            Template::Firewall => "apk add -q nftables iproute2 && nft add table ip kiri && nft add chain ip kiri forward '{ type filter hook forward priority 0 ; policy accept ; }' && exec sleep infinity".into(),
+            Template::Firewall => "apk add -q nftables iproute2 && nft add table ip hangar && nft add chain ip hangar forward '{ type filter hook forward priority 0 ; policy accept ; }' && exec sleep infinity".into(),
         }
     }
 }
@@ -369,7 +369,7 @@ pub(crate) fn create_device(name: &str, template: Template, networks: &[String])
     let first = networks.first().ok_or_else(|| io::Error::other("a device needs at least one --net"))?;
     let image = machine::parse_machine_image(template.image());
     machine::ensure_machine_image_with(&image, client::request, |_| {})?;
-    let container = format!("kiri-dev-{name}");
+    let container = format!("hangar-dev-{name}");
     let body = json!({"Image": image.full, "Cmd": ["sh", "-c", template.cmd()], "Labels": {(DEVICE): template.label()},
         "HostConfig": {"NetworkMode": first, "CapAdd": ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"], "RestartPolicy": {"Name": "unless-stopped"},
             // A firewall forwards between its interfaces; the engine sets this, as /proc/sys is read-only inside.
@@ -391,7 +391,7 @@ pub(crate) fn devices() -> io::Result<Value> {
         .into_iter()
         .flatten()
         .map(|c| {
-            let name = c["Names"][0].as_str().unwrap_or("").trim_start_matches('/').trim_start_matches("kiri-dev-").to_owned();
+            let name = c["Names"][0].as_str().unwrap_or("").trim_start_matches('/').trim_start_matches("hangar-dev-").to_owned();
             json!({"name": name, "container": c["Id"], "template": c["Labels"][DEVICE], "state": c["State"], "status": c["Status"],
                 "networks": c["NetworkSettings"]["Networks"].as_object().map_or_else(Vec::new, |n| n.keys().cloned().collect::<Vec<_>>())})
         })
@@ -404,12 +404,12 @@ pub(crate) fn remove_device(name: &str) -> io::Result<()> {
     if !valid_name(name) {
         return Err(io::Error::other("a device name is letters, digits and dashes"));
     }
-    ok(client::request("DELETE", &format!("/containers/kiri-dev-{name}?force=1&v=1"), None))?;
+    ok(client::request("DELETE", &format!("/containers/hangar-dev-{name}?force=1&v=1"), None))?;
     Ok(())
 }
 
 fn device_container(name: &str) -> String {
-    format!("kiri-dev-{name}")
+    format!("hangar-dev-{name}")
 }
 
 fn iface_ok(iface: &str) -> bool {
@@ -463,7 +463,7 @@ pub(crate) fn firewall(device: &str, allow: bool, src: &str, dst: &str) -> io::R
             Err(io::Error::other(format!("{v} is not a subnet like 10.0.0.0/24, or any")))
         }
     };
-    let rule = format!("nft add rule ip kiri forward{}{} {}", term("saddr", src)?, term("daddr", dst)?, if allow { "accept" } else { "drop" });
+    let rule = format!("nft add rule ip hangar forward{}{} {}", term("saddr", src)?, term("daddr", dst)?, if allow { "accept" } else { "drop" });
     let (code, out) = client::exec(&device_container(device), &["sh", "-c", &rule])?;
     if code != 0 {
         return Err(io::Error::other(out.trim().to_owned()));
@@ -471,7 +471,7 @@ pub(crate) fn firewall(device: &str, allow: bool, src: &str, dst: &str) -> io::R
     Ok(())
 }
 
-/// `kiri network …`, from the command line. The window uses the same functions.
+/// `hangar network …`, from the command line. The window uses the same functions.
 pub(crate) fn run(args: &[String]) -> io::Result<()> {
     let flag = |f: &str| args.iter().position(|a| a == f).and_then(|i| args.get(i + 1)).cloned();
     let all = |f: &str| args.windows(2).filter(|w| w[0] == f).map(|w| w[1].clone()).collect::<Vec<_>>();
@@ -533,7 +533,7 @@ pub(crate) fn run(args: &[String]) -> io::Result<()> {
     }
 }
 
-pub(crate) const USAGE: &str = "usage: kiri network create NAME [--kind nat|bridge|host-only|vlan|vxlan] [--subnet CIDR] [--gateway IP] [--dhcp A-B]\n                     [--vlan ID --parent eth0] [--vni N --remote IP]\n       kiri network ls | rm NAME | connect NET CONTAINER [--ip IP] | disconnect NET CONTAINER\n       kiri network device add router|switch|firewall NAME --net NET [--net NET]… | device ls | device rm NAME\n       kiri network shape DEVICE eth1 [--delay MS] [--jitter MS] [--loss PCT] [--rate KBIT] | --clear\n       kiri network firewall DEVICE allow|deny [--src CIDR|any] [--dst CIDR|any]";
+pub(crate) const USAGE: &str = "usage: hangar network create NAME [--kind nat|bridge|host-only|vlan|vxlan] [--subnet CIDR] [--gateway IP] [--dhcp A-B]\n                     [--vlan ID --parent eth0] [--vni N --remote IP]\n       hangar network ls | rm NAME | connect NET CONTAINER [--ip IP] | disconnect NET CONTAINER\n       hangar network device add router|switch|firewall NAME --net NET [--net NET]… | device ls | device rm NAME\n       hangar network shape DEVICE eth1 [--delay MS] [--jitter MS] [--loss PCT] [--rate KBIT] | --clear\n       hangar network firewall DEVICE allow|deny [--src CIDR|any] [--dst CIDR|any]";
 
 #[cfg(test)]
 mod tests {

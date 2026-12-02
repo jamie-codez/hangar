@@ -2,15 +2,15 @@
 //! the window, tools run by the person), or a container that was given the
 //! engine's socket (`-v /var/run/docker.sock:/var/run/docker.sock`).
 //!
-//! What this stops: a container changing Kiri's settings through the
+//! What this stops: a container changing Hangar's settings through the
 //! engine's API. Docker's API has nothing that changes the engine's own
-//! settings, and Kiri's own endpoints that change something (its settings,
+//! settings, and Hangar's own endpoints that change something (its settings,
 //! Stop, Sleep, ports, USB, the builder's limits) refuse a container's
 //! connection (api.rs, `CONTAINER_MAY`).
 //!
 //! What it doesn't, as with Docker:
 //! - A container you give writable host folders (`-v $HOME:/m`) can change
-//!   your files there, Kiri's settings among them.
+//!   your files there, Hangar's settings among them.
 //! - A container that may create containers with `--privileged`,
 //!   `--pid=host`, `SYS_ADMIN`, `--device` or a mount of the host's root
 //!   is as good as root on this machine.
@@ -32,7 +32,7 @@ pub enum Caller {
     Host,
     /// A container, through the VM's relay or its own socket.
     Container,
-    /// Another WSL 2 distro, on `/mnt/wsl/kiri/sockets/<distro>/docker.sock`.
+    /// Another WSL 2 distro, on `/mnt/wsl/hangar/sockets/<distro>/docker.sock`.
     Wsl(String),
 }
 
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn the_container_socket_sits_beside_the_daemons() {
-        assert_eq!(container_socket(Path::new("/home/me/.kiri/run/docker.sock")), Path::new("/home/me/.kiri/run/docker.container.sock"));
-        assert_eq!(container_socket(Path::new("/run/kiri/engine")), Path::new("/run/kiri/engine.container.sock"));
+        assert_eq!(container_socket(Path::new("/home/me/.hangar/run/docker.sock")), Path::new("/home/me/.hangar/run/docker.container.sock"));
+        assert_eq!(container_socket(Path::new("/run/hangar/engine")), Path::new("/run/hangar/engine.container.sock"));
     }
 }

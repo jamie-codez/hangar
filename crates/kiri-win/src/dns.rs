@@ -1,5 +1,5 @@
-//! `<name>.kiri.local` on Windows, as /etc/resolver/kiri.local is on the
-//! Mac: a name-resolution policy (NRPT) rule sends `.kiri.local` lookups to
+//! `<name>.hangar.local` on Windows, as /etc/resolver/hangar.local is on the
+//! Mac: a name-resolution policy (NRPT) rule sends `.hangar.local` lookups to
 //! this small DNS server on 127.0.0.1:53, which answers 127.0.0.1, where
 //! the daemon's router sorts requests out by name. Adding or removing the
 //! rule is the only step that needs an administrator; Windows asks once.
@@ -8,12 +8,12 @@ use std::io;
 use std::net::UdpSocket;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const SUFFIX: &str = "kiri.local";
+const SUFFIX: &str = "hangar.local";
 /// Where Windows keeps local NRPT rules.
 const RULES: &str = r"HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig";
 
 /// Whether the answerer holds 127.0.0.1:53. Without it the NRPT rule sends
-/// `.kiri.local` lookups to nobody, so Domains reads as off.
+/// `.hangar.local` lookups to nobody, so Domains reads as off.
 static SERVING: AtomicBool = AtomicBool::new(false);
 
 pub fn serving() -> bool {
@@ -77,7 +77,7 @@ fn bind_exclusive() -> io::Result<UdpSocket> {
     }
 }
 
-/// The reply to one query: 127.0.0.1 for an A record under kiri.local, no
+/// The reply to one query: 127.0.0.1 for an A record under hangar.local, no
 /// records for its other types, and REFUSED for any other name.
 fn answer(q: &[u8]) -> Option<Vec<u8>> {
     if q.len() < 12 || q[2] & 0x80 != 0 || u16::from_be_bytes([q[4], q[5]]) != 1 {
@@ -117,7 +117,7 @@ fn answer(q: &[u8]) -> Option<Vec<u8>> {
     Some(r)
 }
 
-/// Whether Windows sends `.kiri.local` lookups here.
+/// Whether Windows sends `.hangar.local` lookups here.
 pub fn installed() -> bool {
     let mut cmd = crate::win::tool("reg");
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
@@ -129,14 +129,14 @@ pub fn installed() -> bool {
 
 /// Adds (or removes) the rule, through an elevated PowerShell: Windows asks
 /// for an administrator's approval. A refusal is an error whose message
-/// says "canceled". The PowerShell runs kiri-admin.ps1 -Dns (contrib/windows,
+/// says "canceled". The PowerShell runs hangar-admin.ps1 -Dns (contrib/windows,
 /// installed beside this exe and checked against this build's SHA-256), with
 /// the suffix and -Off as arguments. A script file, not one built here and
 /// run with -EncodedCommand: an elevated, hidden PowerShell fed an encoded
 /// script is what malware droppers do, and Defender quarantined a
-/// kiri-win.exe that carried it (Trojan:Win32/Bearfoos.A!ml).
+/// hangar-win.exe that carried it (Trojan:Win32/Bearfoos.A!ml).
 pub fn install(on: bool) -> io::Result<()> {
-    let script = crate::setup::verified("kiri-admin.ps1")?;
+    let script = crate::setup::verified("hangar-admin.ps1")?;
     let mut args = vec!["-Dns", "-Suffix", SUFFIX];
     if !on {
         args.push("-Off");
@@ -169,10 +169,10 @@ mod tests {
         assert_eq!(&r[0..2], &[0x12, 0x34]);
         assert_eq!(r[3] & 0x0f, 0);
         assert_eq!(&r[r.len() - 4..], &[127, 0, 0, 1]);
-        let aaaa = super::answer(&query("web.kiri.local", 28)).unwrap();
+        let aaaa = super::answer(&query("web.hangar.local", 28)).unwrap();
         assert_eq!(u16::from_be_bytes([aaaa[6], aaaa[7]]), 0);
         let other = super::answer(&query("example.com", 1)).unwrap();
         assert_eq!(other[3] & 0x0f, 5);
-        assert!(super::answer(&query("evil.kiri.local.example.com", 1)).unwrap()[3] & 0x0f == 5);
+        assert!(super::answer(&query("evil.hangar.local.example.com", 1)).unwrap()[3] & 0x0f == 5);
     }
 }

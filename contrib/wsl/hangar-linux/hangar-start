@@ -1,13 +1,13 @@
 #!/bin/sh
-# Starts Kiri's engine: when WSL boots the distro (wsl.conf), after setup,
-# when kiri-win starts, and when `kiri bridge` finds no daemon on its socket.
+# Starts Hangar's engine: when WSL boots the distro (wsl.conf), after setup,
+# when kiri-win starts, and when `hangar bridge` finds no daemon on its socket.
 # The daemon serves its unix socket; kiri-win carries the Windows docker CLI
-# to it over `kiri bridge`. `--restart` (kiri-win's Restart engine) stops the
+# to it over `hangar bridge`. `--restart` (kiri-win's Restart engine) stops the
 # daemon first. Exit 0: it runs; 1: no socket in time (it may still come
 # up), or the old one did not stop; 2: it exited as it started.
-export HOME=/var/lib/kiri-daemon
+export HOME=/var/lib/hangar-daemon
 sock=$HOME/.kiri/run/docker.sock
-mounts=${KIRI_PROC_MOUNTS:-/proc/mounts}
+mounts=${HANGAR_PROC_MOUNTS:-/proc/mounts}
 ro_state=$(awk '
   BEGIN { l1 = 0; l2 = 0; k1 = 0; k2 = 0 }
   function covers(mp, t) { return mp == "/" || t == mp || index(t, mp "/") == 1 }
@@ -22,7 +22,7 @@ ro_state=$(awk '
   NF >= 4 {
     mp = $2; if (length(mp) > 1) sub("[/]+$", "", mp)
     if (covers(mp, "/") && length(mp) >= l1) { l1 = length(mp); k1 = ro($4) }
-    if (covers(mp, "/var/lib/kiri") && length(mp) >= l2) { l2 = length(mp); k2 = ro($4) }
+    if (covers(mp, "/var/lib/hangar") && length(mp) >= l2) { l2 = length(mp); k2 = ro($4) }
   }
   END {
     if (k1 == 2 || k2 == 2) print "was remounted read-only by Linux (emergency_ro)"
@@ -30,7 +30,7 @@ ro_state=$(awk '
   }
 ' "$mounts" 2>/dev/null)
 if [ -n "$ro_state" ]; then
-  echo "Kiri's WSL2 disk (ext4.vhdx) $ro_state after an unclean shutdown or filesystem error. To recover: 1) run 'wsl --shutdown' in PowerShell; 2) attach the disk bare with 'wsl --mount <path>/ext4.vhdx --vhd --bare' (default %LOCALAPPDATA%/Kiri/wsl/kiri/ext4.vhdx); 3) from another Linux distro in WSL, find the device with 'lsblk' and run 'sudo e2fsck -f -y -D /dev/<disk>', then 'wsl --unmount'; or move/recreate storage in Settings -> Storage." >&2
+  echo "Hangar's WSL2 disk (ext4.vhdx) $ro_state after an unclean shutdown or filesystem error. To recover: 1) run 'wsl --shutdown' in PowerShell; 2) attach the disk bare with 'wsl --mount <path>/ext4.vhdx --vhd --bare' (default %LOCALAPPDATA%/Hangar/wsl/kiri/ext4.vhdx); 3) from another Linux distro in WSL, find the device with 'lsblk' and run 'sudo e2fsck -f -y -D /dev/<disk>', then 'wsl --unmount'; or move/recreate storage in Settings -> Storage." >&2
   exit 2
 fi
 mkdir -p "$HOME" /var/log
@@ -38,31 +38,31 @@ mkdir -p "$HOME" /var/log
 # `-v` bind mounts before the daemon starts and restores valid files (#938).
 [ -d /etc/localtime ] && [ ! -L /etc/localtime ] && rmdir /etc/localtime 2>/dev/null || true
 [ -d /etc/timezone ] && [ ! -L /etc/timezone ] && rmdir /etc/timezone 2>/dev/null || true
-# One at a time: the boot command, the bridge, kiri-win and `kiri`
+# One at a time: the boot command, the bridge, kiri-win and `hangar`
 # (crates/kiri/src/wsl.rs) can each start it at once, and two would each
 # remove the socket and start a daemon. busybox flock has no time limit of
-# its own: -n, tried for 25 s. A plain kiri-start holds it at most 20 s, so
+# its own: -n, tried for 25 s. A plain hangar-start holds it at most 20 s, so
 # one waiting behind it gets it, and finds the daemon it started; the
 # bridge gives a start 25 s, enough for that. One that waits on a
 # --restart gives up, and the restart starts the daemon.
-exec 9>"$HOME/.kiri-start.lock"
+exec 9>"$HOME/.hangar-start.lock"
 i=0
 until flock -n 9; do
-  [ "$i" -ge 250 ] && { echo "another kiri-start has not finished in 25 s" >&2; exit 1; }
+  [ "$i" -ge 250 ] && { echo "another hangar-start has not finished in 25 s" >&2; exit 1; }
   sleep 0.1
   i=$((i + 1))
 done
-running() { pgrep -f '/usr/local/bin/kiri daemon' >/dev/null 2>&1; }
+running() { pgrep -f '/usr/local/bin/hangar daemon' >/dev/null 2>&1; }
 # On SIGTERM the daemon removes its socket, then stops its containers
 # (seconds; ~10 s for one that ignores SIGTERM, up to 120 s for one with a
 # long --stop-timeout: SHUTDOWN_WAIT_CAP, then 2 s after SIGKILL), powers
 # off its VM (up to 10 s), then exits: about 132 s at most. --restart waits
 # 140 s for that.
 if [ "${1:-}" = --restart ] && running; then
-  pkill -f '/usr/local/bin/kiri daemon'
+  pkill -f '/usr/local/bin/hangar daemon'
   i=0
   while running; do
-    [ "$i" -ge 1400 ] && { echo "the kiri daemon did not stop in 140 s; see /var/log/kiri.log" >&2; exit 1; }
+    [ "$i" -ge 1400 ] && { echo "the hangar daemon did not stop in 140 s; see /var/log/kiri.log" >&2; exit 1; }
     sleep 0.1
     i=$((i + 1))
   done
@@ -72,24 +72,24 @@ fi
 i=0
 while running; do
   [ -S "$sock" ] && exit 0
-  [ "$i" -ge 150 ] && { echo "a kiri daemon runs without its socket for 15 s; see /var/log/kiri.log" >&2; exit 1; }
+  [ "$i" -ge 150 ] && { echo "a hangar daemon runs without its socket for 15 s; see /var/log/kiri.log" >&2; exit 1; }
   sleep 0.1
   i=$((i + 1))
 done
 rm -f "$sock"
 # The daemon does not keep the lock (fd 9).
-nohup /usr/local/bin/kiri daemon >>/var/log/kiri.log 2>&1 9>&- &
+nohup /usr/local/bin/hangar daemon >>/var/log/kiri.log 2>&1 9>&- &
 pid=$!
 i=0
 while [ "$i" -lt 50 ]; do
   # Exit 2: it cannot start, and kiri-win need not wait for it. Checked
   # before the socket so a daemon that binds its socket and exits is not
   # treated as running.
-  kill -0 "$pid" 2>/dev/null || { rm -f "$sock"; echo "kiri daemon exited as it started; see /var/log/kiri.log" >&2; exit 2; }
+  kill -0 "$pid" 2>/dev/null || { rm -f "$sock"; echo "hangar daemon exited as it started; see /var/log/kiri.log" >&2; exit 2; }
   [ -S "$sock" ] && exit 0
   sleep 0.1
   i=$((i + 1))
 done
 # Exit 1: it may still come up (a slow disk).
-echo "kiri daemon did not create its socket in 5 s; see /var/log/kiri.log" >&2
+echo "hangar daemon did not create its socket in 5 s; see /var/log/kiri.log" >&2
 exit 1

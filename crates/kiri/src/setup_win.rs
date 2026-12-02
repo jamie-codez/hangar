@@ -1,7 +1,7 @@
-//! `kiri setup` on Windows: ensures `%USERPROFILE%\.docker\config.json` has
-//! Kiri's `cli-plugins` folder (`docker compose`, `docker buildx`), writes the
-//! `kiri` Docker context (`npipe:////./pipe/kiri`), and sets `currentContext`
-//! to `kiri` when `--use` is given or when `currentContext` is empty or points
+//! `hangar setup` on Windows: ensures `%USERPROFILE%\.docker\config.json` has
+//! Hangar's `cli-plugins` folder (`docker compose`, `docker buildx`), writes the
+//! `hangar` Docker context (`npipe:////./pipe/hangar`), and sets `currentContext`
+//! to `hangar` when `--use` is given or when `currentContext` is empty or points
 //! at a removed engine such as `desktop-linux` after uninstalling Docker
 //! Desktop (#984).
 
@@ -14,14 +14,14 @@ use crate::dockerctx::{
     WindowsRepair, WindowsRepairOpts, find_windows_cli_plugins, repair_windows_config,
 };
 
-const USAGE: &str = "usage: kiri setup [--use]";
+const USAGE: &str = "usage: hangar setup [--use]";
 
 fn npipe_host(pipe: &str) -> String {
     format!("npipe:{}", pipe.replace('\\', "/"))
 }
 
 /// Best-effort background self-heal of `%USERPROFILE%\.docker\config.json` and
-/// Kiri's `kiri` Docker context before invoking `docker.exe --context kiri` on
+/// Hangar's `hangar` Docker context before invoking `docker.exe --context hangar` on
 /// Windows (#984).
 #[cfg(windows)]
 pub fn heal_quietly() {
@@ -79,7 +79,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     #[cfg(windows)]
     let host = npipe_host(&crate::client::pipe());
     #[cfg(not(windows))]
-    let host = "npipe:////./pipe/kiri".to_owned();
+    let host = "npipe:////./pipe/hangar".to_owned();
 
     let mut out = Vec::new();
     run_in(
@@ -96,14 +96,14 @@ pub fn run(args: &[String]) -> io::Result<()> {
     if crate::client::alive() {
         match crate::builds::builder() {
             Ok(true) => match crate::buildwith::places().map(|p| p.saved()) {
-                Ok(Some(crate::buildwith::With::Kiri)) => {
+                Ok(Some(crate::buildwith::With::Hangar)) => {
                     println!(
                         "docker build uses BuildKit in Hangar (builder `{}`)",
                         crate::builds::BUILDER
                     );
                 }
                 _ => println!(
-                    "docker build follows docker's context, and builds on Hangar when docker uses Hangar (`kiri build-with kiri` sends every build to Hangar)"
+                    "docker build follows docker's context, and builds on Hangar when docker uses Hangar (`hangar build-with hangar` sends every build to Hangar)"
                 ),
             },
             Ok(false) => {}
@@ -187,15 +187,15 @@ mod tests {
     fn repairs_wiped_docker_config_and_dangling_desktop_linux_context() {
         let root = scratch("repair");
         let docker = root.join(".docker");
-        let plugins = root.join("Kiri/bin/cli-plugins");
+        let plugins = root.join("Hangar/bin/cli-plugins");
         std::fs::create_dir_all(&plugins).unwrap();
 
-        // 1. Fresh / wiped config.json after Docker Desktop uninstall: creates `kiri` context,
-        //    registers cliPluginsExtraDirs, and sets currentContext = "kiri".
+        // 1. Fresh / wiped config.json after Docker Desktop uninstall: creates `hangar` context,
+        //    registers cliPluginsExtraDirs, and sets currentContext = "hangar".
         let mut out = Vec::new();
         let r = run_in(
             &docker,
-            "npipe:////./pipe/kiri",
+            "npipe:////./pipe/hangar",
             Some(&plugins),
             false,
             false,
@@ -211,16 +211,16 @@ mod tests {
             }
         );
         let cfg = read_json(&docker.join("config.json")).unwrap();
-        assert_eq!(cfg["currentContext"], "kiri");
+        assert_eq!(cfg["currentContext"], "hangar");
         assert_eq!(
             cfg["cliPluginsExtraDirs"],
             json!([plugins.to_string_lossy()])
         );
-        let meta = read_json(&context_meta(&docker, "kiri").join("meta.json")).unwrap();
-        assert_eq!(meta["Endpoints"]["docker"]["Host"], "npipe:////./pipe/kiri");
+        let meta = read_json(&context_meta(&docker, "hangar").join("meta.json")).unwrap();
+        assert_eq!(meta["Endpoints"]["docker"]["Host"], "npipe:////./pipe/hangar");
         let printed = String::from_utf8(out).unwrap();
         assert!(
-            printed.contains("docker context `kiri` → npipe:////./pipe/kiri"),
+            printed.contains("docker context `hangar` → npipe:////./pipe/hangar"),
             "{printed}"
         );
         assert!(
@@ -249,7 +249,7 @@ mod tests {
         let mut out = Vec::new();
         let r = run_in(
             &docker,
-            "npipe:////./pipe/kiri",
+            "npipe:////./pipe/hangar",
             Some(&plugins),
             false,
             true,
@@ -266,11 +266,11 @@ mod tests {
         );
 
         // Docker Desktop uninstalled (`desktop_installed = false`), leaving stale `desktop-linux`:
-        // `kiri setup` heals `currentContext` to `kiri` automatically!
+        // `hangar setup` heals `currentContext` to `hangar` automatically!
         let mut out = Vec::new();
         let r = run_in(
             &docker,
-            "npipe:////./pipe/kiri",
+            "npipe:////./pipe/hangar",
             Some(&plugins),
             false,
             false,
@@ -280,10 +280,10 @@ mod tests {
         assert!(r.current_context_set);
         assert_eq!(
             read_json(&docker.join("config.json")).unwrap()["currentContext"],
-            "kiri"
+            "hangar"
         );
 
-        // With Docker Desktop installed and `--use`: explicitly switches to `kiri`.
+        // With Docker Desktop installed and `--use`: explicitly switches to `hangar`.
         write_json(
             &docker.join("config.json"),
             &json!({"currentContext": "desktop-linux"}),
@@ -292,7 +292,7 @@ mod tests {
         let mut out = Vec::new();
         let r = run_in(
             &docker,
-            "npipe:////./pipe/kiri",
+            "npipe:////./pipe/hangar",
             Some(&plugins),
             true,
             true,
@@ -302,7 +302,7 @@ mod tests {
         assert!(r.current_context_set);
         assert_eq!(
             read_json(&docker.join("config.json")).unwrap()["currentContext"],
-            "kiri"
+            "hangar"
         );
 
         let _ = std::fs::remove_dir_all(&root);

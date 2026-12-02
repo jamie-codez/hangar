@@ -8,12 +8,12 @@ use std::sync::OnceLock;
 
 use super::engine::Error;
 
-/// Shared `/mnt/wsl/kiri` directory across all WSL 2 distros.
-pub const WSL_KIRI_DIR: &str = "/mnt/wsl/kiri";
+/// Shared `/mnt/wsl/hangar` directory across all WSL 2 distros.
+pub const WSL_KIRI_DIR: &str = "/mnt/wsl/hangar";
 
-/// Active WSL integration base directory (`KIRI_WSL_DIR` override or `/mnt/wsl/kiri`).
+/// Active WSL integration base directory (`HANGAR_WSL_DIR` override or `/mnt/wsl/hangar`).
 pub fn wsl_kiri_dir() -> String {
-    std::env::var("KIRI_WSL_DIR")
+    std::env::var("HANGAR_WSL_DIR")
         .ok()
         .map(|s| s.trim_end_matches('/').to_owned())
         .filter(|s| s.starts_with('/'))
@@ -53,7 +53,7 @@ fn lexical_clean(p: &str) -> String {
     format!("/{}", out.join("/"))
 }
 
-/// Joins `inner` under `root` (`/mnt/wsl/kiri/roots/<distro>`), clamping any
+/// Joins `inner` under `root` (`/mnt/wsl/hangar/roots/<distro>`), clamping any
 /// `..` traversal so the result cannot escape `root`.
 pub fn confine_to_root(root: &str, inner: &str) -> String {
     let root = root.trim_end_matches('/');
@@ -208,7 +208,7 @@ pub fn split(spec: &str, wsl: Option<&Wsl>) -> Result<(String, String, String), 
 }
 
 /// [`split`], translating Linux paths from an integrated WSL distro
-/// (`wsl_distro = Some("<NAME>")`) into `/mnt/wsl/kiri/roots/<NAME>/…`.
+/// (`wsl_distro = Some("<NAME>")`) into `/mnt/wsl/hangar/roots/<NAME>/…`.
 pub fn split_for(spec: &str, wsl: Option<&Wsl>, wsl_distro: Option<&str>) -> Result<(String, String, String), Error> {
     let bad = || Error::BadRequest(format!("invalid volume specification: {spec}"));
     // `c:/app` is the volume `c` at /app, as in moby's Windows parser: a
@@ -235,7 +235,7 @@ pub fn split_for(spec: &str, wsl: Option<&Wsl>, wsl_distro: Option<&str>) -> Res
 /// Translates a bind mount source from an integrated WSL distro `<distro>`:
 /// - `/var/run/docker.sock` (and engine socket aliases) stays the engine socket
 /// - `/mnt/c/proj` (under the Windows automount root) stays `/mnt/c/proj`
-/// - `/home/alice/app` becomes `/mnt/wsl/kiri/roots/<distro>/home/alice/app`
+/// - `/home/alice/app` becomes `/mnt/wsl/hangar/roots/<distro>/home/alice/app`
 /// - `..` traversal is confined so it can never escape `<distro>`'s root
 pub fn distro_source(src: &str, distro: &str, wsl: Option<&Wsl>) -> Result<String, Error> {
     if !valid_distro_name(distro) {
@@ -404,7 +404,7 @@ pub fn source_with_roots(src: &str, wsl: &Wsl, distro_root: impl Fn(&str) -> Opt
     if !src.contains('\\') && host != "." && host != "?" && !host.is_empty() && !path.is_empty() {
         return Ok(clean(&format!("/{rest}")));
     }
-    Err(bad("Kiri's WSL can reach the Windows drives (C:\\…) and its own files, not network shares or devices"))
+    Err(bad("Hangar's WSL can reach the Windows drives (C:\\…) and its own files, not network shares or devices"))
 }
 
 /// A path on drive `letter`, under WSL's automount root. `..` stops at the
@@ -469,7 +469,7 @@ const VM_ENGINE_SOCK: &str = "/run/host-services/docker.sock";
 
 /// The paths clients mean as "the engine" when they mount it into a
 /// container: Docker's own, and on the Mac the socket the client was given
-/// (`DOCKER_HOST=unix://~/.kiri/run/docker.sock`, which Testcontainers
+/// (`DOCKER_HOST=unix://~/.hangar/run/docker.sock`, which Testcontainers
 /// mounts into Ryuk).
 const ENGINE_SOCKS: &[&str] = &["/var/run/docker.sock", "/run/docker.sock", "/private/var/run/docker.sock"];
 
@@ -508,7 +508,7 @@ pub fn real(p: &str) -> Option<Real> {
 pub fn engine_socket(src: &str) -> Option<String> {
     let own = super::socket_path().ok()?;
     let own = own.to_string_lossy();
-    let alias = if std::env::var_os("KIRI_SOCKET").is_none() {
+    let alias = if std::env::var_os("HANGAR_SOCKET").is_none() {
         super::home_socket_path().ok().filter(|p| p.as_os_str() != own.as_ref())
     } else {
         None
@@ -626,7 +626,7 @@ mod tests {
     #[test]
     fn a_missing_bind_source_is_made_0755_whatever_the_umask() {
         use std::os::unix::fs::PermissionsExt;
-        const CHILD: &str = "KIRI_TEST_BIND_SOURCE_DIR";
+        const CHILD: &str = "HANGAR_TEST_BIND_SOURCE_DIR";
         let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o7777;
         if let Some(base) = std::env::var_os(CHILD) {
             let base = Path::new(&base);
@@ -677,7 +677,7 @@ mod tests {
     }
 
     fn wsl() -> Wsl {
-        Wsl { root: "/mnt/".into(), distro: Some("kiri".into()) }
+        Wsl { root: "/mnt/".into(), distro: Some("hangar".into()) }
     }
 
     fn ok(spec: &str) -> (String, String, String) {
@@ -715,9 +715,9 @@ mod tests {
 
     #[test]
     fn wsl_and_pipe_sources() {
-        assert_eq!(ok(r"\\wsl$\kiri\home\me:/app"), t("/home/me", "/app", ""));
-        assert_eq!(ok(r"\\wsl.localhost\Kiri\home\me\:/app:ro"), t("/home/me", "/app", "ro"));
-        assert_eq!(ok("//wsl.localhost/kiri/srv:/srv"), t("/srv", "/srv", ""));
+        assert_eq!(ok(r"\\wsl$\hangar\home\me:/app"), t("/home/me", "/app", ""));
+        assert_eq!(ok(r"\\wsl.localhost\Hangar\home\me\:/app:ro"), t("/home/me", "/app", "ro"));
+        assert_eq!(ok("//wsl.localhost/hangar/srv:/srv"), t("/srv", "/srv", ""));
         assert_eq!(ok(r"\\.\pipe\docker_engine:/var/run/docker.sock"), t("/var/run/docker.sock", "/var/run/docker.sock", ""));
         assert_eq!(ok("//var/run/docker.sock:/var/run/docker.sock:rw"), t("/var/run/docker.sock", "/var/run/docker.sock", "rw"));
         // Distro unknown: taken as Hangar's own.
@@ -749,14 +749,14 @@ mod tests {
         assert_eq!(automount_root("[Automount]\n  Root=\"/\"  # all drives at /c, /d\n"), "/");
         assert_eq!(split(r"E:\x:/x", Some(&Wsl { root: "/".into(), distro: None })).unwrap().0, "/e/x");
         assert_eq!(automount_root("[automount]\nroot = /win"), "/win/");
-        assert_eq!(automount_root("[boot]\nroot = /nope/\ncommand = kiri daemon\n"), "/mnt/");
+        assert_eq!(automount_root("[boot]\nroot = /nope/\ncommand = hangar daemon\n"), "/mnt/");
         assert_eq!(automount_root(""), "/mnt/");
         assert_eq!(automount_root("[automount]\nroot = relative\n"), "/mnt/");
     }
 
     #[test]
     fn distro_from_wslpath() {
-        assert_eq!(distro_of(r"\\wsl.localhost\kiri\"), Some("kiri".into()));
+        assert_eq!(distro_of(r"\\wsl.localhost\hangar\"), Some("hangar".into()));
         assert_eq!(distro_of(r"\\wsl$\Ubuntu-24.04\"), Some("Ubuntu-24.04".into()));
         assert_eq!(distro_of(r"C:\"), None);
     }
@@ -795,14 +795,14 @@ mod tests {
         let itself = fake(&[], &[]);
         #[cfg(target_os = "macos")]
         {
-            let own = "/Users/me/.kiri/run/docker.sock";
-            for s in ["/var/run/docker.sock", "/private/var/run/docker.sock", "/run/docker.sock", own, "/Users/me/.kiri/run//docker.sock"] {
+            let own = "/Users/me/.hangar/run/docker.sock";
+            for s in ["/var/run/docker.sock", "/private/var/run/docker.sock", "/run/docker.sock", own, "/Users/me/.hangar/run//docker.sock"] {
                 assert_eq!(engine_socket_for(s, own, &itself).as_deref(), Some(VM_ENGINE_SOCK), "{s}");
             }
             assert_eq!(engine_socket_for("/Users/me/.orbstack/run/docker.sock", own, none), None);
             // A socket path given with a doubled slash is the same socket.
-            assert_eq!(engine_socket_for(own, "/Users/me/.kiri/run//docker.sock", none).as_deref(), Some(VM_ENGINE_SOCK));
-            // A link to Kiri's socket, and /var as the Mac spells it.
+            assert_eq!(engine_socket_for(own, "/Users/me/.hangar/run//docker.sock", none).as_deref(), Some(VM_ENGINE_SOCK));
+            // A link to Hangar's socket, and /var as the Mac spells it.
             let to_real = [("/tmp/s.sock", "/private/tmp/real.sock"), (own, "/private/tmp/real.sock")];
             let linked = fake(&to_real, &[]);
             assert_eq!(engine_socket_for("/tmp/s.sock", own, &linked).as_deref(), Some(VM_ENGINE_SOCK));
@@ -811,33 +811,33 @@ mod tests {
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let own = "/run/kiri/docker.sock";
-            let given = Some("/run/kiri/docker.container.sock");
+            let own = "/run/hangar/docker.sock";
+            let given = Some("/run/hangar/docker.container.sock");
             let missing = fake(&[("/var/run/docker.sock", "-"), ("/run/docker.sock", "-")], &[]);
-            // Kiri's socket, by its own path, a missing Docker path, or a link
+            // Hangar's socket, by its own path, a missing Docker path, or a link
             // to it: containers are given their own socket, never the daemon's.
             assert_eq!(engine_socket_for("/var/run/docker.sock", own, &missing).as_deref(), given);
             assert_eq!(engine_socket_for("/run/docker.sock", own, &missing).as_deref(), given);
             assert_eq!(engine_socket_for(own, own, &itself).as_deref(), given);
-            let doubled = [("/run/kiri//docker.sock", own)];
-            assert_eq!(engine_socket_for("/run/kiri//docker.sock", own, fake(&doubled, &[])).as_deref(), given);
+            let doubled = [("/run/hangar//docker.sock", own)];
+            assert_eq!(engine_socket_for("/run/hangar//docker.sock", own, fake(&doubled, &[])).as_deref(), given);
             let to_own = [("/var/run/docker.sock", own)];
             let link = fake(&to_own, &[]);
             assert_eq!(engine_socket_for("/var/run/docker.sock", own, &link).as_deref(), given);
             // Docker's own socket: mounted as it is.
             assert_eq!(engine_socket_for("/var/run/docker.sock", own, &itself), None);
-            // A hard link to Kiri's socket: another path, the same file.
+            // A hard link to Hangar's socket: another path, the same file.
             let ids = [("/tmp/hard.sock", 42), (own, 42)];
             let hard = fake(&[], &ids);
             assert_eq!(engine_socket_for("/tmp/hard.sock", own, &hard).as_deref(), given);
             // The path as given is what is followed, before any tidying:
-            // here only that spelling leads to Kiri's socket.
+            // here only that spelling leads to Hangar's socket.
             let spelled = [("/tmp/l//../kiri/docker.sock", own)];
             let raw = fake(&spelled, &[]);
             let raw = |p: &str| if p == "/tmp/l//../kiri/docker.sock" || p == own { raw(p) } else { None };
             assert_eq!(engine_socket_for("/tmp/l//../kiri/docker.sock", own, raw).as_deref(), given);
-            // Compatibility home socket alias alongside /run/kiri/docker.sock also maps to the container socket.
-            let home_alias = "/root/.kiri/run/docker.sock";
+            // Compatibility home socket alias alongside /run/hangar/docker.sock also maps to the container socket.
+            let home_alias = "/root/.hangar/run/docker.sock";
             assert_eq!(engine_socket_with_alias(home_alias, own, Some(home_alias), &itself).as_deref(), given);
         }
         assert_eq!(engine_socket_for("/srv/app.sock", "/x/docker.sock", none), None);
@@ -862,11 +862,11 @@ mod tests {
         let w = wsl();
         assert_eq!(
             split_for("/home/me/app:/app", Some(&w), Some("Ubuntu")).unwrap(),
-            t("/mnt/wsl/kiri/roots/Ubuntu/home/me/app", "/app", "")
+            t("/mnt/wsl/hangar/roots/Ubuntu/home/me/app", "/app", "")
         );
         assert_eq!(
             split_for("/home/me/app:/app:ro", None, Some("Ubuntu")).unwrap(),
-            t("/mnt/wsl/kiri/roots/Ubuntu/home/me/app", "/app", "ro")
+            t("/mnt/wsl/hangar/roots/Ubuntu/home/me/app", "/app", "ro")
         );
         assert_eq!(
             split_for("/mnt/c/proj:/app", Some(&w), Some("Ubuntu")).unwrap(),
@@ -886,32 +886,32 @@ mod tests {
         );
         // `..` traversal confinement: cannot escape `<NAME>`'s root.
         for traversal in [
-            "/mnt/wsl/kiri/roots/Ubuntu/../../etc",
-            "/mnt/wsl/kiri/roots/Ubuntu/../../../../etc",
+            "/mnt/wsl/hangar/roots/Ubuntu/../../etc",
+            "/mnt/wsl/hangar/roots/Ubuntu/../../../../etc",
             "/../../etc",
             "/home/me/../../../etc",
             "/mnt/c/../../etc",
         ] {
             assert_eq!(
                 distro_source(traversal, "Ubuntu", Some(&w)).unwrap(),
-                "/mnt/wsl/kiri/roots/Ubuntu/etc",
+                "/mnt/wsl/hangar/roots/Ubuntu/etc",
                 "{traversal}"
             );
         }
-        // Mounting another distro's root or Kiri's internal WSL dir is refused.
-        assert!(distro_source("/mnt/wsl/kiri/roots/Debian/etc", "Ubuntu", Some(&w)).is_err());
-        assert!(distro_source("/mnt/wsl/kiri/sockets/Ubuntu", "Ubuntu", Some(&w)).is_err());
+        // Mounting another distro's root or Hangar's internal WSL dir is refused.
+        assert!(distro_source("/mnt/wsl/hangar/roots/Debian/etc", "Ubuntu", Some(&w)).is_err());
+        assert!(distro_source("/mnt/wsl/hangar/sockets/Ubuntu", "Ubuntu", Some(&w)).is_err());
         assert!(distro_source("/home/me", "../evil", Some(&w)).is_err());
 
         // From Windows: `\\wsl.localhost\<NAME>\...` is allowed when `<NAME>`'s root is mounted.
-        let with_ubuntu = |d: &str| d.eq_ignore_ascii_case("Ubuntu").then(|| "/mnt/wsl/kiri/roots/Ubuntu".to_owned());
+        let with_ubuntu = |d: &str| d.eq_ignore_ascii_case("Ubuntu").then(|| "/mnt/wsl/hangar/roots/Ubuntu".to_owned());
         assert_eq!(
             source_with_roots(r"\\wsl.localhost\Ubuntu\home\alice\app", &w, with_ubuntu).unwrap(),
-            "/mnt/wsl/kiri/roots/Ubuntu/home/alice/app"
+            "/mnt/wsl/hangar/roots/Ubuntu/home/alice/app"
         );
         assert_eq!(
             source_with_roots(r"\\wsl$\ubuntu\home\alice\..\..\etc", &w, with_ubuntu).unwrap(),
-            "/mnt/wsl/kiri/roots/Ubuntu/etc"
+            "/mnt/wsl/hangar/roots/Ubuntu/etc"
         );
         assert!(source_with_roots(r"\\wsl.localhost\Debian\home\alice", &w, with_ubuntu).is_err());
     }

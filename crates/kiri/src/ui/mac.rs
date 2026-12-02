@@ -1,6 +1,6 @@
 //! The Mac window: AppKit and the system WebKit, driven directly through
 //! objc2. The page talks to `super::handle` through
-//! `webkit.messageHandlers.kiri`.
+//! `webkit.messageHandlers.hangar`.
 
 use std::cell::RefCell;
 use std::io;
@@ -45,7 +45,7 @@ thread_local! {
 /// `autostart` boots the VM as soon as the page has loaded; `view` picks the
 /// sidebar section to open on.
 pub fn run(autostart: bool, view: Option<String>) -> io::Result<()> {
-    let mtm = MainThreadMarker::new().ok_or_else(|| io::Error::other("kiri ui must run on the main thread"))?;
+    let mtm = MainThreadMarker::new().ok_or_else(|| io::Error::other("hangar ui must run on the main thread"))?;
     // An update Later staged that the last quit didn't install: in now, and
     // the new app opens in this one's place.
     if crate::update::staged().is_some() {
@@ -140,7 +140,7 @@ fn make_webview(mtm: MainThreadMarker, frame: NSRect, tx: Sender<Cmd>, autostart
         let handler = MessageHandler::new(mtm, tx, autostart, view);
         config
             .userContentController()
-            .addScriptMessageHandler_name(ProtocolObject::from_ref(&*handler), &NSString::from_str("kiri"));
+            .addScriptMessageHandler_name(ProtocolObject::from_ref(&*handler), &NSString::from_str("hangar"));
         let webview = WebView::new(mtm, frame, &config);
         webview.setAllowsLinkPreview(false);
         if cfg!(debug_assertions) {
@@ -165,7 +165,7 @@ fn release_page() {
     QUEUED.with(|q| *q.borrow_mut() = None);
     // SAFETY: main thread; the content controller holds the message
     // handler, which goes with the name it was added under.
-    unsafe { webview.configuration().userContentController().removeScriptMessageHandlerForName(&NSString::from_str("kiri")) };
+    unsafe { webview.configuration().userContentController().removeScriptMessageHandlerForName(&NSString::from_str("hangar")) };
     WINDOW.with(|w| {
         if let Some(window) = w.borrow().as_ref() {
             window.setContentView(None);
@@ -248,12 +248,12 @@ fn place_lights(window: &NSWindow) {
     }
 }
 
-/// The brand icon, built in, so the Dock shows Kiri's logo even when the
+/// The brand icon, built in, so the Dock shows Hangar's logo even when the
 /// window is started from a terminal rather than from Hangar.app.
 const ICON_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/hangar-app-icon-512.png");
 
 fn set_dock_icon(app: &NSApplication) {
-    // Kiri Dev always runs from its bundle, whose icon has the DEV band.
+    // Hangar Dev always runs from its bundle, whose icon has the DEV band.
     if crate::flavor::dev() {
         return;
     }
@@ -270,7 +270,7 @@ fn set_dock_icon(app: &NSApplication) {
 
 const MENUBAR_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/hangar-menubar-template@2x.png");
 
-/// Kiri in the menu bar: a template image (macOS tints it for light and dark
+/// Hangar in the menu bar: a template image (macOS tints it for light and dark
 /// menu bars) and a menu the delegate fills each time it opens.
 fn status_item(mtm: MainThreadMarker, delegate: &AppDelegate) {
     // SAFETY: AppKit's status bar API on the main thread; every object is
@@ -295,7 +295,7 @@ fn status_item(mtm: MainThreadMarker, delegate: &AppDelegate) {
     }
 }
 
-/// Settings → Appearance → Theme: Kiri's own macOS appearance, so the
+/// Settings → Appearance → Theme: Hangar's own macOS appearance, so the
 /// window, its title-bar buttons and the page (through
 /// `prefers-color-scheme`) switch together. "system" follows macOS.
 pub(super) fn set_appearance(theme: &str) {
@@ -332,7 +332,7 @@ pub(super) fn set_appearance(theme: &str) {
     });
 }
 
-/// Shows the window (after it was closed or hidden) and brings Kiri forward,
+/// Shows the window (after it was closed or hidden) and brings Hangar forward,
 /// putting the Dock icon back that closing the window took away.
 fn show_window(mtm: MainThreadMarker) {
     NSApplication::sharedApplication(mtm).setActivationPolicy(NSApplicationActivationPolicy::Regular);
@@ -648,7 +648,7 @@ define_class!(
     unsafe impl NSObjectProtocol for WebView {}
 
     impl WebView {
-        /// Kiri renders its own app editing menu (`#app-ctx` in `index.html`).
+        /// Hangar renders its own app editing menu (`#app-ctx` in `index.html`).
         /// Clearing any AppKit `NSMenu` items WebKit builds guarantees Safari /
         /// browser items (`Search with Google`, `Look Up`, `Translate`,
         /// `Copy Link with Highlight`, `Share…`, `Speech`, `Services`) never
@@ -725,7 +725,7 @@ define_class!(
     unsafe impl NSObjectProtocol for AppDelegate {}
 
     unsafe impl NSApplicationDelegate for AppDelegate {
-        /// Closing the window leaves Kiri in the menu bar only, as the tray
+        /// Closing the window leaves Hangar in the menu bar only, as the tray
         /// does on Windows: the Dock icon goes until the window opens again.
         #[unsafe(method(applicationShouldTerminateAfterLastWindowClosed:))]
         fn should_terminate_after_last_window(&self, app: &NSApplication) -> bool {
@@ -803,7 +803,7 @@ define_class!(
             emit(r#"{"type":"view","view":"settings"}"#.to_owned());
         }
 
-        /// Kiri → Check for Updates…: asks now, and shows the card again
+        /// Hangar → Check for Updates…: asks now, and shows the card again
         /// even for a version that was skipped or snoozed.
         #[unsafe(method(checkForUpdates:))]
         fn check_for_updates(&self, _sender: Option<&AnyObject>) {

@@ -6,9 +6,9 @@ const ok = (cond, what) => out.push(`${cond ? "PASS" : "FAIL"} ${what}`);
 const row = (k) => document.querySelector(`#onb [data-check="${k}"]`);
 const obtn = (sel) => document.querySelector(`#onb ${sel}`);
 
-kiri.on({ type: "onboarding", os: "mac", ready: true, complete: false, skipped: [],
+hangar.on({ type: "onboarding", os: "mac", ready: true, complete: false, skipped: [],
   checks: { context: "ok", commands: "ok", login: "no" },
-  errors: { login: "starting the engine at login: launchctl could not load ~/Library/LaunchAgents/dev.kiri.daemon.plist" } });
+  errors: { login: "starting the engine at login: launchctl could not load ~/Library/LaunchAgents/dev.hangar.daemon.plist" } });
 ok(document.getElementById("onb"), "the checklist shows");
 ok(row("context") && row("commands") && row("login") && !row("access"), "the Mac's steps, not Linux's");
 ok(row("login").textContent.includes("runs from the app for now"), "says the engine runs from the app meanwhile");
@@ -32,15 +32,15 @@ obtn('[data-onb="log"]').click();
 ok(sent.at(-1)?.type === "diagfolder", "Show log opens the logs");
 
 // docker's context failed too: that one can't be skipped.
-kiri.on({ type: "onboarding", os: "mac", ready: false, complete: false, skipped: [],
+hangar.on({ type: "onboarding", os: "mac", ready: false, complete: false, skipped: [],
   checks: { context: "no", commands: "ok", login: "no" },
-  errors: { context: "adding the kiri docker context: ~/.docker: File exists (os error 17)", login: "starting the engine at login: launchctl could not load" } });
+  errors: { context: "adding the hangar docker context: ~/.docker: File exists (os error 17)", login: "starting the engine at login: launchctl could not load" } });
 ok(!obtn('[data-onbskip="context"]'), "docker's context can't be skipped");
 ok(obtn('[data-onbfix="all"]'), "Fix all with two left");
 ok(document.querySelector("#onb .onb-hd").textContent.includes("Some steps didn't work"), "says some steps didn't work");
 
 // Tried again and it worked: Hangar is set up.
-kiri.on({ type: "onboarding", os: "mac", ready: true, complete: true, skipped: [], checks: { context: "ok", commands: "ok", login: "ok" }, errors: {} });
+hangar.on({ type: "onboarding", os: "mac", ready: true, complete: true, skipped: [], checks: { context: "ok", commands: "ok", login: "ok" }, errors: {} });
 ok(!obtn('[data-onb="log"]'), "no Show log once nothing failed");
 ok(obtn('[data-onb="open"]').textContent.includes("Open Hangar"), "Open Hangar when it's all done");
 obtn('[data-onb="open"]').click();

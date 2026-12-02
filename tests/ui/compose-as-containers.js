@@ -25,12 +25,12 @@ const P = [
   { name: "draft", dir: "/w/draft", files: ["/w/draft/compose.yaml"], readable: true, fresh: true, services: [svc("web"), svc("api")], containers: [] },
 ];
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
 const solo = { Id: "solo", Names: ["/solo"], Image: "nginx", State: "running", Status: "Up", Created: now - 50, Ports: [{ IP: "0.0.0.0", PrivatePort: 80, PublicPort: 8081, Type: "tcp" }], Labels: {} };
 // The same containers with no project (and the address Compose's would have): what Containers draws for them.
-const looseOf = (c) => ({ ...c, Labels: { "dev.kiri.domain": `${c.Labels["com.docker.compose.service"]}.${c.Labels["com.docker.compose.project"]}` } });
-kiri.on({ type: "lists", containers: [...ctrs.map(looseOf), solo], images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: P });
+const looseOf = (c) => ({ ...c, Labels: { "dev.hangar.domain": `${c.Labels["com.docker.compose.service"]}.${c.Labels["com.docker.compose.project"]}` } });
+hangar.on({ type: "lists", containers: [...ctrs.map(looseOf), solo], images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: P });
 const click = (el, o = {}) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...o }));
 const $c = (q) => document.querySelector("#content " + q), $$c = (q) => [...document.querySelectorAll("#content " + q)];
 const grp = (p) => $c(`tr.group[data-group="${p}"]`), row = (k) => $c(`tr[data-key="${k}"]`);
@@ -60,7 +60,7 @@ t("Containers: the same containers with no project are loose rows, main's 30px t
   eq($$c("tr.group, tr.member, .tree").length, 0, "no groups");
 });
 const keys = ctrs.map((c) => c.Id), was = Object.fromEntries(keys.map((k) => [k, norm(row(k).outerHTML)])), wasLook = look();
-kiri.on({ type: "lists", containers: [...ctrs, solo], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [...ctrs, solo], images: [], volumes: [], networks: [] });
 show("compose");
 t("every member's row is the loose row of the same container, but for its box, its Remove, its tree line and Show in compose file", () => {
   for (const k of keys) eq(norm(row(k).outerHTML), was[k], k);
@@ -87,7 +87,7 @@ t("a project's containers have no Remove: no trash, none in ⋯, Show in compose
   eq($$c('tr.member [data-c="remove"], tr.member [data-ksettings]').length, 0, "no trash");
   eq(btns(row("b2")), ["Start it to restart it", "Start", "More actions for blog-worker-1"], "Restart, Start, ⋯");
   click(row("b1").querySelector("[data-more]"));
-  eq(menu(), ["Open http://app.blog.kiri.localhost", "Ports…", "Pause", "Show in compose file"], "⋯");
+  eq(menu(), ["Open http://app.blog.hangar.localhost", "Ports…", "Pause", "Show in compose file"], "⋯");
   closeMenu();
 });
 t("replicas: one row each", () => {
@@ -159,7 +159,7 @@ cmp.open = null; render();
 click(row("s4").querySelector("[data-more]"));
 click([...document.querySelectorAll(".menu button")].find((b) => b.textContent === "Show in compose file"));
 t("Show in compose file opens the project's file tab and waits for the file", () => eq([cmp.open, cmp.tab, cmp.jump?.svc], ["shop", "file", "db"], "jump"));
-kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text: "services:\n  api:\n    image: api:dev\n  db:\n    image: postgres:17\n  mailer:\n    image: axllent/mailpit:latest\n", hash: "h1" });
+hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text: "services:\n  api:\n    image: api:dev\n  db:\n    image: postgres:17\n  mailer:\n    image: axllent/mailpit:latest\n", hash: "h1" });
 setTimeout(() => {
   t("…and lands on the service's line once it has", () => {
     const ta = document.getElementById("cmp-ta"), line = ta.value.slice(0, ta.selectionStart).split("\n").length;
@@ -168,8 +168,8 @@ setTimeout(() => {
   cmp.open = null; render();
   for (const r of $$c("tbody tr")) ITEMS.push(`compose row: ${r.className.replace(/\s+/g, " ")} | ${[...r.cells].map((c) => c.className || "-").join(" ")} | ${btns(r).length} buttons`);
   // Outside a project every tile is main's: an Images row's and a Pods row's.
-  kiri.on({ type: "lists", containers: [...ctrs], images: [{ Id: "sha256:1", RepoTags: ["nginx:alpine"], Size: 5e7, Created: now - 9000 }], volumes: [], networks: [] });
-  kiri.on({ type: "k8s", state: "running", ready: true, context: "kiri", services: [],
+  hangar.on({ type: "lists", containers: [...ctrs], images: [{ Id: "sha256:1", RepoTags: ["nginx:alpine"], Size: 5e7, Created: now - 9000 }], volumes: [], networks: [] });
+  hangar.on({ type: "k8s", state: "running", ready: true, context: "hangar", services: [],
     pods: [{ ns: "default", name: "web-1", ip: "10.42.0.9", labels: { app: "web" }, status: "Running", phase: "Running", ready: "1/1", allReady: true, restarts: 0, created: "2026-10-28T00:00:00Z",
       containers: [{ name: "c", image: "nginx", ready: true, restarts: 0, state: "running", ports: [{ containerPort: 80, protocol: "TCP" }] }] }] });
   t("an Images row's tile and a Pods row's tile are main's", () => {

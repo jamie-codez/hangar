@@ -1,11 +1,11 @@
-//! kiri-win: Kiri's Windows side. Serves the Docker API on a named pipe,
-//! `\\.\pipe\kiri`, and carries each connection into WSL2 over one
-//! long-lived `wsl.exe -u root -- kiri bridge`, multiplexed. TCP through
+//! kiri-win: Hangar's Windows side. Serves the Docker API on a named pipe,
+//! `\\.\pipe\hangar`, and carries each connection into WSL2 over one
+//! long-lived `wsl.exe -u root -- hangar bridge`, multiplexed. TCP through
 //! WSL's localhost relay loses half-closes, which `docker run` and
 //! `attach` depend on; the pipe and the bridge keep them. It is also
-//! Kiri's window and tray icon.
+//! Hangar's window and tray icon.
 //!
-//!   kiri-win [--background] [--distro NAME] [--pipe \\.\pipe\kiri] [--socket PATH] [--kiri PATH]
+//!   kiri-win [--background] [--distro NAME] [--pipe \\.\pipe\hangar] [--socket PATH] [--kiri PATH]
 //!
 //! `--background` (from the login shortcut) starts with the tray icon only.
 //! Starting it again while it runs shows the running one's window.
@@ -70,13 +70,13 @@ mod diag;
 #[path = "../../kiri/src/builds.rs"]
 #[allow(dead_code)]
 mod builds;
-// Which builder plain `docker build` uses, Docker's or Kiri's: the Mac's
+// Which builder plain `docker build` uses, Docker's or Hangar's: the Mac's
 // and Linux's own crates/kiri/src/buildwith.rs.
 #[cfg(windows)]
 #[path = "../../kiri/src/buildwith.rs"]
 #[allow(dead_code)]
 mod buildwith;
-// Kiri's program moved or deleted from where it started: the Mac's and
+// Hangar's program moved or deleted from where it started: the Mac's and
 // Linux's own crates/kiri/src/appwatch.rs.
 #[cfg(windows)]
 #[path = "../../kiri/src/appwatch.rs"]
@@ -98,10 +98,10 @@ mod daemon {
 }
 #[cfg(windows)]
 mod wslconfig;
-// Kiri Dev's names (the window on Windows is always Kiri) and Share, the
+// Hangar Dev's names (the window on Windows is always Hangar) and Share, the
 // Mac's own files: crates/kiri/src/flavor.rs and share.rs. Share's roots
 // come from crates/kiri-image/src/roots.rs, mounted here directly as
-// crate::roots — the name share.rs reaches it by in kiri, whose main.rs
+// crate::roots — the name share.rs reaches it by in hangar, whose main.rs
 // aliases kiri_image::roots — so the same file compiles unchanged.
 #[cfg(windows)]
 #[path = "../../kiri/src/flavor.rs"]
@@ -122,7 +122,7 @@ mod update;
 mod wslsync;
 #[cfg(any(windows, test))]
 mod refuse;
-// Opt-in Windows bind-mount watcher (ReadDirectoryChangesW -> /kiri/fs-events):
+// Opt-in Windows bind-mount watcher (ReadDirectoryChangesW -> /hangar/fs-events):
 // path mapping, buffer decoding and coalescing tested on any host.
 #[cfg(any(windows, test))]
 mod watch;
@@ -130,7 +130,7 @@ mod watch;
 // to WSL 2's eth0 IPv4 address): tested on any host.
 #[cfg(any(windows, test))]
 mod ports;
-// Settings → Storage: custom WSL distro location in %LOCALAPPDATA%\Kiri\storage.json.
+// Settings → Storage: custom WSL distro location in %LOCALAPPDATA%\Hangar\storage.json.
 #[cfg(any(windows, test))]
 mod storage;
 
@@ -163,8 +163,8 @@ fn main() -> std::process::ExitCode {
     std::panic::set_hook(Box::new(|info| serve::log(&format!("panic: {info}"))));
     // Load DLLs only from System32, not from the folder kiri-win runs from.
     win::harden_dll_search();
-    // Uninstalling (contrib/windows/kiri.ps1): docker build's own builder
-    // back as it was before Kiri changed it, and nothing else.
+    // Uninstalling (contrib/windows/hangar.ps1): docker build's own builder
+    // back as it was before Hangar changed it, and nothing else.
     if std::env::args().any(|a| a == "--uninstall-builds") {
         return match buildwith::places().and_then(|p| p.uninstall()) {
             Ok(()) => std::process::ExitCode::SUCCESS,
@@ -174,7 +174,7 @@ fn main() -> std::process::ExitCode {
             }
         };
     }
-    // Uninstalling, too: the cluster's `kiri` kubectl context out of
+    // Uninstalling, too: the cluster's `hangar` kubectl context out of
     // %USERPROFILE%\.kube\config, the rest of the file as it was.
     if std::env::args().any(|a| a == "--uninstall-kubeconfig") {
         return match k8s::forget() {
@@ -186,9 +186,9 @@ fn main() -> std::process::ExitCode {
         };
     }
     // An update Later staged that the last quit didn't install: in now, and
-    // the helper opens the new Kiri once this process has gone.
+    // the helper opens the new Hangar once this process has gone.
     // A staged update goes in before anything else, once: if the helper
-    // that was left to install it failed, Kiri starts as it is and the
+    // that was left to install it failed, Hangar starts as it is and the
     // window offers the update again rather than quitting on every launch.
     if update::staged().is_some() && !update::attempted() {
         match update::install_staged() {
@@ -198,7 +198,7 @@ fn main() -> std::process::ExitCode {
     }
     let cfg = serve::Config::from_args();
     let background = std::env::args().any(|a| a == "--background");
-    // First run (or Kiri's Linux gone): the window opens on setup. Naming a
+    // First run (or Hangar's Linux gone): the window opens on setup. Naming a
     // distro (--distro) is for development and skips it.
     let setup = !std::env::args().any(|a| a == "--distro") && setup::needed();
     serve::set_setup_pending(setup);
@@ -211,7 +211,7 @@ fn main() -> std::process::ExitCode {
             }
             return std::process::ExitCode::SUCCESS;
         }
-        // No Kiri to show: whatever holds the name is not Kiri, and docker
+        // No Hangar to show: whatever holds the name is not Hangar, and docker
         // commands would talk to it as if it were. Say so and stop.
         let msg = format!("pipe: {e}; not starting");
         serve::log(&msg);
@@ -230,7 +230,7 @@ fn main() -> std::process::ExitCode {
     watch::start_if_enabled();
     // Its folder renamed, moved or deleted around it (Windows won't delete
     // a running program itself): docker build handed back as it was before
-    // Kiri took it, the choice kept for when Kiri runs again, and Kiri quits.
+    // Hangar took it, the choice kept for when Hangar runs again, and Hangar quits.
     appwatch::watch(|exe| {
         serve::log(&format!("{} is gone from where Hangar started; handing docker build back and quitting", exe.display()));
         if let Err(e) = buildwith::places().and_then(|p| p.give_back()) {
@@ -247,8 +247,8 @@ fn main() -> std::process::ExitCode {
     // The engine starts when the page says `ready`, and with the window
     // hidden (--background, as from the login shortcut) no page loads: after
     // kiri-win restarted, docker got no answer until Start was pressed.
-    // Bring it up now. ensure_daemon runs kiri-start only when the daemon
-    // does not answer, and kiri-start does nothing while one runs, so a
+    // Bring it up now. ensure_daemon runs hangar-start only when the daemon
+    // does not answer, and hangar-start does nothing while one runs, so a
     // daemon already up is left alone and never doubled. An engine the
     // person stopped stays stopped: that waits for Start, as when the
     // window opens.

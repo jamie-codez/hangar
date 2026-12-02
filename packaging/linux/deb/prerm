@@ -1,10 +1,10 @@
 #!/bin/sh
-# kiri / kiri-lite .deb: before the files go. Stops the engine (containers it
-# ran stop with it) and withdraws Kiri's docker CLI from PATH.
+# hangar / hangar-lite .deb: before the files go. Stops the engine (containers it
+# ran stop with it) and withdraws Hangar's docker CLI from PATH.
 set -e
-# Removing Kiri stops everything it runs: the engine (above, which stops its
-# containers), and any window or kiri command still open from this package
-# (`kiri share`, `kiri ui`), first asked to quit, then made to.
+# Removing Hangar stops everything it runs: the engine (above, which stops its
+# containers), and any window or hangar command still open from this package
+# (`hangar share`, `hangar ui`), first asked to quit, then made to.
 stop_everything() {
   for sig in TERM KILL; do
     pkill -"$sig" -f '^/usr/lib/kiri/kiri-window( |$)' 2>/dev/null || true
@@ -15,7 +15,7 @@ stop_everything() {
 case "$1" in
   remove|deconfigure)
     if [ -d /run/systemd/system ]; then
-      systemctl disable --now kiri.service || true
+      systemctl disable --now hangar.service || true
     fi
     stop_everything
     if [ -x /usr/libexec/kiri/docker ]; then

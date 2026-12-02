@@ -3,7 +3,7 @@
 //!
 //! Grype is downloaded on the first scan, at the pinned version and
 //! checksum (cli_pins.rs), with its vulnerability database (about 200 MB
-//! to download, 3 GB unpacked). It reads the image from Kiri's own store,
+//! to download, 3 GB unpacked). It reads the image from Hangar's own store,
 //! through an OCI layout of hard links, so the VM isn't woken. Every scan
 //! is kept, under `scans/<image ID>/<unix time>` with a summary for the
 //! history list; the newest `KEEP` per image.
@@ -94,7 +94,7 @@ fn scan_times(dir: &Path) -> Vec<u64> {
     at
 }
 
-/// Grype's environment: its own database folder, no update nag, Kiri's proxy.
+/// Grype's environment: its own database folder, no update nag, Hangar's proxy.
 fn command_in(root: &Path, args: &[&str]) -> Command {
     let mut c = Command::new(grype_in(root));
     c.args(args)
@@ -145,7 +145,7 @@ fn ensure_grype_in(root: &Path, progress: &mut dyn FnMut(u8)) -> io::Result<()> 
         let part = tmp.join("grype.tar.gz");
         crate::tools::download(&crate::tools::agent(), &grype_url(v), &part, progress)?;
         crate::tools::verify(&part, sum)?;
-        // busybox's tar in Kiri Linux; /bin is /usr/bin on Ubuntu.
+        // busybox's tar in Hangar Linux; /bin is /usr/bin on Ubuntu.
         let st = Command::new(if cfg!(target_os = "macos") { "/usr/bin/tar" } else { "/bin/tar" }).arg("-xzf").arg(&part).arg("-C").arg(&tmp).arg("grype").status()?;
         if !st.success() {
             return Err(io::Error::other("could not unpack Grype"));
@@ -533,7 +533,7 @@ EOF
         assert!(phases.iter().any(|(p, _)| p == "database"), "{phases:?}");
         assert!(phases.iter().any(|(p, _)| p == "scanning"), "{phases:?}");
 
-        // `--json` output from `scan` must match `GET /kiri/images/scan` (`open`).
+        // `--json` output from `scan` must match `GET /hangar/images/scan` (`open`).
         let opened = open_in(&dir, "demo:1", None).unwrap().unwrap();
         assert_eq!(report, opened);
         assert_eq!(report["id"], config_digest);
@@ -563,14 +563,14 @@ EOF
     }
 
     /// A real scan of an image in a real store, Grype and its database downloaded on first use:
-    /// `KIRI_LIVE_IMAGE=alpine:latest KIRI_DATA_DIR=... cargo test -p kiri scan_live -- --ignored --nocapture`.
+    /// `HANGAR_LIVE_IMAGE=alpine:latest HANGAR_DATA_DIR=... cargo test -p kiri scan_live -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn scan_live() {
-        let name = std::env::var("KIRI_LIVE_IMAGE").unwrap();
+        let name = std::env::var("HANGAR_LIVE_IMAGE").unwrap();
         let r = scan(&name, &mut |phase, pct| if pct % 25 == 0 { eprintln!("{phase} {pct}%") }).unwrap();
         println!("{}", history(&name).unwrap());
-        if let Some(out) = std::env::var_os("KIRI_LIVE_OUT") {
+        if let Some(out) = std::env::var_os("HANGAR_LIVE_OUT") {
             std::fs::write(out, r.to_string()).unwrap();
         }
         let v = r["vulns"].as_array().unwrap();

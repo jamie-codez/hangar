@@ -1,11 +1,11 @@
 #!/bin/sh
-# Runs Kiri's speed check (scripts/perf.py) for two Linux builds: main's and
+# Runs Hangar's speed check (scripts/perf.py) for two Linux builds: main's and
 # a change's. Each engine runs in its own privileged container on this
 # machine's Docker, with its socket in WORK, and the check talks to both.
 #
 #   scripts/perf-run.sh BASE_BIN HEAD_BIN WORK [RUNS]
 #
-# BASE_BIN and HEAD_BIN hold `kiri` and `kiri-init` (cargo xtask linux).
+# BASE_BIN and HEAD_BIN hold `hangar` and `kiri-init` (cargo xtask linux).
 # Needs docker, python3 and strace, and root for strace and the sockets
 # (it uses sudo when not root). Writes WORK/report.md; exits 1 when the
 # change is past a limit.
@@ -25,9 +25,9 @@ for e in base head; do
   bin=$BASE_BIN; [ $e = head ] && bin=$HEAD_BIN
   $SUDO rm -rf "$WORK/$e-run"; mkdir -p "$WORK/$e-run"
   docker run -d --name kiri-perf-$e --privileged --tmpfs /run \
-    -v kiri-perf-$e-lib:/var/lib/kiri -v kiri-perf-$e-store:/root/.local/share/kiri \
-    -v "$bin:/opt/kiri:ro" -v "$WORK/$e-run:/root/.kiri/run" \
-    alpine:3.21 sh -c 'exec /opt/kiri/kiri daemon' >/dev/null
+    -v kiri-perf-$e-lib:/var/lib/hangar -v kiri-perf-$e-store:/root/.local/share/hangar \
+    -v "$bin:/opt/hangar:ro" -v "$WORK/$e-run:/root/.kiri/run" \
+    alpine:3.21 sh -c 'exec /opt/kiri/hangar daemon' >/dev/null
 done
 pid() { docker inspect -f '{{.State.Pid}}' kiri-perf-$1; }
 for e in base head; do

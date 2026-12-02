@@ -27,7 +27,7 @@ pub fn route(req: &Request, engine: &Arc<Engine>, caller: &Caller, w: &mut UnixS
     Some(match (m, p) {
         ("GET", "/events") => events(req, engine, w),
         ("GET", "/system/df") => reply(w, system_df(engine), 200),
-        ("GET", "/kiri/volumes/sizes") => reply(w, volume_sizes(engine), 200),
+        ("GET", "/hangar/volumes/sizes") => reply(w, volume_sizes(engine), 200),
         ("POST", "/containers/prune") => reply(w, container_prune(req, engine), 200),
         ("POST", "/images/prune") => reply(w, image_prune(req, engine), 200),
         ("GET", "/images/search") => reply(w, search(req), 200),
@@ -383,8 +383,8 @@ fn container_prune(req: &Request, engine: &Engine) -> Result<Value, Error> {
     let doomed = engine.each(|c| {
         let labels = if c.spec.labels.is_object() { c.spec.labels.clone() } else { json!({}) };
         let created = c.created.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-        // A `kiri machine` keeps its work in its writable layer: a stopped one
-        // stays, as on OrbStack; `kiri machine delete` or `docker rm` removes it.
+        // A `hangar machine` keeps its work in its writable layer: a stopped one
+        // stays, as on OrbStack; `hangar machine delete` or `docker rm` removes it.
         let machine = labels.get(crate::machine::LABEL).is_some();
         (c.status != Status::Running && !machine && f.labels(&labels) && before(until, created)).then(|| c.id.clone())
     });
@@ -556,7 +556,7 @@ fn system_df(engine: &Engine) -> Result<Value, Error> {
     Ok(json!({"LayersSize": layers_size, "Images": image_rows, "Containers": containers, "Volumes": volumes, "BuildCache": super::builder::cache(engine)}))
 }
 
-/// How long `GET /kiri/volumes/sizes` reuses guest-measured volume sizes while
+/// How long `GET /hangar/volumes/sizes` reuses guest-measured volume sizes while
 /// the VM is awake so tab switches do not re-walk the guest disk (`GET /system/df`
 /// stays live).
 const VOLUME_SIZES_TTL: Duration = Duration::from_secs(30);
@@ -596,7 +596,7 @@ fn volume_sizes_map(
     out
 }
 
-/// Each volume's size in bytes for the Volumes view (`GET /kiri/volumes/sizes`).
+/// Each volume's size in bytes for the Volumes view (`GET /hangar/volumes/sizes`).
 /// Uses persisted `<state_dir>/volume-sizes.json` across VM sleep and daemon
 /// restarts without waking the VM unless an active (`!is_stopped()`) engine has
 /// dirty or unmeasured local volumes.
@@ -883,7 +883,7 @@ mod disk_usage_tests {
     }
 
     /// `docker container prune` (and `system prune`) keeps a stopped
-    /// `kiri machine` and removes a stopped plain container (#975).
+    /// `hangar machine` and removes a stopped plain container (#975).
     #[test]
     fn container_prune_keeps_machines() {
         use super::Request;

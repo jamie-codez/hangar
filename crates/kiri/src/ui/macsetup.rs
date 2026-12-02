@@ -1,6 +1,6 @@
 //! The Mac's first-launch checklist (#250): the steps `setup::first_launch`
 //! couldn't do, in the window's setup checklist (index.html, `onboarding`),
-//! as Linux shows its own. Each has Try again; the ones Kiri works without
+//! as Linux shows its own. Each has Try again; the ones Hangar works without
 //! have Skip, which lasts until the app next opens.
 
 use std::sync::Mutex;
@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::setup::FIRST_STEPS;
 
-/// Steps Kiri works without: the commands (docker reaches Kiri through its
+/// Steps Hangar works without: the commands (docker reaches Hangar through its
 /// context either way) and starting at login (the window starts the engine).
 const OPTIONAL: [&str; 2] = ["commands", "login"];
 

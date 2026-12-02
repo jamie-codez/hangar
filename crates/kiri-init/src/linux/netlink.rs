@@ -403,7 +403,7 @@ pub fn add_address(nl: &mut Netlink, index: i32, addr: [u8; 4], prefix: u8) -> i
 
 /// An IPv6 address, usable at once: no duplicate address detection, which
 /// would leave it tentative (not usable as a source) for about a second.
-/// Kiri hands out every address on its networks, so none can be taken.
+/// Hangar hands out every address on its networks, so none can be taken.
 pub fn add_address6_msg(index: i32, addr: [u8; 16], prefix: u8) -> Msg {
     const IFA_F_NODAD: u8 = 0x02;
     let mut m = Msg::new(RTM_NEWADDR, NLM_F_ACK | NLM_F_CREATE | NLM_F_EXCL);
@@ -624,7 +624,7 @@ const NFT_MSG_NEWCHAIN: u16 = 3;
 const NFT_MSG_NEWRULE: u16 = 6;
 const NFT_MSG_DELRULE: u16 = 8;
 
-/// The start of a batch that replaces Kiri's table of `family`: add it
+/// The start of a batch that replaces Hangar's table of `family`: add it
 /// (nothing happens when it is there already), then delete it, so the rest
 /// of the batch makes it again from nothing. One batch keeps the old table
 /// if anything in it is refused. DESTROYTABLE would do it in one message,
@@ -632,9 +632,9 @@ const NFT_MSG_DELRULE: u16 = 8;
 /// refuse a whole batch with a message they don't know.
 fn clear_table(family: u8) -> [Msg; 2] {
     let mut add = nft_in(family, NFT_MSG_NEWTABLE, NLM_F_ACK | NLM_F_CREATE);
-    add.attr_str(1, "kiri");
+    add.attr_str(1, "hangar");
     let mut delete = nft_in(family, NFT_MSG_DELTABLE, NLM_F_ACK);
-    delete.attr_str(1, "kiri");
+    delete.attr_str(1, "hangar");
     [add, delete]
 }
 
@@ -659,14 +659,14 @@ fn nft_in(family: u8, msg: u16, flags: u16) -> Msg {
 /// A nat chain on `hook` (NF_INET_*) at `priority`.
 fn nat_chain(name: &str, hook: u32, priority: i32) -> Msg {
     let mut chain = nft(NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-    chain.attr_str(1, "kiri").attr_str(3, name);
+    chain.attr_str(1, "hangar").attr_str(3, name);
     chain.nest(4).attr_be32(1, hook).attr_be32(2, priority as u32).end();
     chain.attr_be32(5, 1).attr_str(7, "nat");
     chain
 }
 
-/// Kiri's container bridges are kiri0, kiri1, … (the daemon names them).
-const BRIDGE_PREFIX: &[u8] = b"kiri";
+/// Hangar's container bridges are hangar0, hangar1, … (the daemon names them).
+const BRIDGE_PREFIX: &[u8] = b"hangar";
 
 /// Netmask bytes for an IPv4 CIDR prefix length (`0..=32`).
 pub fn ipv4_mask(prefix: u8) -> [u8; 4] {
@@ -709,11 +709,11 @@ fn match_daddr_prefix(rule: &mut Msg, addr: [u8; 4], prefix: u8) {
 /// original destination and port back via `SO_ORIGINAL_DST`.
 fn redirect_prefix_rule(chain: &str, addr: [u8; 4], prefix: u8, port: u16, from_bridges: bool) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, chain);
+    rule.attr_str(1, "hangar").attr_str(2, chain);
     rule.nest(4);
     if from_bridges {
         // meta iifname => reg 1 (NFT_META_IIFNAME is 6); cmp eq on its first
-        // bytes only, a prefix match as nft compiles `iifname "kiri*"`.
+        // bytes only, a prefix match as nft compiles `iifname "hangar*"`.
         rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
         rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
     }
@@ -732,7 +732,7 @@ fn redirect_prefix_rule(chain: &str, addr: [u8; 4], prefix: u8, port: u16, from_
 /// subnets from subsequent broader egress redirect rules (such as `0.0.0.0/0`).
 fn accept_prefix_rule(chain: &str, addr: [u8; 4], prefix: u8, from_bridges: bool) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, chain);
+    rule.attr_str(1, "hangar").attr_str(2, chain);
     rule.nest(4);
     if from_bridges {
         rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
@@ -748,21 +748,21 @@ fn accept_prefix_rule(chain: &str, addr: [u8; 4], prefix: u8, from_bridges: bool
 
 /// `ip daddr <addr> tcp redirect to :<port>`: connections to `addr` (any
 /// port) go to a local listener, which can read the original port back.
-/// With `from_bridges`, only packets arriving on a Kiri bridge match
-/// (`iifname "kiri*"`): the redirect leads to the host's loopback, which
+/// With `from_bridges`, only packets arriving on a Hangar bridge match
+/// (`iifname "hangar*"`): the redirect leads to the host's loopback, which
 /// nothing on the uplink (the LAN, on a Linux host) may reach.
 fn redirect_rule(chain: &str, addr: [u8; 4], port: u16, from_bridges: bool) -> Msg {
     redirect_prefix_rule(chain, addr, 32, port, from_bridges)
 }
 
-/// `iifname "kiri*" ip daddr <addr> udp dport 53 redirect to :53`: DNS
+/// `iifname "hangar*" ip daddr <addr> udp dport 53 redirect to :53`: DNS
 /// sent to the host's address goes to the embedded DNS on the receiving
 /// bridge's gateway. A kind node rewrites its resolv.conf from 127.0.0.11 to
 /// host.docker.internal's address for its pods, expecting the engine's DNS
 /// there, as Docker Desktop has it.
 fn dns_redirect_rule(addr: [u8; 4]) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "prerouting");
+    rule.attr_str(1, "hangar").attr_str(2, "prerouting");
     rule.nest(4);
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
     rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
@@ -803,7 +803,7 @@ fn dnat_rule(chain: &str, d: &Dnat, exclude_ip: Option<[u8; 4]>) -> Msg {
 /// `dnat_rule`, matching only packets that arrive on interface `from.0`
 /// from address `from.1` (`iif <uplink> ip saddr <gateway> ...`).
 fn dnat_rule_from(chain: &str, d: &Dnat, from: Option<(i32, [u8; 4])>, exclude_ip: Option<[u8; 4]>) -> Msg {
-    dnat_rule_in("kiri", chain, d, from, exclude_ip)
+    dnat_rule_in("hangar", chain, d, from, exclude_ip)
 }
 
 /// `dnat_rule_from` in table `table`.
@@ -852,7 +852,7 @@ fn dnat_rule_in(table: &str, chain: &str, d: &Dnat, from: Option<(i32, [u8; 4])>
     rule
 }
 
-/// `iif <uplink> ip saddr <gateway> oifname "kiri*" masquerade random-fully`:
+/// `iif <uplink> ip saddr <gateway> oifname "hangar*" masquerade random-fully`:
 /// in the VM, the Mac's connections to published ports reach the container
 /// from the bridge's own address on a fresh port: the container sees the
 /// bridge gateway, as it did when the agent relayed and as Docker's proxy
@@ -860,7 +860,7 @@ fn dnat_rule_in(table: &str, chain: &str, d: &Dnat, from: Option<(i32, [u8; 4])>
 /// TIME_WAIT never meets the old socket.
 fn published_masq_rule(uplink_index: i32, gateway: [u8; 4]) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "postrouting");
+    rule.attr_str(1, "hangar").attr_str(2, "postrouting");
     rule.nest(4);
     // meta iif (NFT_META_IIF is 4) => reg 1; cmp eq the uplink
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 4).end().end();
@@ -885,10 +885,10 @@ const CT_STATUS_DNAT: u32 = 1 << 5;
 ///
 /// ```text
 /// chain forward { type filter hook forward priority 0; policy accept;
-///   oifname != "kiri*" accept            # not to a container: not ours
+///   oifname != "hangar*" accept            # not to a container: not ours
 ///   ct state established,related accept
 ///   ct status dnat accept                # a published port
-///   iifname "kiri1" oifname "kiri1" accept   # same network, one per bridge
+///   iifname "hangar1" oifname "hangar1" accept   # same network, one per bridge
 ///   drop
 /// }
 /// ```
@@ -896,7 +896,7 @@ const CT_STATUS_DNAT: u32 = 1 << 5;
 /// Without it, anything that can route to the engine (another VM on the
 /// NAT network, a LAN neighbour of a Linux host) reached every container
 /// port, published or not, with ip_forward on. Only traffic headed into a
-/// Kiri bridge is judged: a Linux host's other forwarding stays as it was.
+/// Hangar bridge is judged: a Linux host's other forwarding stays as it was.
 ///
 /// Containers on different networks do not reach each other, as Docker's
 /// DOCKER-ISOLATION chains keep them apart: a packet from one bridge is
@@ -918,13 +918,13 @@ fn ifname_full(name: &str) -> [u8; 16] {
     full
 }
 
-/// `ip saddr <subnet>/<prefix> oifname != "kiri*" oifname != "lo" masquerade`
+/// `ip saddr <subnet>/<prefix> oifname != "hangar*" oifname != "lo" masquerade`
 /// for a Linux host, so container egress works across primary NICs, failover
 /// NICs, policy-routed VPNs (`tailscale0`, `wg0`), and secondary interfaces
 /// without sending bridge-to-bridge or loopback traffic through MASQUERADE.
 fn masq4_rule(subnet: [u8; 4], prefix: u8) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "postrouting");
+    rule.attr_str(1, "hangar").attr_str(2, "postrouting");
     rule.nest(4);
     match_ipv4_addr_prefix(&mut rule, 12, subnet, prefix);
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 7).end().end();
@@ -946,8 +946,8 @@ fn forward_filter_v4(bridges: &[String], foreign: &[String], drop_lo: bool) -> V
     forward_filter_in(libc::NFPROTO_IPV4 as u8, bridges, foreign, drop_lo)
 }
 
-/// Non-Kiri local bridges on a Linux host (e.g. `docker0`, `br-*`, `virbr*`,
-/// excluding default-route bridges such as `vmbr0`) that containers on `kiri*`
+/// Non-Hangar local bridges on a Linux host (e.g. `docker0`, `br-*`, `virbr*`,
+/// excluding default-route bridges such as `vmbr0`) that containers on `hangar*`
 /// must not initiate new connections into. Empty in the VM.
 pub static FOREIGN_BRIDGES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
@@ -959,7 +959,7 @@ fn foreign_bridges() -> Vec<String> {
 /// forwarded SYN packets to the route's path MTU.
 fn tcp_mss_clamp_rule(family: u8) -> Msg {
     let mut rule = nft_in(family, NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "forward");
+    rule.attr_str(1, "hangar").attr_str(2, "forward");
     rule.nest(4);
     // meta l4proto => reg 1; cmp eq tcp
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 16).end().end();
@@ -980,19 +980,19 @@ fn tcp_mss_clamp_rule(family: u8) -> Msg {
 }
 
 /// `forward_filter` for a table of `family`: the same rules hold for IPv6.
-/// `foreign`: non-Kiri local bridges on a Linux host whose bridges `kiri*`
+/// `foreign`: non-Hangar local bridges on a Linux host whose bridges `hangar*`
 /// containers must not initiate new connections into.
 /// `drop_lo`: drop forwarded packets routed out `lo` (when a VM has no `eth0`
 /// and installs a fallback `default dev lo` route for host-network egress).
 fn forward_filter_in(family: u8, bridges: &[String], foreign: &[String], drop_lo: bool) -> Vec<Msg> {
     let nft = |msg, flags| nft_in(family, msg, flags);
     let mut chain = nft(NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-    chain.attr_str(1, "kiri").attr_str(3, "forward");
+    chain.attr_str(1, "hangar").attr_str(3, "forward");
     chain.nest(4).attr_be32(1, 2).attr_be32(2, 0).end(); // NF_INET_FORWARD, priority 0
     chain.attr_be32(5, 1).attr_str(7, "filter");
     let rule = |build: &dyn Fn(&mut Msg), verdict: u32| {
         let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-        rule.attr_str(1, "kiri").attr_str(2, "forward");
+        rule.attr_str(1, "hangar").attr_str(2, "forward");
         rule.nest(4);
         build(&mut rule);
         // immediate verdict: dreg 0 (NFT_REG_VERDICT), NFTA_DATA_VERDICT { code }
@@ -1000,7 +1000,7 @@ fn forward_filter_in(family: u8, bridges: &[String], foreign: &[String], drop_lo
         rule.end();
         rule
     };
-    // meta iifname/oifname (6/7) => reg 1; cmp `op` on the "kiri" prefix
+    // meta iifname/oifname (6/7) => reg 1; cmp `op` on the "hangar" prefix
     let ifname = |key: u32, op: u32| {
         move |r: &mut Msg| {
             r.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, key).end().end();
@@ -1028,7 +1028,7 @@ fn forward_filter_in(family: u8, bridges: &[String], foreign: &[String], drop_lo
     let mut msgs = vec![chain];
     if family == libc::NFPROTO_IPV4 as u8 {
         // Block container forwarding to link-local / cloud IMDS (169.254.0.0/16)
-        // ahead of oifname != "kiri*" accept while leaving 100.64.0.0/10 untouched.
+        // ahead of oifname != "hangar*" accept while leaving 100.64.0.0/10 untouched.
         msgs.push(rule(
             &|r| {
                 ifname(6, 0)(r);
@@ -1077,14 +1077,14 @@ fn forward_filter_in(family: u8, bridges: &[String], foreign: &[String], drop_lo
 /// unless it is a reply or DNATed connection:
 ///
 /// ```text
-/// iifname "kiri*" ip daddr <addr>/<prefix> ct state & (established|related) == 0
+/// iifname "hangar*" ip daddr <addr>/<prefix> ct state & (established|related) == 0
 ///   ct status & dnat == 0 drop
 /// ```
 fn localnet_guard_rule(addr: [u8; 4], prefix: u8) -> Msg {
     let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "input");
+    rule.attr_str(1, "hangar").attr_str(2, "input");
     rule.nest(4);
-    // meta iifname => reg 1; cmp eq "kiri" prefix
+    // meta iifname => reg 1; cmp eq "hangar" prefix
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
     rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
     match_ipv4_addr_prefix(&mut rule, 16, addr, prefix);
@@ -1105,7 +1105,7 @@ fn localnet_guard_rule(addr: [u8; 4], prefix: u8) -> Msg {
 /// to established connections and DNATed ports still pass.
 fn localnet_guard() -> Vec<Msg> {
     let mut chain = nft(NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-    chain.attr_str(1, "kiri").attr_str(3, "input");
+    chain.attr_str(1, "hangar").attr_str(3, "input");
     chain.nest(4).attr_be32(1, 1).attr_be32(2, 0).end(); // NF_INET_LOCAL_IN, priority 0
     chain.attr_be32(5, 1).attr_str(7, "filter");
     vec![chain, localnet_guard_rule([127, 0, 0, 0], 8), localnet_guard_rule([169, 254, 0, 0], 16)]
@@ -1136,7 +1136,7 @@ fn host_relay_guard6(port: u16) -> Msg {
 
 fn host_relay_guard_in(family: u8, port: u16) -> Msg {
     let mut rule = nft_in(family, NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "input");
+    rule.attr_str(1, "hangar").attr_str(2, "input");
     rule.nest(4);
     // meta l4proto => reg 1; cmp eq tcp
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 16).end().end();
@@ -1164,13 +1164,13 @@ fn dnat_rules(chain: &str, d: &Dnat, local: Option<&[[u8; 4]]>, exclude_ip: Opti
     }
 }
 
-/// `ip6 saddr <subnet>/<prefix> oifname != "kiri*" masquerade`: an IPv6
+/// `ip6 saddr <subnet>/<prefix> oifname != "hangar*" masquerade`: an IPv6
 /// network's traffic leaving the bridges gets the outgoing interface's
 /// address, as Docker's MASQUERADE rule per network does (NAT66). Matched by
 /// source, as Docker does: an input interface is not known in postrouting.
 fn masq6_rule(subnet: [u8; 16], prefix: u8) -> Msg {
     let mut rule = nft_in(libc::NFPROTO_IPV6 as u8, NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "postrouting");
+    rule.attr_str(1, "hangar").attr_str(2, "postrouting");
     rule.nest(4);
     let mut mask = [0u8; 16];
     for (i, b) in mask.iter_mut().enumerate() {
@@ -1182,7 +1182,7 @@ fn masq6_rule(subnet: [u8; 16], prefix: u8) -> Msg {
     rule.nest(1).attr_str(1, "bitwise").nest(2).attr_be32(1, 1).attr_be32(2, 1).attr_be32(3, 16);
     rule.nest(4).attr(1, &mask).end().nest(5).attr(1, &[0; 16]).end().end().end();
     rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, &subnet).end().end().end();
-    // meta oifname => reg 1; cmp neq the "kiri" prefix
+    // meta oifname => reg 1; cmp neq the "hangar" prefix
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 7).end().end();
     rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 1).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
     rule.nest(1).attr_str(1, "masq").end();
@@ -1190,14 +1190,14 @@ fn masq6_rule(subnet: [u8; 16], prefix: u8) -> Msg {
     rule
 }
 
-/// Kiri's IPv6 table, for the IPv6 networks `subnets` and (in the VM, when
+/// Hangar's IPv6 table, for the IPv6 networks `subnets` and (in the VM, when
 /// `redirect` is true) the `::1` loopback redirect for published ports and
 /// the input guard on `host_port`, rebuilt whole:
 ///
 /// ```text
-/// table ip6 kiri {
+/// table ip6 hangar {
 ///   chain postrouting { type nat hook postrouting priority 100;
-///     ip6 saddr <subnet> oifname != "kiri*" masquerade   # one per network
+///     ip6 saddr <subnet> oifname != "hangar*" masquerade   # one per network
 ///   }
 ///   chain forward { … }   (the IPv4 table's `forward_filter`)
 ///   chain input   { type filter hook input priority 0;
@@ -1219,12 +1219,12 @@ pub fn install_nat6(subnets: &[([u8; 16], u8)], bridges: &[String], host_port: u
     let mut msgs = vec![begin, add, delete];
     if !subnets.is_empty() || redirect {
         let mut table = nft_in(v6, NFT_MSG_NEWTABLE, NLM_F_ACK | NLM_F_CREATE);
-        table.attr_str(1, "kiri");
+        table.attr_str(1, "hangar");
         msgs.push(table);
     }
     if !subnets.is_empty() {
         let mut chain = nft_in(v6, NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-        chain.attr_str(1, "kiri").attr_str(3, "postrouting");
+        chain.attr_str(1, "hangar").attr_str(3, "postrouting");
         chain.nest(4).attr_be32(1, 4).attr_be32(2, 100).end();
         chain.attr_be32(5, 1).attr_str(7, "nat");
         msgs.push(chain);
@@ -1233,11 +1233,11 @@ pub fn install_nat6(subnets: &[([u8; 16], u8)], bridges: &[String], host_port: u
     }
     if redirect {
         let mut input = nft_in(v6, NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-        input.attr_str(1, "kiri").attr_str(3, "input");
+        input.attr_str(1, "hangar").attr_str(3, "input");
         input.nest(4).attr_be32(1, 1).attr_be32(2, 0).end(); // NF_INET_LOCAL_IN, priority 0
         input.attr_be32(5, 1).attr_str(7, "filter");
         let mut output = nft_in(v6, NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-        output.attr_str(1, "kiri").attr_str(3, "output");
+        output.attr_str(1, "hangar").attr_str(3, "output");
         output.nest(4).attr_be32(1, 3).attr_be32(2, -100i32 as u32).end(); // NF_INET_LOCAL_OUT, priority -100
         output.attr_be32(5, 1).attr_str(7, "nat");
         msgs.extend([input, host_relay_guard6(host_port), output]);
@@ -1250,9 +1250,9 @@ pub fn install_nat6(subnets: &[([u8; 16], u8)], bridges: &[String], host_port: u
 }
 
 /// The table, in a container's own network namespace, that sends its DNS
-/// for 127.0.0.11:53 to the embedded DNS's socket there. Not `kiri`: an
-/// engine inside the container (Kiri on a "Linux host" in a privileged
-/// container) replaces its own `kiri` table.
+/// for 127.0.0.11:53 to the embedded DNS's socket there. Not `hangar`: an
+/// engine inside the container (Hangar on a "Linux host" in a privileged
+/// container) replaces its own `hangar` table.
 const EMBEDDED_DNS_TABLE: &str = "kiri_dns";
 
 /// In the calling thread's network namespace (a container's), as Docker's
@@ -1269,7 +1269,7 @@ const EMBEDDED_DNS_TABLE: &str = "kiri_dns";
 /// The embedded DNS listens on 127.0.0.11's free high ports, so port 53 (UDP
 /// and TCP) stays free for a DNS server of the container's own (dnsmasq,
 /// Pi-hole, CoreDNS bind 0.0.0.0:53), while the container's lookups at
-/// 127.0.0.11:53 still reach Kiri's. Replies are mapped back to port 53 by
+/// 127.0.0.11:53 still reach Hangar's. Replies are mapped back to port 53 by
 /// conntrack.
 pub fn redirect_embedded_dns(addr: [u8; 4], udp_port: u16, tcp_port: Option<u16>) -> io::Result<()> {
     let mut nl = Netlink::open(libc::NETLINK_NETFILTER)?;
@@ -1306,7 +1306,7 @@ fn embedded_dns_batch(addr: [u8; 4], udp_port: u16, tcp_port: Option<u16>) -> Ve
 const NLM_F_DUMP: u16 = 0x300;
 
 /// One nf_tables chain of any table, as `chains` lists it: iptables-nft's
-/// (`ip filter FORWARD`), firewalld's, an nftables.conf's, Kiri's own.
+/// (`ip filter FORWARD`), firewalld's, an nftables.conf's, Hangar's own.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Chain {
     /// NFPROTO_INET, _IPV4, _IPV6, …
@@ -1322,7 +1322,7 @@ pub struct Chain {
 }
 
 /// Every chain of every nf_tables table, in one dump. A host without a
-/// firewall answers with Kiri's own few.
+/// firewall answers with Hangar's own few.
 pub fn chains() -> io::Result<Vec<Chain>> {
     const NFT_MSG_GETCHAIN: u16 = 4;
     let mut nl = Netlink::open(libc::NETLINK_NETFILTER)?;
@@ -1390,7 +1390,7 @@ pub fn rules_with(family: u8, table: &str, chain: &str, needle: &[u8]) -> io::Re
 /// Whether `p` (a `NFT_MSG_NEWRULE` netlink payload after its 16-byte header)
 /// represents an unconditional `DROP` or `REJECT` rule in `iptables-nft` (for
 /// example, a trailing `-A FORWARD -j DROP` or `-A FORWARD -j REJECT` when the
-/// `FORWARD` policy itself is `ACCEPT`), ignoring any rule tagged with `"kiri"`.
+/// `FORWARD` policy itself is `ACCEPT`), ignoring any rule tagged with `"hangar"`.
 fn is_unconditional_drop_rule(p: &[u8]) -> bool {
     let mut exprs_data: Option<&[u8]> = None;
     for (ty, data) in attrs(p.get(4..).unwrap_or_default()) {
@@ -1501,7 +1501,7 @@ pub fn drain(fd: &OwnedFd) {
     }
 }
 
-/// Removes Kiri's table (a Linux host's engine stopping), if there is one.
+/// Removes Hangar's table (a Linux host's engine stopping), if there is one.
 pub fn remove_nat() -> io::Result<()> {
     let mut nl = Netlink::open(libc::NETLINK_NETFILTER)?;
     let mut begin = Msg::new(NFNL_MSG_BATCH_BEGIN, 0);
@@ -1512,10 +1512,10 @@ pub fn remove_nat() -> io::Result<()> {
     nl.request(&mut [begin, add, delete, end])
 }
 
-/// Kiri's NAT table:
+/// Hangar's NAT table:
 ///
 /// ```text
-/// table ip kiri {
+/// table ip hangar {
 ///   chain postrouting { type nat hook postrouting priority 100; oif <uplink> masquerade }
 ///   chain prerouting  { type nat hook prerouting priority -100; ip daddr <host> tcp redirect to :<port> }
 ///   chain output      { type nat hook output priority -100;     ip daddr <host> tcp redirect to :<port> }
@@ -1612,28 +1612,28 @@ fn build_nat_batch(
     let [add, delete] = clear_table(libc::NFPROTO_IPV4 as u8);
 
     let mut table = nft(NFT_MSG_NEWTABLE, NLM_F_ACK | NLM_F_CREATE);
-    table.attr_str(1, "kiri"); // NFTA_TABLE_NAME
+    table.attr_str(1, "hangar"); // NFTA_TABLE_NAME
 
     let has_uplink = uplink_index > 0;
     let mut msgs = vec![begin, add, delete, table];
     if !redirect {
-        // Linux host: masquerade each Kiri bridge subnet regardless of which
-        // non-Kiri, non-loopback interface handles the route (Tailscale/VPNs,
+        // Linux host: masquerade each Hangar bridge subnet regardless of which
+        // non-Hangar, non-loopback interface handles the route (Tailscale/VPNs,
         // policy routing tables, or secondary NICs), matching `masq6_rule`.
         let mut chain = nft(NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-        chain.attr_str(1, "kiri").attr_str(3, "postrouting");
+        chain.attr_str(1, "hangar").attr_str(3, "postrouting");
         chain.nest(4).attr_be32(1, 4).attr_be32(2, 100).end();
         chain.attr_be32(5, 1).attr_str(7, "nat");
         msgs.push(chain);
         msgs.extend(bridge_subnets.iter().map(|&(s, p)| masq4_rule(s, p)));
     } else if has_uplink {
         let mut chain = nft(NFT_MSG_NEWCHAIN, NLM_F_ACK | NLM_F_CREATE);
-        chain.attr_str(1, "kiri").attr_str(3, "postrouting"); // NFTA_CHAIN_TABLE, NFTA_CHAIN_NAME
+        chain.attr_str(1, "hangar").attr_str(3, "postrouting"); // NFTA_CHAIN_TABLE, NFTA_CHAIN_NAME
         chain.nest(4).attr_be32(1, 4).attr_be32(2, 100).end(); // NFTA_CHAIN_HOOK: hooknum POSTROUTING, priority
         chain.attr_be32(5, 1).attr_str(7, "nat"); // NFTA_CHAIN_POLICY accept, NFTA_CHAIN_TYPE
 
         let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800); // NLM_F_APPEND
-        rule.attr_str(1, "kiri").attr_str(2, "postrouting"); // NFTA_RULE_TABLE, NFTA_RULE_CHAIN
+        rule.attr_str(1, "hangar").attr_str(2, "postrouting"); // NFTA_RULE_TABLE, NFTA_RULE_CHAIN
         rule.nest(4); // NFTA_RULE_EXPRESSIONS
         // meta load oif => reg 1 (NFTA_META_DREG, NFTA_META_KEY = NFT_META_OIF, which is 5)
         rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 5).end().end();
@@ -1685,7 +1685,7 @@ fn build_nat_batch(
     }
     let pre = nat_chain("prerouting", 0, -100); // NF_INET_PRE_ROUTING
     let out = nat_chain("output", 3, -100); // NF_INET_LOCAL_OUT
-    // Only from Kiri's own bridges: the LAN must not reach the loopback relay.
+    // Only from Hangar's own bridges: the LAN must not reach the loopback relay.
     let pre_rule = redirect_rule("prerouting", host_addr, host_port, true);
     // The host's own connections (and `--network host` containers).
     let out_rule = redirect_rule("output", host_addr, host_port, false);
@@ -1735,7 +1735,7 @@ pub const LOOPBACK6: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
 /// `ip daddr 127.0.0.1 tcp dport <port> redirect to :<relay>`, in output:
 /// in the VM, a connection the VM itself makes (a `--network host`
 /// container) to a port published on the Mac's loopback goes to the host
-/// relay, which dials the Mac's 127.0.0.1 on that port, where Kiri's own
+/// relay, which dials the Mac's 127.0.0.1 on that port, where Hangar's own
 /// listener forwards it to the container. As on Docker, where the
 /// published port is bound in the host's own network namespace. The
 /// redirect stays on the loopback, so `route_localnet` stays off.
@@ -1744,7 +1744,7 @@ fn loopback_published_rule(port: u16, relay: u16) -> Msg {
 }
 
 /// `ip6 daddr ::1 tcp dport <port> redirect to :<relay>`, in output of
-/// `table ip6 kiri`: the IPv6 counterpart of `loopback_published_rule`, so
+/// `table ip6 hangar`: the IPv6 counterpart of `loopback_published_rule`, so
 /// clients in a `--network host` container that resolve `localhost` to `::1`
 /// first (musl's `getaddrinfo`) and do not fall back to `127.0.0.1` reach
 /// the Mac's loopback-published port too.
@@ -1754,7 +1754,7 @@ fn loopback_published_rule6(port: u16, relay: u16) -> Msg {
 
 fn loopback_published_rule_in(family: u8, daddr_offset: u32, loopback: &[u8], port: u16, relay: u16) -> Msg {
     let mut rule = nft_in(family, NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | 0x800);
-    rule.attr_str(1, "kiri").attr_str(2, "output");
+    rule.attr_str(1, "hangar").attr_str(2, "output");
     rule.nest(4);
     // meta l4proto => reg 1; cmp eq tcp
     rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 16).end().end();
@@ -1802,7 +1802,7 @@ mod tests {
     }
 
     /// The embedded DNS's redirect in a container's namespace: its own
-    /// table (an engine inside the container replaces `kiri`), one output
+    /// table (an engine inside the container replaces `hangar`), one output
     /// nat chain emptied first, and UDP/TCP rules that send 127.0.0.11:53 to
     /// the server's ports.
     #[test]
@@ -1844,7 +1844,7 @@ mod tests {
             assert_eq!(ty(&delete), (NFNL_SUBSYS_NFTABLES << 8) | NFT_MSG_DELTABLE);
             for m in [&add, &delete] {
                 assert_eq!(m.buf[16], family);
-                assert_eq!(get(&attrs(&m.buf[20..]), 1), b"kiri\0");
+                assert_eq!(get(&attrs(&m.buf[20..]), 1), b"hangar\0");
                 assert_ne!(ty(m) & 0xff, 26, "DESTROYTABLE needs Linux 6.3");
             }
         }
@@ -1852,10 +1852,10 @@ mod tests {
 
     #[test]
     fn a_bridge_is_made_with_a_mac_address_of_its_own() {
-        let m = new_bridge("kiri0", bridge_mac([0xff; 6]));
+        let m = new_bridge("hangar0", bridge_mac([0xff; 6]));
         let a = attrs(&m.buf[32..]); // nlmsghdr, ifinfomsg
         assert_eq!(get(&a, IFLA_ADDRESS), &[0xfe, 0xff, 0xff, 0xff, 0xff, 0xff]);
-        assert_eq!(get(&a, IFLA_IFNAME), b"kiri0\0");
+        assert_eq!(get(&a, IFLA_IFNAME), b"hangar0\0");
         // Locally administered, never multicast.
         for b in [[0u8; 6], [0x01; 6], [0xff; 6]] {
             assert_eq!(bridge_mac(b)[0] & 0x03, 0x02);
@@ -1903,7 +1903,7 @@ mod tests {
     /// A rule's expressions: (name, its NFTA_EXPR_DATA attributes).
     fn exprs(m: &Msg) -> Vec<(String, Vec<(u16, &[u8])>)> {
         let top = attrs(&m.buf[20..]); // nlmsghdr, nfgenmsg
-        assert_eq!(get(&top, 1), b"kiri\0");
+        assert_eq!(get(&top, 1), b"hangar\0");
         attrs(get(&top, 4))
             .into_iter()
             .map(|(_, e)| {
@@ -1928,18 +1928,18 @@ mod tests {
 
     #[test]
     fn forward_keeps_networks_apart() {
-        let msgs = forward_filter(&["kiri1".to_owned(), "kiri22".to_owned()], &[]);
+        let msgs = forward_filter(&["hangar1".to_owned(), "kiri22".to_owned()], &[]);
         assert_eq!(msgs.len(), 9);
         // Rule 1: IPv4 link-local / cloud IMDS (169.254.0.0/16) is blocked ahead of everything else.
         let imds = &msgs[1];
         assert_eq!(names(imds), ["meta", "cmp", "payload", "bitwise", "cmp", "immediate"]);
         let ie = exprs(imds);
-        assert_eq!((be32(get(&ie[0].1, 2)), get(&attrs(get(&ie[1].1, 3)), 1)), (6, &b"kiri"[..]));
+        assert_eq!((be32(get(&ie[0].1, 2)), get(&attrs(get(&ie[1].1, 3)), 1)), (6, &b"hangar"[..]));
         assert_eq!(get(&attrs(get(&ie[3].1, 4)), 1), &[255, 255, 0, 0]);
         assert_eq!(get(&attrs(get(&ie[4].1, 3)), 1), &[169, 254, 0, 0]);
         assert_eq!(verdict(imds), libc::NF_DROP as u32);
         // Same-bridge fast-path rules run BEFORE SYN MSS clamping so L2 bridge traffic skips it (#509).
-        for (same, name) in msgs[2..4].iter().zip([&b"kiri1"[..], b"kiri22"]) {
+        for (same, name) in msgs[2..4].iter().zip([&b"hangar1"[..], b"kiri22"]) {
             assert_eq!(names(same), ["meta", "cmp", "meta", "cmp", "immediate"]);
             let e = exprs(same);
             let full = ifname_full(std::str::from_utf8(name).unwrap());
@@ -1987,7 +1987,7 @@ mod tests {
 
     #[test]
     fn foreign_bridges_are_isolated_while_non_bridge_uplinks_pass() {
-        let bridges = ["kiri0".to_owned()];
+        let bridges = ["hangar0".to_owned()];
         let foreign = ["docker0".to_owned(), "br-abc".to_owned()];
         for family in [libc::NFPROTO_IPV4 as u8, libc::NFPROTO_IPV6 as u8] {
             let plain = forward_filter_in(family, &bridges, &[], false);
@@ -1998,7 +1998,7 @@ mod tests {
                 assert_eq!(names(g), ["meta", "cmp", "meta", "cmp", "ct", "bitwise", "cmp", "ct", "bitwise", "cmp", "immediate"]);
                 let e = exprs(g);
                 assert_eq!(be32(get(&e[0].1, 2)), 6, "iifname");
-                assert_eq!((be32(get(&e[1].1, 2)), get(&attrs(get(&e[1].1, 3)), 1)), (0, &b"kiri"[..]));
+                assert_eq!((be32(get(&e[1].1, 2)), get(&attrs(get(&e[1].1, 3)), 1)), (0, &b"hangar"[..]));
                 assert_eq!(be32(get(&e[2].1, 2)), 7, "oifname");
                 let fb = ifname_full(name);
                 assert_eq!((be32(get(&e[3].1, 2)), get(&attrs(get(&e[3].1, 3)), 1)), (0, &fb[..]));
@@ -2027,7 +2027,7 @@ mod tests {
         let e = exprs(&odd);
         assert_eq!(get(&attrs(get(&e[1].1, 4)), 1)[..8], [255, 255, 255, 255, 255, 255, 255, 0xf8]);
         // the IPv6 forward filter is the IPv4 one without the IPv4-only IMDS rule.
-        let bridges = ["kiri3".to_owned()];
+        let bridges = ["hangar3".to_owned()];
         let f = forward_filter_in(libc::NFPROTO_IPV6 as u8, &bridges, &[], false);
         assert_eq!(f.len() + 1, forward_filter(&bridges, &[]).len());
         assert!(f[1..].iter().all(|m| !names(m).contains(&"fib".to_owned())), "no nft_fib_ipv6 needed");
@@ -2124,7 +2124,7 @@ mod tests {
             true,
             &[lb],
             [0; 4],
-            &["kiri0".to_owned()],
+            &["hangar0".to_owned()],
             None,
             1038,
             &[([0, 0, 0, 0], 0)],
@@ -2173,8 +2173,8 @@ mod tests {
     fn linux_host_masq_uses_bridge_subnets_and_skips_prerouting_when_forwarding_blocked() {
         let host_addr = crate::linux::net::HOST_ADDR;
         let d = Dnat { udp: false, host_ip: [0; 4], host_port: 8080, to_ip: [172, 17, 0, 2], to_port: 80 };
-        let open = build_nat_batch(0, host_addr, 1026, false, &[d], [0; 4], &["kiri0".to_owned()], None, 0, &[], &[], None, &[([172, 17, 0, 0], 16)], true);
-        let blocked = build_nat_batch(0, host_addr, 1026, false, &[d], [0; 4], &["kiri0".to_owned()], None, 0, &[], &[], None, &[([172, 17, 0, 0], 16)], false);
+        let open = build_nat_batch(0, host_addr, 1026, false, &[d], [0; 4], &["hangar0".to_owned()], None, 0, &[], &[], None, &[([172, 17, 0, 0], 16)], true);
+        let blocked = build_nat_batch(0, host_addr, 1026, false, &[d], [0; 4], &["hangar0".to_owned()], None, 0, &[], &[], None, &[([172, 17, 0, 0], 16)], false);
         let msg_ty = |m: &Msg| u16::from_ne_bytes([m.buf[4], m.buf[5]]);
         let newrule = (NFNL_SUBSYS_NFTABLES << 8) | NFT_MSG_NEWRULE;
         let chain_of = |r: &Msg| nl_str(get(&attrs(&r.buf[20..]), 2));
@@ -2187,7 +2187,7 @@ mod tests {
         assert_eq!((be32(get(&e[0].1, 2)), be32(get(&e[0].1, 3)), be32(get(&e[0].1, 4))), (1, 12, 4));
         assert_eq!(get(&attrs(get(&e[1].1, 4)), 1), &[255, 255, 0, 0]);
         assert_eq!(get(&attrs(get(&e[2].1, 3)), 1), &[172, 17, 0, 0]);
-        assert_eq!((be32(get(&e[3].1, 2)), be32(get(&e[4].1, 2)), get(&attrs(get(&e[4].1, 3)), 1)), (7, 1, &b"kiri"[..]));
+        assert_eq!((be32(get(&e[3].1, 2)), be32(get(&e[4].1, 2)), get(&attrs(get(&e[4].1, 3)), 1)), (7, 1, &b"hangar"[..]));
         let lo = ifname_full("lo");
         assert_eq!((be32(get(&e[5].1, 2)), be32(get(&e[6].1, 2)), get(&attrs(get(&e[6].1, 3)), 1)), (7, 1, &lo[..]));
 
@@ -2231,7 +2231,7 @@ mod tests {
             r.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 7).end().end();
             r.nest(1).attr_str(1, "immediate").nest(2).attr_be32(1, 0).nest(2).nest(2).attr_be32(1, libc::NF_DROP as u32).end().end().end().end();
         });
-        let kiri_tagged = make_rule(Some(b"kiri"), &|r| {
+        let kiri_tagged = make_rule(Some(b"hangar"), &|r| {
             r.nest(1).attr_str(1, "immediate").nest(2).attr_be32(1, 0).nest(2).nest(2).attr_be32(1, libc::NF_DROP as u32).end().end().end().end();
         });
         assert!(is_unconditional_drop_rule(&drop_bare));

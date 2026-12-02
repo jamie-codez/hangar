@@ -9,7 +9,7 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
 const sysDark = matchMedia("(prefers-color-scheme: dark)").matches;
 const WANT = { dark: { bg: "rgb(15, 20, 25)", panel: "rgb(23, 29, 36)", text: "rgb(242, 240, 235)", scheme: "dark", term: "#0B0F13" },
                light: { bg: "rgb(245, 247, 250)", panel: "rgb(255, 255, 255)", text: "rgb(15, 20, 25)", scheme: "light", term: "#FFFFFF" } };
-kiri.on({ type: "prefs", prefs: { theme: "dark", tab: "appearance" } });
+hangar.on({ type: "prefs", prefs: { theme: "dark", tab: "appearance" } });
 prefs.tab = "appearance"; show("settings");
 const pick = (v) => document.querySelector(`[data-theme-pick="${v}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 const seen = () => { const cs = (el) => getComputedStyle(el), root = document.documentElement;

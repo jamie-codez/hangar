@@ -1,7 +1,7 @@
-//! Builds: BuildKit's history of `docker build`s on Kiri, for the window's
+//! Builds: BuildKit's history of `docker build`s on Hangar, for the window's
 //! Builds view, read through `docker buildx history` (ls, inspect, logs).
 //!
-//! Only builders whose BuildKit container already exists on Kiri's engine
+//! Only builders whose BuildKit container already exists on Hangar's engine
 //! are asked: asking any other would make buildx create one (and pull
 //! moby/buildkit). Asking a stopped one starts it, which wakes the VM, so
 //! the window asks only while the Builds view is open.
@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use crate::flavor::{CONTEXT, Name};
 
-/// Kiri's BuildKit builder, a docker-container one on Kiri's context.
-pub const BUILDER: Name = Name("kiri-build", "kiri-dev-build");
+/// Hangar's BuildKit builder, a docker-container one on Hangar's context.
+pub const BUILDER: Name = Name("kiri-build", "hangar-dev-build");
 
 #[cfg(unix)]
 fn kiri_host() -> io::Result<String> {
@@ -31,12 +31,12 @@ fn buildx_command(args: &[&str]) -> io::Result<Command> {
     let docker = crate::client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found (Hangar.app bundles one)"))?;
     let host = kiri_host()?;
     let mut cmd = Command::new(docker);
-    // No console window flashing up from Kiri's window on Windows.
+    // No console window flashing up from Hangar's window on Windows.
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
-    // Clear DOCKER_CONTEXT and point DOCKER_HOST at Kiri's socket/pipe so the
+    // Clear DOCKER_CONTEXT and point DOCKER_HOST at Hangar's socket/pipe so the
     // implicit "default" builder (used by `docker compose build`) resolves to
-    // Kiri's engine while named builders on Kiri's context still work.
+    // Hangar's engine while named builders on Hangar's context still work.
     cmd.env_remove("DOCKER_CONTEXT").env("DOCKER_HOST", host).arg("buildx").args(args).stdin(Stdio::null());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
@@ -148,7 +148,7 @@ fn builders_from(buildx_ls: &[Value], containers: &Value, kiri_context: &str, ki
     found
 }
 
-/// The docker-container builders on Kiri's engine whose BuildKit container exists.
+/// The docker-container builders on Hangar's engine whose BuildKit container exists.
 /// No buildx plugin (a distribution's plain docker CLI) means no builds yet, not an error.
 fn builders() -> io::Result<Vec<String>> {
     // Without the plugin, docker reads `buildx` as an unknown command or flag.
@@ -305,7 +305,7 @@ pub fn layers(builder: &str, id: &str) -> io::Result<Value> {
     Ok(json!({"builder": builder, "id": id, "images": images, "materials": info["Materials"]}))
 }
 
-/// An image in Kiri's store, pulled or built, the same way: read from the
+/// An image in Hangar's store, pulled or built, the same way: read from the
 /// store's files, so the engine isn't asked and the VM isn't woken. Not on
 /// Windows, whose store is inside WSL.
 #[cfg(not(windows))]
@@ -377,7 +377,7 @@ pub(crate) fn image(manifest: &Value, config: &Value, platform: Option<&str>) ->
     json!({
         "platform": platform.map(str::to_owned).unwrap_or_else(|| format!("{}/{}", config["os"].as_str().unwrap_or("linux"), config["architecture"].as_str().unwrap_or("?"))),
         "size": manifest["layers"].as_array().into_iter().flatten().filter_map(|l| l["size"].as_u64()).sum::<u64>(),
-        // The image's ID, to find it among Kiri's images.
+        // The image's ID, to find it among Hangar's images.
         "config_digest": manifest["config"]["digest"],
         "layers": rows,
         "config": {
@@ -437,12 +437,12 @@ fn unbase64(s: &str) -> Vec<u8> {
     out
 }
 
-/// buildx's docker-container builder `kiri-build` on the Kiri context,
-/// loading every build into Kiri. Its BuildKit is the daemon's managed
+/// buildx's docker-container builder `kiri-build` on the Hangar context,
+/// loading every build into Hangar. Its BuildKit is the daemon's managed
 /// builder (daemon/builder.rs): the daemon makes that container when buildx
 /// first looks for it, starts it on demand and stops it when idle, so this
 /// only registers the name with buildx and makes it the builder docker uses
-/// for Kiri. Without buildx there is nothing to do: `docker build` sends
+/// for Hangar. Without buildx there is nothing to do: `docker build` sends
 /// the classic POST /build, which the daemon runs in the same BuildKit.
 /// The window calls this once the daemon answers: the builder setup skips
 /// when the daemon is not up yet.
@@ -483,9 +483,9 @@ pub fn builder() -> io::Result<bool> {
         exists = !new_docker().args(["buildx", "rm", "--keep-state", BUILDER.get()]).stdout(quiet()).stderr(quiet()).status()?.success();
     }
     if !exists {
-        // buildx create takes the Kiri context's name; without that context
+        // buildx create takes the Hangar context's name; without that context
         // (Linux makes it only in the optional "docker uses Hangar" step) buildx
-        // reads the name as a host and fails on tcp://kiri:2375.
+        // reads the name as a host and fails on tcp://hangar:2375.
         ensure_context(&docker)?;
         let made = new_docker()
             .args(["buildx", "create", "--name", BUILDER.get(), "--driver", "docker-container", "--driver-opt", "default-load=true", CONTEXT.get()])
@@ -495,7 +495,7 @@ pub fn builder() -> io::Result<bool> {
             return Err(io::Error::other(failure("docker buildx create failed", &made.stderr)));
         }
     }
-    // Which builder plain `docker build` uses, Docker's or Kiri's, as
+    // Which builder plain `docker build` uses, Docker's or Hangar's, as
     // chosen (crate::buildwith): it needs this builder to exist.
     if let Err(e) = crate::buildwith::apply() {
         println!("docker build: could not set which builder it uses ({e})");
@@ -503,7 +503,7 @@ pub fn builder() -> io::Result<bool> {
     Ok(true)
 }
 
-/// The docker context named CONTEXT, pointing at Kiri's socket or Windows
+/// The docker context named CONTEXT, pointing at Hangar's socket or Windows
 /// named pipe, made when missing. It is only made, never made current: which
 /// engine plain docker uses stays the user's choice.
 #[cfg(windows)]
@@ -567,7 +567,7 @@ mod tests {
     /// A build already removed (a second click, or several removed at once)
     /// is removed: BuildKit's "lease not found" isn't an error to show. But
     /// BuildKit says the same for a build still running, which stays listed:
-    /// that one, or one Kiri can't list, still says so.
+    /// that one, or one Hangar can't list, still says so.
     #[test]
     fn removing_a_build_already_gone_is_done() {
         let lost = r#"lease "ref_b1d0ne": not found"#;
@@ -627,16 +627,16 @@ mod tests {
 
     #[test]
     fn discovers_every_buildkit_builder_on_kiris_engine() {
-        let host = "unix:///Users/alice/.kiri/run/docker.sock";
+        let host = "unix:///Users/alice/.hangar/run/docker.sock";
         let buildx_ls = vec![
-            json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "kiri"}]}),
+            json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "hangar"}]}),
             json!({"Name": "default", "Driver": "docker-container", "Nodes": [{"Name": "default", "Endpoint": "default"}]}),
             json!({"Name": "compose-url", "Driver": "docker-container", "Nodes": [{"Name": "compose-url0", "Endpoint": host}]}),
-            json!({"Name": "custom-kiri", "Driver": "docker-container", "Nodes": [{"Name": "custom-kiri0", "Endpoint": "kiri"}]}),
+            json!({"Name": "custom-kiri", "Driver": "docker-container", "Nodes": [{"Name": "custom-hangar0", "Endpoint": "hangar"}]}),
             // Duplicate name must appear only once, keeping first-seen order.
-            json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "kiri"}]}),
-            // Builder on Kiri without an existing BuildKit container must be skipped (never wake/create).
-            json!({"Name": "not-started", "Driver": "docker-container", "Nodes": [{"Name": "not-started0", "Endpoint": "kiri"}]}),
+            json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "hangar"}]}),
+            // Builder on Hangar without an existing BuildKit container must be skipped (never wake/create).
+            json!({"Name": "not-started", "Driver": "docker-container", "Nodes": [{"Name": "not-started0", "Endpoint": "hangar"}]}),
             json!({"Name": "default-missing", "Driver": "docker-container", "Nodes": [{"Name": "default-missing0", "Endpoint": "default"}]}),
             // Non-docker-container driver must be skipped.
             json!({"Name": "plain-docker", "Driver": "docker", "Nodes": [{"Name": "default", "Endpoint": "default"}]}),
@@ -649,27 +649,27 @@ mod tests {
             {"Names": ["/buildx_buildkit_kiri-build0"], "Image": "moby/buildkit:buildx-stable-1"},
             {"Names": ["/buildx_buildkit_default"], "Image": "moby/buildkit:buildx-stable-1"},
             {"Names": ["/buildx_buildkit_compose-url0"], "Image": "moby/buildkit:buildx-stable-1"},
-            {"Names": ["/buildx_buildkit_custom-kiri0"], "Image": "moby/buildkit:buildx-stable-1"},
+            {"Names": ["/buildx_buildkit_custom-hangar0"], "Image": "moby/buildkit:buildx-stable-1"},
             {"Names": ["/buildx_buildkit_desktop-builder0"], "Image": "moby/buildkit:buildx-stable-1"},
             {"Names": ["/buildx_buildkit_orb-builder0"], "Image": "moby/buildkit:buildx-stable-1"},
             {"Names": ["/buildx_buildkit_other-sock0"], "Image": "moby/buildkit:buildx-stable-1"},
         ]);
-        let found = builders_from(&buildx_ls, &containers, "kiri", host);
+        let found = builders_from(&buildx_ls, &containers, "hangar", host);
         assert_eq!(found, vec!["kiri-build", "default", "compose-url", "custom-kiri"]);
     }
 
     #[test]
     fn matches_windows_npipe_endpoints_case_and_slash_insensitively() {
-        let host = "npipe:////./pipe/kiri";
+        let host = "npipe:////./pipe/hangar";
         let buildx_ls = vec![
-            json!({"Name": "default", "Driver": "docker-container", "Nodes": [{"Name": "default", "Endpoint": r"NPIPE://\\.\pipe\KIRI"}]}),
+            json!({"Name": "default", "Driver": "docker-container", "Nodes": [{"Name": "default", "Endpoint": r"NPIPE://\\.\pipe\HANGAR"}]}),
             json!({"Name": "other-pipe", "Driver": "docker-container", "Nodes": [{"Name": "other-pipe0", "Endpoint": "npipe:////./pipe/docker_engine"}]}),
         ];
         let containers = json!([
             {"Names": ["/buildx_buildkit_default"]},
             {"Names": ["/buildx_buildkit_other-pipe0"]},
         ]);
-        assert_eq!(builders_from(&buildx_ls, &containers, "kiri", host), vec!["default"]);
+        assert_eq!(builders_from(&buildx_ls, &containers, "hangar", host), vec!["default"]);
     }
 
     #[test]
@@ -683,12 +683,12 @@ mod tests {
 }
 
 /// An image in a real store:
-/// `KIRI_LIVE_IMAGE=name KIRI_DATA_DIR=... cargo test -p kiri image_layers_live -- --ignored --nocapture`.
+/// `HANGAR_LIVE_IMAGE=name HANGAR_DATA_DIR=... cargo test -p kiri image_layers_live -- --ignored --nocapture`.
 /// Not on Windows, where kiri-win includes this file without `image_layers`.
 #[cfg(not(windows))]
 #[test]
 #[ignore]
 fn image_layers_live() {
-    let name = std::env::var("KIRI_LIVE_IMAGE").unwrap();
+    let name = std::env::var("HANGAR_LIVE_IMAGE").unwrap();
     println!("{}", serde_json::to_string_pretty(&image_layers(&name).unwrap()).unwrap());
 }

@@ -10,12 +10,12 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [{ Id: "d1", Names: ["/shop-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [{ Id: "d1", Names: ["/shop-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
 const services = [{ name: "db", image: "postgres:16", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] }];
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }] }] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }] }] });
 show("compose"); cmpOpen("shop");
 const text = "services:\n" + Array.from({ length: 80 }, (_, i) => `  s${i}:\n    image: alpine\n`).join("");
-kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text, hash: "h1", mtime: 1 });
+hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text, hash: "h1", mtime: 1 });
 const narrow = innerWidth <= 900;
 const fills = (el, what) => {
   const c = $("content"), r = el.getBoundingClientRect(), cr = c.getBoundingClientRect();
@@ -37,7 +37,7 @@ t("the file tab fills the window; the editor scrolls inside itself", () => {
 });
 t("the Logs tab fills the window; the log scrolls inside itself", () => {
   click(document.querySelector('[data-cmptab="logs"]'));
-  kiri.on({ type: "composelogs", name: "shop", lines: Array.from({ length: 300 }, (_, i) => ({ svc: "db", t: "2026-11-16T13:02:01.5Z", text: "line " + i })) });
+  hangar.on({ type: "composelogs", name: "shop", lines: Array.from({ length: 300 }, (_, i) => ({ svc: "db", t: "2026-11-16T13:02:01.5Z", text: "line " + i })) });
   const box = document.querySelector(".cmp-logs");
   fills(box, "logs");
   eq(box.scrollHeight > box.clientHeight, true, "the log scrolls itself");

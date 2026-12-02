@@ -1,24 +1,24 @@
-# Kiri on a Linux host: containers on this machine's kernel, no VM.
-# Install: cargo xtask linux, copy target/linux/release/{kiri,kiri-init} to
-# /usr/local/bin, then:  cp kiri.service /etc/systemd/system/ &&
-#   groupadd -f kiri && systemctl enable --now kiri
-# Users in the `kiri` group:  docker context create kiri --docker host=unix:///run/kiri/docker.sock
-# Membership of the `kiri` group is root-equivalent (a member can mount any
+# Hangar on a Linux host: containers on this machine's kernel, no VM.
+# Install: cargo xtask linux, copy target/linux/release/{hangar,kiri-init} to
+# /usr/local/bin, then:  cp hangar.service /etc/systemd/system/ &&
+#   groupadd -f hangar && systemctl enable --now hangar
+# Users in the `hangar` group:  docker context create hangar --docker host=unix:///run/hangar/docker.sock
+# Membership of the `hangar` group is root-equivalent (a member can mount any
 # path into a container as root), exactly like the `docker` group.
 [Unit]
-Description=Kiri container engine
+Description=Hangar container engine
 Documentation=https://kiri.canestack.com
-# After docker.service, when Docker is installed (ordering only: Kiri starts
-# without it): at boot Docker's docker0 and networks are up first, and Kiri
+# After docker.service, when Docker is installed (ordering only: Hangar starts
+# without it): at boot Docker's docker0 and networks are up first, and Hangar
 # picks its subnets around them, rather than the two taking the same one.
 After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/kiri daemon
-Environment=KIRI_SOCKET=/run/kiri/docker.sock
-Environment=KIRI_SOCKET_GROUP=kiri
-Environment=HOME=/var/lib/kiri-daemon
+ExecStart=/usr/local/bin/hangar daemon
+Environment=HANGAR_SOCKET=/run/hangar/docker.sock
+Environment=HANGAR_SOCKET_GROUP=hangar
+Environment=HOME=/var/lib/hangar-daemon
 # The daemon creates the cgroups its containers run in.
 Delegate=yes
 # What containers inherit, as docker.service and containerd.service set it:
@@ -34,8 +34,8 @@ TasksMax=infinity
 # inherit it, where Docker gives a container 0.
 KillMode=mixed
 Restart=on-failure
-RuntimeDirectory=kiri
-# 0755: members of kiri reach the socket (itself 0660 root:kiri) through it.
+RuntimeDirectory=hangar
+# 0755: members of hangar reach the socket (itself 0660 root:hangar) through it.
 RuntimeDirectoryMode=0755
 UMask=0027
 

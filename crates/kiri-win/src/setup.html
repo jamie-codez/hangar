@@ -336,18 +336,18 @@ function langFor(tag) {
   return '';
 }
 function langId(pick) {
-  var L = window.KIRI_LANG || {}, tags = pick && pick !== 'system' ? [pick] : (L.os && L.os.length ? L.os : navigator.languages || []);
+  var L = window.HANGAR_LANG || {}, tags = pick && pick !== 'system' ? [pick] : (L.os && L.os.length ? L.os : navigator.languages || []);
   for (var i = 0; i < tags.length; i++) { var id = langFor(tags[i]); if (id) return id; }
   return 'en';
 }
 /* The language for `pick`, now if the page has its words; if not, the page keeps
    its language until the host sends them. onRelang redraws (set by the page below). */
-var LANG = 'en', DICT = null, PICK = (window.KIRI_LANG || {}).pick, onRelang = null;
+var LANG = 'en', DICT = null, PICK = (window.HANGAR_LANG || {}).pick, onRelang = null;
 function pickLang(pick) {
   PICK = pick;
   var id = langId(pick);
   if (id !== 'en' && !STRINGS[id]) {
-    try { window.webkit.messageHandlers.kiri.postMessage(JSON.stringify({ cmd: 'langwords', name: id })); } catch (e) { /* no host */ }
+    try { window.webkit.messageHandlers.hangar.postMessage(JSON.stringify({ cmd: 'langwords', name: id })); } catch (e) { /* no host */ }
     return;
   }
   LANG = id; DICT = id === 'en' ? null : STRINGS[id];
@@ -372,7 +372,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   /* ---------- host bridge ---------- */
   function send(cmd, extra) {
     try {
-      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kiri;
+      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hangar;
       if (h) h.postMessage(JSON.stringify(Object.assign({ cmd: cmd }, extra || {})));
     } catch (e) { /* host gone */ }
   }
@@ -383,7 +383,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   var mbN = function (b) { return Math.round(b / 1e6); };
   var mb = function (b) { return isNum(b) ? mbN(b) + ' MB' : '—'; };
   var setText = function (el, t) { t = t == null ? '' : String(t); if (el.textContent !== t) el.textContent = t; };
-  var linuxName = function (l, short) { return l === 'ubuntu' ? (short ? 'Ubuntu' : 'Ubuntu 26.04') : l === 'kiri' ? 'Hangar Linux' : 'Linux'; };
+  var linuxName = function (l, short) { return l === 'ubuntu' ? (short ? 'Ubuntu' : 'Ubuntu 26.04') : l === 'hangar' ? 'Hangar Linux' : 'Linux'; };
   var STEPS = ['welcome', 'wsl', 'restart', 'choose', 'linux', 'engine', 'tools', 'ready'];
   var RAIL = { welcome: 0, wsl: 0, restart: 0, choose: 1, linux: 1, engine: 2, tools: 3, ready: 4 };
   var CHECK = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -491,7 +491,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   function langMount() {
     langUI = langStep(main, {
       sysId: sysLang, os: 'Windows', ctrl: true,
-      tags: (window.KIRI_LANG || {}).os && window.KIRI_LANG.os.length ? window.KIRI_LANG.os : navigator.languages || [],
+      tags: (window.HANGAR_LANG || {}).os && window.HANGAR_LANG.os.length ? window.HANGAR_LANG.os : navigator.languages || [],
       current: function () { return langId(PICK); },
       pick: function (id) {
         var v = id === sysLang ? 'system' : id;
@@ -528,7 +528,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
           '<div class="head"><h1 tabindex="-1">' + tr("Where should your containers run?") + '</h1><p class="lede md">' + tr("Hangar runs Linux containers inside WSL, in a Linux of its own. Both choices run the same containers at the same speed; they differ in size and in what else you get.") + '</p></div>' +
           '<div class="opts" role="radiogroup" aria-label="' + tr("Linux for Hangar") + '">' +
             '<label class="opt"><div class="opt-art">' + ART.chooseKiri(kiriSize) + '</div><div class="opt-b">' +
-              '<div class="opt-h"><input type="radio" name="linux" value="kiri"><span class="opt-n">Hangar Linux</span><span class="badge">' + tr("Recommended") + '</span></div>' +
+              '<div class="opt-h"><input type="radio" name="linux" value="hangar"><span class="opt-n">Hangar Linux</span><span class="badge">' + tr("Recommended") + '</span></div>' +
               '<p class="opt-p">' + tr("A tiny Linux made only for Hangar, built from Alpine. It stays out of sight and leaves with Hangar.") + '</p>' +
               '<dl class="facts"><div><dt>' + tr("Download") + '</dt><dd>' + tr("Included") + '</dd></div><div><dt>' + tr("On disk") + '</dt><dd>≈ 15 MB</dd></div><div><dt>' + tr("Setup time") + '</dt><dd>≈ 30 s*</dd></div><div><dt>' + tr("Linux account") + '</dt><dd>' + tr("None") + '</dd></div></dl>' +
               '<ul class="pros"><li>' + tr("+ No Microsoft Store, no username or password") + '</li><li>' + tr("+ Removed completely when you remove Hangar") + '</li><li class="con">' + tr("– Not a Linux to use yourself") + '</li></ul>' +
@@ -556,7 +556,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
             hero(ART.linuxUbuntu, tr("Step 2 of 5"), exu ? tr("Setting up Ubuntu 26.04") : tr("Downloading Ubuntu 26.04"), exu ? tr("Using the Ubuntu already on this PC: nothing to download.") : tr("From ubuntu.com, through Microsoft's WSL list.")) +
             '<section class="card" aria-label="' + tr("Progress") + '">' + PROG + TASKS + '</section>' +
             '<p class="note">' + tr("No Linux username is needed now: Hangar runs inside Ubuntu on its own. Ubuntu asks for one only the first time you open it yourself. * Estimate.") + '</p>' +
-            ERR + '<div class="foot">' + (exu ? '' : '<button type="button" class="btn" data-cmd="setup-switch" data-value="kiri">' + tr("Use Hangar Linux instead") + '</button>') + CANCEL + '</div>' };
+            ERR + '<div class="foot">' + (exu ? '' : '<button type="button" class="btn" data-cmd="setup-switch" data-value="hangar">' + tr("Use Hangar Linux instead") + '</button>') + CANCEL + '</div>' };
         }
         return { cls: '', html:
           hero(ART.linuxKiri, tr("Step 2 of 5"), tr("Setting up Hangar Linux"), tr("Nothing to download: it came inside Hangar.")) +
@@ -581,7 +581,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
         (s.otherDocker
           ? '<section class="box" data-slot="bw"><span class="box-t" id="bwT">' + tr("Builds") + '</span>' +
             '<label class="check"><input type="radio" name="bw" value="docker" aria-describedby="bwT"><span>' + tr("<b>Keep building with Docker.</b> Nothing changes: docker build builds where it does now, and the images stay in {engine}.", { engine: esc(s.otherEngine || tr("your other Docker")) }) + '</span></label>' +
-            '<label class="check"><input type="radio" name="bw" value="kiri" aria-describedby="bwT"><span>' + tr("<b>Build with Hangar.</b> docker build and docker compose build run on Hangar, and the images are in Hangar. {engine} won’t see them. You can switch any time in Settings → Builds.", { engine: esc(s.otherEngine || tr("Your other Docker")) }) + '</span></label></section>'
+            '<label class="check"><input type="radio" name="bw" value="hangar" aria-describedby="bwT"><span>' + tr("<b>Build with Hangar.</b> docker build and docker compose build run on Hangar, and the images are in Hangar. {engine} won’t see them. You can switch any time in Settings → Builds.", { engine: esc(s.otherEngine || tr("Your other Docker")) }) + '</span></label></section>'
           : '') + ERR + '<div class="foot">' + CANCEL + '</div>' };
 
       case 'ready': return { cls: 'center', html:
@@ -737,7 +737,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   }
 
   /* ---------- render ---------- */
-  var S = null, hadState = false, builtKey = null, choice = 'kiri', main = document.getElementById('main');
+  var S = null, hadState = false, builtKey = null, choice = 'hangar', main = document.getElementById('main');
   function render() {
     // Until the host says where this PC is (its first state needs wsl.exe,
     // which takes a moment), the window is the frame only: Welcome asks to
@@ -776,7 +776,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
     // Hangar as docker's default builds on Hangar anyway: the question is only for docker staying elsewhere.
     var bw = q('[data-slot=bw]'); if (bw) bw.hidden = effective(s, 'makeDefault');
     var bk = effective(s, 'buildKiri'), rb = main.querySelectorAll('input[name=bw]');
-    for (var j = 0; j < rb.length; j++) rb[j].checked = (rb[j].value === 'kiri') === bk;
+    for (var j = 0; j < rb.length; j++) rb[j].checked = (rb[j].value === 'hangar') === bk;
   }
   var queued = false;
   function schedule() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; render(); }); } }
@@ -812,10 +812,10 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   });
   main.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t.name === 'linux') { choice = t.value === 'ubuntu' ? 'ubuntu' : 'kiri'; render(); }
+    if (t.name === 'linux') { choice = t.value === 'ubuntu' ? 'ubuntu' : 'hangar'; render(); }
     else if (t.name === 'bw') {
-      pending.buildKiri = { v: t.value === 'kiri', t: Date.now() };
-      send('setup-build', { value: t.value === 'kiri' ? 'kiri' : 'docker' });
+      pending.buildKiri = { v: t.value === 'hangar', t: Date.now() };
+      send('setup-build', { value: t.value === 'hangar' ? 'hangar' : 'docker' });
     }
     else if (t.id === 'mk' || t.id === 'auto') {
       var name = t.id === 'mk' ? 'makeDefault' : 'autostart';
@@ -825,7 +825,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   });
 
   /* ---------- host → page ---------- */
-  window.kiri = Object.assign(window.kiri || {}, {
+  window.hangar = Object.assign(window.hangar || {}, {
     on: function (e) {
       if (typeof e === 'string') { try { e = JSON.parse(e); } catch (x) { return; } }
       if (!e || e.type !== 'setup') return;
@@ -849,7 +849,7 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
   var hash = location.hash || '';
   if (hash.indexOf('#demo') !== 0) return;
   var T = function (label, state, detail) { return { label: label, state: state, detail: detail }; };
-  var base = { type: 'setup', linux: null, sizes: { wsl: 367575040, ubuntu: 418495746, kiri: 9000000 }, existingUbuntu: false, otherDocker: false, otherEngine: null,
+  var base = { type: 'setup', linux: null, sizes: { wsl: 367575040, ubuntu: 418495746, hangar: 9000000 }, existingUbuntu: false, otherDocker: false, otherEngine: null,
     makeDefault: true, buildKiri: true, autostart: true, progress: null, tasks: [], log: [], error: null };
   var wsl = { step: 'wsl', progress: { pct: 58, done: 224395264, total: 367575040, rate: 19084083, eta: 9, label: 'Downloading WSL 3.0.3 from Microsoft' },
     tasks: [T('Administrator approved', 'done', 'done'), T('Download WSL', 'active', '224 / 368 MB'), T("Turn on WSL's Windows components", 'todo', 'next'), T('Install WSL', 'todo', 'then a restart')] };
@@ -859,27 +859,27 @@ function trn(n, one, other, vars) { var s = isOne(n) ? one : other, v = { n: n }
     restart: { step: 'restart' },
     choose: { step: 'choose' },
     'choose-existing': { step: 'choose', existingUbuntu: true },
-    linux: { step: 'linux', linux: 'kiri', progress: { pct: 66, done: null, total: null, rate: null, eta: null, label: 'Adding Hangar Linux to WSL' },
+    linux: { step: 'linux', linux: 'hangar', progress: { pct: 66, done: null, total: null, rate: null, eta: null, label: 'Adding Hangar Linux to WSL' },
       tasks: [T('Unpack Hangar Linux', 'done', '9 MB · done'), T('Add it to WSL', 'active', 'working'), T('Start it', 'todo', 'next')],
-      log: ['unpacked kiri-linux (Alpine 3.24.3 + Hangar 0.1.0) to %LOCALAPPDATA%\\Hangar\\wsl', 'wsl --import kiri %LOCALAPPDATA%\\Hangar\\wsl kiri-linux.tar --version 2'] },
+      log: ['unpacked hangar-linux (Alpine 3.24.3 + Hangar 0.1.0) to %LOCALAPPDATA%\\Hangar\\wsl', 'wsl --import hangar %LOCALAPPDATA%\\Hangar\\wsl hangar-linux.tar --version 2'] },
     'linux-ubuntu': { step: 'linux', linux: 'ubuntu', progress: { pct: 37, done: 156000000, total: 418495746, rate: 21400000, eta: 13, label: 'Downloading' },
       tasks: [T('Download Ubuntu', 'active', '156 / 418 MB'), T('Unpack it into WSL', 'todo', '≈ 1.6 GB*'), T('Start Ubuntu', 'todo', 'next')] },
-    engine: { step: 'engine', linux: 'kiri', tasks: [T('Start the engine', 'done', 'ready in 33 ms'), T('Connect Windows to it', 'done', '\\\\.\\pipe\\kiri'), T('Run a test container', 'active', 'pulling alpine')],
-      log: ['kiri daemon: ready in 33 ms', '$ docker run --rm alpine echo hello', 'latest: Pulling from library/alpine'] },
-    tools: { step: 'tools', linux: 'kiri', tasks: [T('docker', 'done', '29.9.2 · checked'), T('Compose', 'done', 'v5.8.0 · checked'), T('buildx', 'done', 'v0.38.1 · checked'), T('docker build on Hangar', 'active', 'builder kiri-build')] },
-    'tools-other': { step: 'tools', linux: 'kiri', otherDocker: true, otherEngine: 'Docker Desktop', makeDefault: false, buildKiri: false, tasks: [T('docker', 'done', '29.9.2 · checked'), T('Compose', 'active', 'v5.8.0'), T('buildx', 'todo', 'v0.38.1'), T('docker build on Hangar', 'todo', 'builder kiri-build')] },
-    ready: { step: 'ready', linux: 'kiri' },
+    engine: { step: 'engine', linux: 'hangar', tasks: [T('Start the engine', 'done', 'ready in 33 ms'), T('Connect Windows to it', 'done', '\\\\.\\pipe\\hangar'), T('Run a test container', 'active', 'pulling alpine')],
+      log: ['hangar daemon: ready in 33 ms', '$ docker run --rm alpine echo hello', 'latest: Pulling from library/alpine'] },
+    tools: { step: 'tools', linux: 'hangar', tasks: [T('docker', 'done', '29.9.2 · checked'), T('Compose', 'done', 'v5.8.0 · checked'), T('buildx', 'done', 'v0.38.1 · checked'), T('docker build on Hangar', 'active', 'builder kiri-build')] },
+    'tools-other': { step: 'tools', linux: 'hangar', otherDocker: true, otherEngine: 'Docker Desktop', makeDefault: false, buildKiri: false, tasks: [T('docker', 'done', '29.9.2 · checked'), T('Compose', 'active', 'v5.8.0'), T('buildx', 'todo', 'v0.38.1'), T('docker build on Hangar', 'todo', 'builder kiri-build')] },
+    ready: { step: 'ready', linux: 'hangar' },
     error: Object.assign({}, wsl, { progress: Object.assign({}, wsl.progress, { rate: 0, eta: null }), tasks: [wsl.tasks[0], T('Download WSL', 'error', 'stopped at 224 MB'), wsl.tasks[2], wsl.tasks[3]],
       error: 'The download from Microsoft stopped: this PC seems to be offline. Check the connection and try again.' })
   };
   var cur = {};
-  var emit = function (st) { cur = Object.assign({}, base, st); window.kiri.on(JSON.parse(JSON.stringify(cur))); };
+  var emit = function (st) { cur = Object.assign({}, base, st); window.hangar.on(JSON.parse(JSON.stringify(cur))); };
   if (!window.webkit) {
-    window.webkit = { messageHandlers: { kiri: { postMessage: function (m) {
+    window.webkit = { messageHandlers: { hangar: { postMessage: function (m) {
       var c = JSON.parse(m); console.log('[demo host]', m);
       if (c.cmd === 'setup-default') emit(Object.assign({}, cur, { makeDefault: c.value }));
       if (c.cmd === 'setup-autostart') emit(Object.assign({}, cur, { autostart: c.value }));
-      if (c.cmd === 'setup-build') emit(Object.assign({}, cur, { buildKiri: c.value === 'kiri' }));
+      if (c.cmd === 'setup-build') emit(Object.assign({}, cur, { buildKiri: c.value === 'hangar' }));
     } } } };
   }
   var pin = hash.slice(6);

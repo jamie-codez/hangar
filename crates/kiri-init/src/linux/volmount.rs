@@ -1,10 +1,10 @@
 //! Volumes with the local driver's options (`type=nfs`, `type=tmpfs`,
 //! `type=none,o=bind`, `type=cifs`), plus sparse loopback `ext4` backing for
-//! `kiri-k8s` when `/var/lib/kiri/volumes` sits on ZFS (#607): the guest
+//! `hangar-k8s` when `/var/lib/hangar/volumes` sits on ZFS (#607): the guest
 //! mounts the device at the volume's own path the first time a container
 //! starts with it, as Docker's local driver does, and the container binds
 //! that path in like any other volume. Driver-option mounts stay until the
-//! volume is removed or the VM stops; `kiri-k8s` loopback `ext4` mounts
+//! volume is removed or the VM stops; `hangar-k8s` loopback `ext4` mounts
 //! unmount cleanly when the last container using them stops, on volume
 //! removal, or on agent sweep.
 
@@ -21,11 +21,11 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 /// Where volumes live; nothing outside it is ever mounted over.
-const ROOT: &str = "/var/lib/kiri/volumes/";
+const ROOT: &str = "/var/lib/hangar/volumes/";
 
-/// Data directory of Kiri's Kubernetes (`k3s`) named volume.
-pub const K8S_VOLUME_DATA: &str = "/var/lib/kiri/volumes/kiri-k8s/_data";
-/// Sparse ext4 backing image stored beside `_data` inside `/var/lib/kiri/volumes/kiri-k8s`.
+/// Data directory of Hangar's Kubernetes (`k3s`) named volume.
+pub const K8S_VOLUME_DATA: &str = "/var/lib/hangar/volumes/hangar-k8s/_data";
+/// Sparse ext4 backing image stored beside `_data` inside `/var/lib/hangar/volumes/hangar-k8s`.
 const K8S_EXT4_IMAGE: &str = "ext4.img";
 const K8S_EXT4_TMP: &str = ".ext4.img.tmp";
 /// Logical sparse image size (64 GiB; near-zero initial allocated blocks on ZFS).
@@ -124,7 +124,7 @@ pub fn mounted(path: &str) -> bool {
     mounted_in(&info, path)
 }
 
-/// Whether `path` is the `kiri-k8s` named volume's `_data` directory.
+/// Whether `path` is the `hangar-k8s` named volume's `_data` directory.
 pub fn is_k8s_volume_data(path: &str) -> bool {
     path == K8S_VOLUME_DATA
 }
@@ -187,7 +187,7 @@ fn mkfs_ext4_args(is_mke2fs: bool, img: &Path) -> Vec<OsString> {
         args.push(OsString::from("-t"));
         args.push(OsString::from("ext4"));
     }
-    for flag in ["-F", "-q", "-m", "0", "-L", "kiri-k8s", "-E", "lazy_itable_init=1,lazy_journal_init=1"] {
+    for flag in ["-F", "-q", "-m", "0", "-L", "hangar-k8s", "-E", "lazy_itable_init=1,lazy_journal_init=1"] {
         args.push(OsString::from(flag));
     }
     args.push(img.as_os_str().to_owned());
@@ -199,7 +199,7 @@ fn format_ext4_image(img: &Path) -> io::Result<()> {
     let Some((exe, is_mke2fs)) = find_mkfs_ext4_in(&standard, std::env::var_os("PATH").as_deref()) else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            "Hangar Kubernetes on a ZFS host requires `mkfs.ext4` (`e2fsprogs`) to create the ext4 backing image for `kiri-k8s`; install `e2fsprogs` and retry",
+            "Hangar Kubernetes on a ZFS host requires `mkfs.ext4` (`e2fsprogs`) to create the ext4 backing image for `hangar-k8s`; install `e2fsprogs` and retry",
         ));
     };
     let output = Command::new(&exe)
@@ -225,7 +225,7 @@ fn ensure_ext4_image(img_path: &Path, size_bytes: u64) -> io::Result<()> {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "{} is not a valid ext4 image; remove the kiri-k8s volume (`kiri k8s delete`) and start Kubernetes again",
+                "{} is not a valid ext4 image; remove the hangar-k8s volume (`hangar k8s delete`) and start Kubernetes again",
                 img_path.display()
             ),
         ));
@@ -356,8 +356,8 @@ fn mount_loop_ext4(img_path: &Path, target: &Path) -> io::Result<()> {
     Err(io::Error::new(e.kind(), format!("could not claim a free loop device for {}: {e}", img_path.display())))
 }
 
-/// On a Linux host where `/var/lib/kiri/volumes` sits on ZFS, ensures the
-/// `kiri-k8s` volume's `_data` directory is loop-mounted from a sparse `ext4`
+/// On a Linux host where `/var/lib/hangar/volumes` sits on ZFS, ensures the
+/// `hangar-k8s` volume's `_data` directory is loop-mounted from a sparse `ext4`
 /// image (`ext4.img`) so k3s's kubelet/cAdvisor and containerd overlayfs run
 /// on a real block device instead of ZFS (#607).
 ///
@@ -480,7 +480,7 @@ pub fn release_loop(path: &str) {
     }
 }
 
-/// Unmounts the `kiri-k8s` loopback ext4 image if mounted on agent startup or
+/// Unmounts the `hangar-k8s` loopback ext4 image if mounted on agent startup or
 /// shutdown sweep so no orphaned loop mount stays active on the Linux host.
 pub fn release_k8s_ext4_if_mounted() {
     let data = Path::new(K8S_VOLUME_DATA);
@@ -512,31 +512,31 @@ mod tests {
     #[test]
     fn only_inside_the_volume_store() {
         assert!(ensure("/etc", "tmpfs", "tmpfs", "0", "").is_err());
-        assert!(ensure("/var/lib/kiri/volumes/../../etc/_data", "tmpfs", "tmpfs", "0", "").is_err());
+        assert!(ensure("/var/lib/hangar/volumes/../../etc/_data", "tmpfs", "tmpfs", "0", "").is_err());
     }
 
     #[test]
     fn k8s_ext4_paths_and_loop_info_layout() {
-        assert!(is_k8s_volume_data("/var/lib/kiri/volumes/kiri-k8s/_data"));
-        assert!(!is_k8s_volume_data("/var/lib/kiri/volumes/other/_data"));
-        assert!(!is_k8s_volume_data("/var/lib/kiri/volumes/kiri-k8s/_data/sub"));
-        assert!(!is_k8s_volume_data("/var/lib/kiri/volumes/kiri-k8s"));
+        assert!(is_k8s_volume_data("/var/lib/hangar/volumes/hangar-k8s/_data"));
+        assert!(!is_k8s_volume_data("/var/lib/hangar/volumes/other/_data"));
+        assert!(!is_k8s_volume_data("/var/lib/hangar/volumes/hangar-k8s/_data/sub"));
+        assert!(!is_k8s_volume_data("/var/lib/hangar/volumes/hangar-k8s"));
 
         assert_eq!(
-            k8s_ext4_image_path(Path::new("/var/lib/kiri/volumes/kiri-k8s/_data")),
-            Some(PathBuf::from("/var/lib/kiri/volumes/kiri-k8s/ext4.img"))
+            k8s_ext4_image_path(Path::new("/var/lib/hangar/volumes/hangar-k8s/_data")),
+            Some(PathBuf::from("/var/lib/hangar/volumes/hangar-k8s/ext4.img"))
         );
-        assert_eq!(k8s_ext4_image_path(Path::new("/var/lib/kiri/volumes/kiri-k8s")), None);
+        assert_eq!(k8s_ext4_image_path(Path::new("/var/lib/hangar/volumes/hangar-k8s")), None);
 
         // Matches Linux struct loop_info64 ABI size across x86_64 and aarch64.
         assert_eq!(std::mem::size_of::<LoopInfo64>(), 232);
 
         let mut base = LoopInfo64::default();
         base.lo_flags = 1;
-        let info = make_loop_info64(base, Path::new("/var/lib/kiri/volumes/kiri-k8s/ext4.img"));
+        let info = make_loop_info64(base, Path::new("/var/lib/hangar/volumes/hangar-k8s/ext4.img"));
         assert_eq!(info.lo_flags, 1 | LO_FLAGS_AUTOCLEAR);
         let name = std::ffi::CStr::from_bytes_until_nul(&info.lo_file_name).unwrap().to_str().unwrap();
-        assert_eq!(name, "/var/lib/kiri/volumes/kiri-k8s/ext4.img");
+        assert_eq!(name, "/var/lib/hangar/volumes/hangar-k8s/ext4.img");
 
         // Paths longer than LO_NAME_SIZE - 1 truncate cleanly and stay NUL-terminated.
         let long = format!("/{}", "a".repeat(120));
@@ -603,7 +603,7 @@ mod tests {
         fs::set_permissions(&nonexec, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(find_mkfs_ext4_in(&[&sbin, &usr_sbin], None), Some((nonexec.clone(), false)));
 
-        let img = Path::new("/var/lib/kiri/volumes/kiri-k8s/ext4.img");
+        let img = Path::new("/var/lib/hangar/volumes/hangar-k8s/ext4.img");
         let direct = mkfs_ext4_args(false, img);
         assert_eq!(direct.first().unwrap(), "-F");
         assert_eq!(direct.last().unwrap(), img.as_os_str());
@@ -633,9 +633,9 @@ mod tests {
 
         let mi = "\
 25 1 0:30 / / rw,relatime - zfs rpool/ROOT/ubuntu rw,xattr,posixacl
-91 25 7:3 / /var/lib/kiri/volumes/kiri-k8s/_data rw,relatime - ext4 /dev/loop3 rw,noinit_itable
+91 25 7:3 / /var/lib/hangar/volumes/hangar-k8s/_data rw,relatime - ext4 /dev/loop3 rw,noinit_itable
 ";
         assert!(mounted_in(mi, K8S_VOLUME_DATA));
-        assert!(!mounted_in(mi, "/var/lib/kiri/volumes/kiri-k8s"));
+        assert!(!mounted_in(mi, "/var/lib/hangar/volumes/hangar-k8s"));
     }
 }

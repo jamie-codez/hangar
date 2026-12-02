@@ -50,7 +50,7 @@ def h(name, target):
 
 
 def nonce(i):
-    return f(f".kiri-test-{hashlib.sha1(NONCE + bytes([i % 256])).hexdigest()[:12]}", data=NONCE + str(i).encode())
+    return f(f".hangar-test-{hashlib.sha1(NONCE + bytes([i % 256])).hexdigest()[:12]}", data=NONCE + str(i).encode())
 
 
 def layer(entries):

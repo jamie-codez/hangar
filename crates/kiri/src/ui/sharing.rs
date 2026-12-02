@@ -1,6 +1,6 @@
 //! Share in the window: public links the app holds open while it runs, and
 //! the Share account. The tunnels are `crate::share`'s, the same library as
-//! `kiri share`; this keeps their handles and turns their events into page
+//! `hangar share`; this keeps their handles and turns their events into page
 //! events (`{"type":"share", "id", ...}`).
 //!
 //! The Windows window (crates/kiri-win) includes this file as its own
@@ -148,7 +148,7 @@ fn browser(url: &str) {
 pub fn open_k8s(source: String, ip: String, port: u16, label: String, name: String) {
     let shown = source.clone();
     start(source, name, move || {
-        let r = crate::client::request("POST", "/kiri/k8s/forward", Some(&json!({"ip": ip, "port": port})))?;
+        let r = crate::client::request("POST", "/hangar/k8s/forward", Some(&json!({"ip": ip, "port": port})))?;
         if r.status == 404 {
             return Err(std::io::Error::other("this Hangar engine can't reach Kubernetes services yet; restart Hangar"));
         }
@@ -164,7 +164,7 @@ pub fn open_k8s(source: String, ip: String, port: u16, label: String, name: Stri
 fn unforward(port: Option<u16>) {
     if let Some(p) = port {
         std::thread::spawn(move || {
-            let _ = crate::client::request("DELETE", &format!("/kiri/k8s/forward/{p}"), None);
+            let _ = crate::client::request("DELETE", &format!("/hangar/k8s/forward/{p}"), None);
         });
     }
 }
@@ -244,9 +244,9 @@ pub fn close(id: u64) {
     }
 }
 
-/// Kiri's Stop: every share this window opened closes, and so does every
-/// `kiri share` on this computer (the account's tunnels with this machine's
-/// id), so nothing stays public while Kiri is off.
+/// Hangar's Stop: every share this window opened closes, and so does every
+/// `hangar share` on this computer (the account's tunnels with this machine's
+/// id), so nothing stays public while Hangar is off.
 pub fn close_all() {
     let handles: Vec<share::Handle> = with_links(|m| m.values_mut().filter_map(|l| l.handle.take()).collect());
     std::thread::spawn(move || {
@@ -301,7 +301,7 @@ pub fn tunnels() {
     });
 }
 
-/// What each `kiri share` on this computer has served (share.rs's traffic
+/// What each `hangar share` on this computer has served (share.rs's traffic
 /// files): `{"type":"sharetraffic", "items": [{url, requests, in, out}]}`.
 /// Local and cheap, so the page asks every couple of seconds on Share.
 pub fn traffic() {
@@ -338,11 +338,11 @@ fn tagged(t: &share::LiveTunnel, machine: &str, device: &str, own: &[String]) ->
     })
 }
 
-/// What opened a tunnel, to name it by: `kiri share`, or the app's name
-/// without its version (`Kiri Dev`).
+/// What opened a tunnel, to name it by: `hangar share`, or the app's name
+/// without its version (`Hangar Dev`).
 fn program(t: &share::LiveTunnel) -> String {
     if t.kind != "app" {
-        return "kiri share".into();
+        return "hangar share".into();
     }
     match t.client.trim().rsplit_once(' ') {
         Some((name, v)) if v.starts_with(|c: char| c.is_ascii_digit()) => name.to_owned(),
@@ -360,7 +360,7 @@ pub fn browse_tunnel(name: &str) {
 }
 
 /// Closes one of the account's tunnels that this window didn't open: a
-/// `kiri share` on this computer, or one on another computer.
+/// `hangar share` on this computer, or one on another computer.
 pub fn stop_tunnel(name: String) {
     std::thread::spawn(move || {
         if let Err(e) = share::close_tunnel(&name) {
@@ -437,14 +437,14 @@ mod tests {
         };
         // This window's own link.
         assert_eq!(at(&t("https://web-k3x9ab.runkiri.cloud", "mac1", "dev1", "app", "Hangar Dev 0.9.4")), ("here".into(), true));
-        // `kiri share` on this Mac, with its own config dir: another device, the same machine.
-        assert_eq!(at(&t("https://flower-x1ab23.runkiri.cloud", "mac1", "dev9", "cli", "kiri 0.9.4")), ("here".into(), false));
+        // `hangar share` on this Mac, with its own config dir: another device, the same machine.
+        assert_eq!(at(&t("https://flower-x1ab23.runkiri.cloud", "mac1", "dev9", "cli", "hangar 0.9.4")), ("here".into(), false));
         // An older CLI that sends no machine id, sharing this app's config.
-        assert_eq!(at(&t("https://old-ab12cd.runkiri.cloud", "", "dev1", "cli", "kiri 0.8.0")), ("here".into(), false));
+        assert_eq!(at(&t("https://old-ab12cd.runkiri.cloud", "", "dev1", "cli", "hangar 0.8.0")), ("here".into(), false));
         // The app on another computer.
         assert_eq!(at(&t("https://api-7fq2ab.runkiri.cloud", "mac2", "dev2", "app", "Hangar Dev 0.9.4")), ("external".into(), false));
         // No machine and another device: another computer, as far as anyone can tell.
-        assert_eq!(at(&t("https://old-zz12cd.runkiri.cloud", "", "dev7", "cli", "kiri 0.8.0")), ("external".into(), false));
+        assert_eq!(at(&t("https://old-zz12cd.runkiri.cloud", "", "dev7", "cli", "hangar 0.8.0")), ("external".into(), false));
     }
 
     #[test]
@@ -452,8 +452,8 @@ mod tests {
         assert_eq!(program(&t("", "", "", "app", "Hangar Dev 0.9.4")), "Hangar Dev");
         assert_eq!(program(&t("", "", "", "app", "Hangar 1.0.0")), "Hangar");
         assert_eq!(program(&t("", "", "", "app", "")), "Hangar");
-        assert_eq!(program(&t("", "", "", "cli", "kiri 0.9.4")), "kiri share");
-        assert_eq!(program(&t("", "", "", "", "bench")), "kiri share");
+        assert_eq!(program(&t("", "", "", "cli", "hangar 0.9.4")), "hangar share");
+        assert_eq!(program(&t("", "", "", "", "bench")), "hangar share");
     }
 
     #[test]

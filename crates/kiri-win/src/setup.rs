@@ -1,9 +1,9 @@
 //! First run on Windows: from a PC with no WSL to `docker run` working, in
 //! the window (setup.html; the protocol is in setup-protocol.md). Steps:
 //! WSL (downloaded with progress, installed after one administrator
-//! approval, then a restart), a Linux for Kiri (Kiri Linux, from the
+//! approval, then a restart), a Linux for Hangar (Hangar Linux, from the
 //! bundle; or Ubuntu, downloaded), the engine, the Docker tools, ready.
-//! Progress lives in %LOCALAPPDATA%\Kiri\setup.json, so a restart resumes.
+//! Progress lives in %LOCALAPPDATA%\Hangar\setup.json, so a restart resumes.
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -66,7 +66,7 @@ const UBUNTU: Pin = Pin {
     file: "ubuntu-26.04.1-wsl-arm64.wsl",
 };
 const UBUNTU_DISTRO: &str = "Ubuntu-26.04";
-pub(crate) const KIRI_DISTRO: &str = "kiri";
+pub(crate) const HANGAR_DISTRO: &str = "hangar";
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -74,7 +74,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[serde(rename_all = "camelCase", default)]
 struct Saved {
     done: bool,
-    /// "kiri" or "ubuntu".
+    /// "hangar" or "ubuntu".
     linux: Option<String>,
     distro: Option<String>,
     /// Unix seconds of the WSL install that needs a restart.
@@ -82,7 +82,7 @@ struct Saved {
     /// Unix seconds of the last time setup turned WSL's optional components
     /// on and went to the restart step for them.
     components_on_at: Option<u64>,
-    /// Why setup last stopped, kept so a restart of Kiri doesn't lose it.
+    /// Why setup last stopped, kept so a restart of Hangar doesn't lose it.
     last_error: Option<String>,
 }
 
@@ -102,10 +102,10 @@ struct State {
     sizes: Value,
     existing_ubuntu: bool,
     other_docker: bool,
-    /// The engine besides Kiri, by name (crate::buildwith), for the build question.
+    /// The engine besides Hangar, by name (crate::buildwith), for the build question.
     other_engine: Option<&'static str>,
     make_default: bool,
-    /// Builds on Kiri: the answer to "Keep building with Docker / Build
+    /// Builds on Hangar: the answer to "Keep building with Docker / Build
     /// with Hangar", asked only with another engine here.
     build_kiri: bool,
     autostart: bool,
@@ -122,7 +122,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Kiri")).unwrap_or_else(|| PathBuf::from("."))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hangar")).unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn saved() -> Saved {
@@ -139,14 +139,14 @@ fn save(s: &Saved) {
     let _ = std::fs::write(dir().join("setup.json"), serde_json::to_vec_pretty(s).unwrap_or_default());
 }
 
-/// The distro setup put Kiri in, for the bridge.
+/// The distro setup put Hangar in, for the bridge.
 pub fn distro() -> Option<String> {
     saved().distro
 }
 
 /// The SHA-256 of each bundle file, embedded at build time by
 /// `cargo xtask windows` (`name=hash;…`). A dev build has none.
-const BUNDLE_SHA256: Option<&str> = option_env!("KIRI_BUNDLE_SHA256");
+const BUNDLE_SHA256: Option<&str> = option_env!("HANGAR_BUNDLE_SHA256");
 
 /// A file from the bundle, checked against its embedded SHA-256 so a file
 /// swapped in the unzipped folder (a drive-by download, another process)
@@ -178,9 +178,9 @@ pub(crate) fn verified(rel: &str) -> io::Result<PathBuf> {
 fn bundle() -> PathBuf {
     let local = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)).unwrap_or_default();
     #[cfg(debug_assertions)]
-    if !local.join("kiri-linux.tar.gz").is_file() {
+    if !local.join("hangar-linux.tar.gz").is_file() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../target/kiri-windows-{}", std::env::consts::ARCH));
-        if bundled.join("kiri-linux.tar.gz").is_file() {
+        if bundled.join("hangar-linux.tar.gz").is_file() {
             return bundled;
         }
     }
@@ -240,7 +240,7 @@ enum Wsl {
     Silent(String),
 }
 
-/// The most `wsl.exe --version` or `wsl.exe -l -q` may take when Kiri
+/// The most `wsl.exe --version` or `wsl.exe -l -q` may take when Hangar
 /// works out whether to open setup, and at which step.
 /// It reads WSL's installed version and answers in well under a second;
 /// right after Windows starts or wakes the WSL service can take a few
@@ -330,7 +330,7 @@ fn existing_ubuntu() -> Option<String> {
     distros().unwrap_or_default().into_iter().find(|d| d.starts_with("Ubuntu"))
 }
 
-/// Another Docker on this PC: Docker Desktop, or a docker CLI on PATH that is not Kiri's.
+/// Another Docker on this PC: Docker Desktop, or a docker CLI on PATH that is not Hangar's.
 fn other_docker() -> bool {
     let desktop = std::env::var_os("ProgramFiles").is_some_and(|p| Path::new(&p).join(r"Docker\Docker\Docker Desktop.exe").is_file());
     let ours = dir().join("bin");
@@ -349,7 +349,7 @@ fn restarted_since(at: u64) -> bool {
     now_secs().saturating_sub(uptime) > at
 }
 
-/// Whether the window should open on setup rather than Kiri.
+/// Whether the window should open on setup rather than Hangar.
 /// Never opens setup (which could re-create an empty distro) when a custom
 /// storage folder in `storage.json` is currently offline.
 pub fn needed() -> bool {
@@ -435,7 +435,7 @@ fn fresh_state(step: &'static str, s: &Saved, existing_ubuntu: bool) -> State {
     State {
         step,
         linux: s.linux.clone(),
-        sizes: json!({"wsl": WSL_MSI.size, "ubuntu": UBUNTU.size, "kiri": std::fs::metadata(bundle().join("kiri-linux.tar.gz")).map_or(0, |m| m.len())}),
+        sizes: json!({"wsl": WSL_MSI.size, "ubuntu": UBUNTU.size, "hangar": std::fs::metadata(bundle().join("hangar-linux.tar.gz")).map_or(0, |m| m.len())}),
         existing_ubuntu,
         other_docker: other,
         other_engine: crate::buildwith::other_engine(),
@@ -459,7 +459,7 @@ fn update(f: impl FnOnce(&mut State)) {
         v["type"] = json!("setup");
         v.to_string()
     };
-    Handle.eval(format!("window.kiri && kiri.on({json})"));
+    Handle.eval(format!("window.hangar && hangar.on({json})"));
 }
 
 fn tasks(labels: &[String]) -> Vec<Task> {
@@ -542,7 +542,7 @@ fn mb(bytes: u64) -> u64 {
     (bytes + 500_000) / 1_000_000
 }
 
-/// Downloads `pin` into %LOCALAPPDATA%\Kiri\downloads with curl.exe (part
+/// Downloads `pin` into %LOCALAPPDATA%\Hangar\downloads with curl.exe (part
 /// of Windows), showing bytes, speed and time left, then checks its SHA-256.
 fn download(pin: &Pin, task_index: usize) -> io::Result<PathBuf> {
     let dl = dir().join("downloads");
@@ -611,15 +611,15 @@ pub(crate) fn sha256(path: &Path) -> io::Result<String> {
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Runs kiri-admin.ps1 (contrib/windows, installed beside this exe) with
+/// Runs hangar-admin.ps1 (contrib/windows, installed beside this exe) with
 /// `args` in an elevated PowerShell (Windows asks for approval) and returns
 /// its exit code; a refusal is "cancelled". A script file checked against
 /// this build's SHA-256, not script text in this binary run with
 /// -EncodedCommand: an elevated, hidden PowerShell fed an encoded script is
-/// what malware droppers do, and Defender quarantined kiri-win.exe 0.1.7 as
+/// what malware droppers do, and Defender quarantined hangar-win.exe 0.1.7 as
 /// Trojan:Win32/Bearfoos.A!ml for carrying it.
 fn elevated(args: &[&str]) -> io::Result<i32> {
-    let script = verified("kiri-admin.ps1")?;
+    let script = verified("hangar-admin.ps1")?;
     match crate::win::elevated_script(&script, args) {
         // As before: anything that kept it from starting reads as declined.
         Err(e) => {
@@ -631,7 +631,7 @@ fn elevated(args: &[&str]) -> io::Result<i32> {
     }
 }
 
-/// What a `kiri-admin.ps1 -Wsl` or `-Components` exit code says went
+/// What a `hangar-admin.ps1 -Wsl` or `-Components` exit code says went
 /// wrong; None when it succeeded (0, or 3010: Windows must restart). Codes
 /// the script does not give a meaning of its own are dism.exe's, passed
 /// through.
@@ -690,7 +690,7 @@ fn install_wsl() -> io::Result<()> {
     task(approval, "active", &tr("Windows is asking"));
     // The downloaded MSI lives in a user-writable folder, so a process at
     // the user's own integrity could swap it between its SHA-256 check above
-    // and the elevated install. kiri-admin.ps1 -Wsl re-verifies it, as admin,
+    // and the elevated install. hangar-admin.ps1 -Wsl re-verifies it, as admin,
     // on a copy the user cannot touch, and requires it to be Microsoft-signed,
     // before running it; its exit codes are read below.
     let msi_path = msi.as_ref().map(|m| m.to_string_lossy().into_owned());
@@ -721,7 +721,7 @@ fn install_wsl() -> io::Result<()> {
         s.restart_after = Some(now_secs());
         s.components_on_at = s.restart_after;
         save(&s);
-        // After the restart, Kiri opens once by itself and carries on.
+        // After the restart, Hangar opens once by itself and carries on.
         if let Ok(exe) = std::env::current_exe() {
             let registered = quiet("reg.exe")
                 .args(["add", r"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce", "/v", "KiriSetup", "/t", "REG_SZ", "/d", &format!("\"{}\"", exe.display()), "/f"])
@@ -744,29 +744,29 @@ fn install_wsl() -> io::Result<()> {
     Ok(())
 }
 
-/// Step 2: Kiri Linux from the bundle, or Ubuntu (already here, or downloaded).
+/// Step 2: Hangar Linux from the bundle, or Ubuntu (already here, or downloaded).
 fn install_linux(kind: &str) -> io::Result<()> {
-    // The engine and Kiri Linux in the bundle are this build's architecture.
+    // The engine and Hangar Linux in the bundle are this build's architecture.
     if let Some(e) = crate::win::arch_mismatch() {
         return Err(io::Error::other(e));
     }
     let base = dir().join("wsl");
     std::fs::create_dir_all(&base)?;
-    let distro = if kind == "kiri" {
+    let distro = if kind == "hangar" {
         update(|s| s.tasks = tasks(&[tr("Unpack Hangar Linux"), tr("Add it to WSL"), tr("Start it")]));
         task(0, "active", "");
-        let tar = verified("kiri-linux.tar.gz")?;
+        let tar = verified("hangar-linux.tar.gz")?;
         task(0, "done", &format!("{} MB", std::fs::metadata(&tar)?.len().div_ceil(1_000_000)));
         task(1, "active", "");
-        if !distros().unwrap_or_default().iter().any(|d| d == KIRI_DISTRO) {
-            log_line(&format!("wsl --import {KIRI_DISTRO} {} kiri-linux.tar.gz --version 2", base.join(KIRI_DISTRO).display()));
-            wsl_ok(quiet("wsl.exe").args(["--import", KIRI_DISTRO]).arg(base.join(KIRI_DISTRO)).arg(&tar).args(["--version", "2"]))?;
+        if !distros().unwrap_or_default().iter().any(|d| d == HANGAR_DISTRO) {
+            log_line(&format!("wsl --import {HANGAR_DISTRO} {} hangar-linux.tar.gz --version 2", base.join(HANGAR_DISTRO).display()));
+            wsl_ok(quiet("wsl.exe").args(["--import", HANGAR_DISTRO]).arg(base.join(HANGAR_DISTRO)).arg(&tar).args(["--version", "2"]))?;
         }
         task(1, "done", "");
         task(2, "active", "");
-        wsl_ok(quiet("wsl.exe").args(["-d", KIRI_DISTRO, "-u", "root", "--", "/usr/local/bin/kiri-start"]))?;
+        wsl_ok(quiet("wsl.exe").args(["-d", HANGAR_DISTRO, "-u", "root", "--", "/usr/local/bin/hangar-start"]))?;
         task(2, "done", "");
-        KIRI_DISTRO.to_owned()
+        HANGAR_DISTRO.to_owned()
     } else {
         let existing = existing_ubuntu();
         let distro = match existing {
@@ -794,7 +794,7 @@ fn install_linux(kind: &str) -> io::Result<()> {
         };
         task(1, "active", "");
         // The engine binaries install.sh copies are checked too.
-        verified("kiri")?;
+        verified("hangar")?;
         verified("kiri-init")?;
         let install = to_wsl(&distro, &verified("install.sh")?)?;
         wsl_ok(quiet("wsl.exe").args(["-d", &distro, "-u", "root", "--", "sh", &install]))?;
@@ -841,8 +841,8 @@ fn engine() -> io::Result<()> {
     });
     task(0, "active", "");
     let t0 = Instant::now();
-    // Started here, not only waited for: setup resumed after Kiri or
-    // Windows restarted finds Kiri's Linux there but its engine not running,
+    // Started here, not only waited for: setup resumed after Hangar or
+    // Windows restarted finds Hangar's Linux there but its engine not running,
     // and nothing else starts it while the window is on setup.
     if !crate::client::alive()
         && let Err(e) = crate::engine::ensure_daemon()
@@ -913,7 +913,7 @@ fn tools() -> io::Result<()> {
         s.tasks = tasks(&["docker 29.9.2".to_owned(), "Compose v5.8.0".to_owned(), "buildx v0.38.1".to_owned(), tr("docker build on Hangar"), tr("Make Hangar the default")]);
     });
     task(0, "active", "");
-    for f in ["bin/docker.exe", "bin/kiri.exe", "bin/cli-plugins/docker-compose.exe", "bin/cli-plugins/docker-buildx.exe"] {
+    for f in ["bin/docker.exe", "bin/hangar.exe", "bin/cli-plugins/docker-compose.exe", "bin/cli-plugins/docker-buildx.exe"] {
         verified(f)?;
     }
     let make_default = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|s| s.make_default);
@@ -925,7 +925,7 @@ fn tools() -> io::Result<()> {
     // files and run from its file with its parameters as arguments. Not a
     // copy in this binary run through [scriptblock]::Create from Base64:
     // that is the textbook dropper, and Defender's heuristics flagged
-    // kiri-win.exe 0.1.7 for it (Trojan:Win32/Bearfoos.A!ml).
+    // hangar-win.exe 0.1.7 for it (Trojan:Win32/Bearfoos.A!ml).
     let script = verified("setup-tools.ps1")?;
     let mut cmd = quiet("powershell.exe");
     cmd.args(crate::win::PS_FILE).arg(&script).arg("-Bundle").arg(bundle());
@@ -979,11 +979,11 @@ fn tools() -> io::Result<()> {
         let _ = crate::dockerctx::set_current(&dir.join("config.json"), before_ctx.as_deref().unwrap_or("default"));
         task(4, "done", &tr("skipped"));
     }
-    // From here on Kiri runs from %LOCALAPPDATA%\Kiri, not the download folder.
+    // From here on Hangar runs from %LOCALAPPDATA%\Hangar, not the download folder.
     if let Ok(exe) = std::env::current_exe() {
-        let installed = dir().join("kiri-win.exe");
+        let installed = dir().join("hangar-win.exe");
         if exe != installed {
-            std::fs::copy(&exe, &installed).map_err(|e| io::Error::other(format!("could not install kiri-win.exe to {}: {e}", installed.display())))?;
+            std::fs::copy(&exe, &installed).map_err(|e| io::Error::other(format!("could not install hangar-win.exe to {}: {e}", installed.display())))?;
         }
     }
     update(|s| {
@@ -993,7 +993,7 @@ fn tools() -> io::Result<()> {
     Ok(())
 }
 
-/// Ready → Open Kiri: remember setup is done, start at sign-in if asked.
+/// Ready → Open Hangar: remember setup is done, start at sign-in if asked.
 fn finish() {
     let autostart = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_none_or(|s| s.autostart);
     crate::engine::heal_docker_config(&crate::client::pipe());
@@ -1001,12 +1001,12 @@ fn finish() {
     if STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().is_some_and(|s| s.make_default)
         && let Err(e) = crate::engine::use_kiri_context()
     {
-        crate::serve::log(&format!("docker context: could not make kiri default ({e})"));
+        crate::serve::log(&format!("docker context: could not make hangar default ({e})"));
     }
-    // Which builder docker build uses: asked with another engine here, Kiri's without.
+    // Which builder docker build uses: asked with another engine here, Hangar's without.
     let asked = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().filter(|s| s.other_docker).map(|s| s.build_kiri);
     let built = match asked {
-        Some(kiri) => crate::buildwith::choose(if kiri { crate::buildwith::With::Kiri } else { crate::buildwith::With::Docker }),
+        Some(hangar) => crate::buildwith::choose(if hangar { crate::buildwith::With::Hangar } else { crate::buildwith::With::Docker }),
         None => crate::buildwith::apply(),
     };
     if let Err(e) = built {
@@ -1019,12 +1019,12 @@ fn finish() {
     s.last_error = None;
     save(&s);
     crate::serve::set_setup_pending(false);
-    let exe = dir().join("kiri-win.exe");
+    let exe = dir().join("hangar-win.exe");
     if autostart {
         if exe.is_file() {
             let _ = set_start_at_login_named(RUN_VALUE, true, &exe);
         } else {
-            crate::serve::log("not set to start at sign-in: kiri-win.exe is not installed");
+            crate::serve::log("not set to start at sign-in: hangar-win.exe is not installed");
         }
     } else {
         let _ = set_start_at_login_named(RUN_VALUE, false, &exe);
@@ -1034,7 +1034,7 @@ fn finish() {
 }
 
 pub const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-pub const RUN_VALUE: &str = "Kiri";
+pub const RUN_VALUE: &str = "Hangar";
 
 pub fn run_reg_value(exe: &Path) -> String {
     format!("\"{}\" --background", exe.display())
@@ -1092,7 +1092,7 @@ pub fn set_start_at_login_named(value_name: &str, on: bool, exe: &Path) -> io::R
 }
 
 pub fn set_start_at_login(on: bool) -> io::Result<()> {
-    let installed = dir().join("kiri-win.exe");
+    let installed = dir().join("hangar-win.exe");
     let exe = if installed.is_file() { installed } else { std::env::current_exe()? };
     set_start_at_login_named(RUN_VALUE, on, &exe)
 }
@@ -1150,7 +1150,7 @@ pub fn on_message(msg: &str) {
         }
         "setup-later" => Handle.run(crate::app::Ui::hide),
         "setup-choose" => {
-            let kind = if v["value"] == "ubuntu" { "ubuntu" } else { "kiri" };
+            let kind = if v["value"] == "ubuntu" { "ubuntu" } else { "hangar" };
             update(|s| s.linux = Some(kind.to_owned()));
             run("linux", move || install_linux(kind));
         }
@@ -1160,14 +1160,14 @@ pub fn on_message(msg: &str) {
                 while BUSY.load(Ordering::SeqCst) {
                     std::thread::sleep(Duration::from_millis(100));
                 }
-                update(|s| s.linux = Some("kiri".into()));
-                run("linux", || install_linux("kiri"));
+                update(|s| s.linux = Some("hangar".into()));
+                run("linux", || install_linux("hangar"));
             });
         }
         "setup-cancel" => CANCEL.store(true, Ordering::SeqCst),
         "setup-retry" => {
             let step = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().map_or("welcome", |s| s.step);
-            let linux = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(|s| s.linux.clone()).unwrap_or_else(|| "kiri".into());
+            let linux = STATE.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(|s| s.linux.clone()).unwrap_or_else(|| "hangar".into());
             match step {
                 "wsl" => run("wsl", install_wsl),
                 "linux" => run("linux", move || install_linux(&linux)),
@@ -1178,7 +1178,7 @@ pub fn on_message(msg: &str) {
         }
         "setup-default" => update(|s| s.make_default = v["value"] == true),
         "setup-autostart" => update(|s| s.autostart = v["value"] == true),
-        "setup-build" => update(|s| s.build_kiri = v["value"] == "kiri"),
+        "setup-build" => update(|s| s.build_kiri = v["value"] == "hangar"),
         "setup-open" => finish(),
         // SAFETY: ends this thread's message loop; run on the window's thread.
         "setup-quit" => Handle.run(|_| unsafe { windows::Win32::UI::WindowsAndMessaging::PostQuitMessage(0) }),
@@ -1223,7 +1223,7 @@ mod tests {
             assert!(super::nothing_listed(&utf16(m)) && super::component_required(&utf16(m)), "{m}");
         }
         // A distro list cut short at an odd byte loses the half unit, not a letter more.
-        assert_eq!(super::wsl_text(&utf16("kiri\r\nUbuntu")[..23]), "kiri\r\nUbunt");
+        assert_eq!(super::wsl_text(&utf16("hangar\r\nUbuntu")[..23]), "hangar\r\nUbunt");
         // UTF-16 with no ASCII and no BOM is byte for byte valid UTF-8: only
         // the mark tells it apart.
         assert_eq!(super::wsl_text(&[&[0xFF, 0xFE][..], &utf16("ぁぃぅ")].concat()), "ぁぃぅ");
@@ -1234,14 +1234,14 @@ mod tests {
         // What a Linux command run through wsl.exe prints is UTF-8, colour
         // codes and all, whatever its length.
         for m in [
-            "\x1b[31merror:\x1b[0m kiri-start: no such file\n",
+            "\x1b[31merror:\x1b[0m hangar-start: no such file\n",
             "\x1b[1mok\x1b[0m\r\n",
             "Für\n",
             "Für\r\n",
             "Для\r\n",
             // Even lengths with a terminal title (BEL), a spinner (BS), DEL,
             // a C1 control and a literal replacement character.
-            "\x1b]0;kiri\x07ok\n",
+            "\x1b]0;hangar\x07ok\n",
             "\x1b]8;;https://x\x07link\x1b]8;;\x07\n",
             "|\x08/\x08-ok\n",
             "a\x7fb\n",
@@ -1268,8 +1268,8 @@ mod tests {
         assert!(!super::component_required(&utf16("Windows Subsystem for Linux has no installed distributions.\r\nError code: Wsl/WSL_E_DEFAULT_DISTRO_NOT_FOUND\r\n")));
     }
 
-    /// kiri-admin.ps1 as installed beside kiri-win.exe.
-    const ADMIN_SCRIPT: &str = include_str!("../../../contrib/windows/kiri-admin.ps1");
+    /// hangar-admin.ps1 as installed beside hangar-win.exe.
+    const ADMIN_SCRIPT: &str = include_str!("../../../contrib/windows/hangar-admin.ps1");
 
     /// The script's lines that are not comments.
     fn admin_code() -> impl Iterator<Item = &'static str> {
@@ -1286,13 +1286,13 @@ mod tests {
     #[test]
     fn the_admin_script_turns_on_both_wsl_components() {
         let feature = |name: &str| admin_code().any(|l| l.contains(&format!("'/featurename:{name}'")));
-        assert!(feature("Microsoft-Windows-Subsystem-Linux"), "kiri-admin.ps1 must turn on the Subsystem for Linux component");
-        assert!(feature("VirtualMachinePlatform"), "kiri-admin.ps1 must turn on Virtual Machine Platform");
+        assert!(feature("Microsoft-Windows-Subsystem-Linux"), "hangar-admin.ps1 must turn on the Subsystem for Linux component");
+        assert!(feature("VirtualMachinePlatform"), "hangar-admin.ps1 must turn on Virtual Machine Platform");
         let args = admin_code().find(|l| l.starts_with("$featureArgs = ")).unwrap_or_default();
         for a in ["'/online'", "'/enable-feature'", "'/all'", "'/norestart'"] {
             assert!(args.contains(a), "$featureArgs lacks {a}");
         }
-        assert!(admin_code().any(|l| l.contains("[switch]$Components")), "kiri-admin.ps1 has no -Components");
+        assert!(admin_code().any(|l| l.contains("[switch]$Components")), "hangar-admin.ps1 has no -Components");
         // Both modes run dism.exe with those arguments, and pass its code on.
         for mode in ["Wsl", "Components"] {
             let block = admin_block(mode);
@@ -1306,7 +1306,7 @@ mod tests {
     fn the_admin_script_takes_one_mode_per_run() {
         let check = admin_code().position(|l| l.contains("@($Wsl.IsPresent, $Components.IsPresent, $Dns.IsPresent) -eq $true).Count -ne 1) { throw"));
         let first_mode = admin_code().position(|l| l.starts_with("if ($Wsl) {"));
-        assert!(check.is_some() && check < first_mode, "kiri-admin.ps1 must refuse two modes before running either");
+        assert!(check.is_some() && check < first_mode, "hangar-admin.ps1 must refuse two modes before running either");
     }
 
     #[test]
@@ -1332,7 +1332,7 @@ mod tests {
             for pair in words.windows(2).filter(|w| w[0] == "exit") {
                 match pair[1].parse::<i32>() {
                     Ok(n) => codes.push(n),
-                    Err(_) => assert!(matches!(pair[1], "$features" | "(dismfailed"), "kiri-admin.ps1 exits with {:?}: {line}", pair[1]),
+                    Err(_) => assert!(matches!(pair[1], "$features" | "(dismfailed"), "hangar-admin.ps1 exits with {:?}: {line}", pair[1]),
                 }
             }
             assert!(!words.last().is_some_and(|w| *w == "exit"), "a bare exit: {line}");
@@ -1348,7 +1348,7 @@ mod tests {
             (24, "Windows could not turn on WSL's optional components (dism.exe failed)"),
         ];
         for code in codes.into_iter().filter(|c| !matches!(c, 0 | 1 | 3010)) {
-            assert!(own.iter().any(|(c, _)| *c == code), "exit {code} from kiri-admin.ps1 has no message of its own");
+            assert!(own.iter().any(|(c, _)| *c == code), "exit {code} from hangar-admin.ps1 has no message of its own");
         }
         for (code, why) in own {
             assert_eq!(super::admin_wsl_failed(code).as_deref(), Some(why), "exit {code}");
@@ -1426,14 +1426,14 @@ mod tests {
         use super::needs_setup;
         let listed = |names: &[&str]| -> Option<Vec<String>> { Some(names.iter().map(|n| n.to_string()).collect()) };
         // First run, or no distro picked yet: setup, without asking WSL.
-        assert!(needs_setup(false, Some("kiri"), || panic!("asked WSL")));
+        assert!(needs_setup(false, Some("hangar"), || panic!("asked WSL")));
         assert!(needs_setup(true, None, || panic!("asked WSL")));
         // Hangar's distro listed: Hangar. Gone from the list: setup again.
-        assert!(!needs_setup(true, Some("kiri"), || listed(&["docker-desktop", "kiri"])));
-        assert!(needs_setup(true, Some("kiri"), || listed(&["Ubuntu"])));
-        assert!(needs_setup(true, Some("kiri"), || listed(&[])));
+        assert!(!needs_setup(true, Some("hangar"), || listed(&["docker-desktop", "hangar"])));
+        assert!(needs_setup(true, Some("hangar"), || listed(&["Ubuntu"])));
+        assert!(needs_setup(true, Some("hangar"), || listed(&[])));
         // WSL failed or timed out: not a missing distro.
-        assert!(!needs_setup(true, Some("kiri"), || None));
+        assert!(!needs_setup(true, Some("hangar"), || None));
 
         // A failed `wsl -l` that says there is nothing to list, in WSL's
         // UTF-16, translated too, against one that only timed out.
@@ -1453,17 +1453,17 @@ mod tests {
         // Setup done, and `wsl -l -q` hangs (about ten minutes of pings
         // stand in for it): the main window, once the limit kills it.
         let t = Instant::now();
-        assert!(!needs_setup(true, Some("kiri"), || listed_by(quiet("ping.exe").args(["-n", "600", "127.0.0.1"]), Duration::from_millis(300))));
+        assert!(!needs_setup(true, Some("hangar"), || listed_by(quiet("ping.exe").args(["-n", "600", "127.0.0.1"]), Duration::from_millis(300))));
         assert!(t.elapsed() < ten, "waited {:?}", t.elapsed());
         // It fails with WSL's own time-out: the main window too.
-        assert!(!needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Error code: Wsl/Service/WSAETIMEDOUT 1>&2 & exit 1"), ten)));
+        assert!(!needs_setup(true, Some("hangar"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Error code: Wsl/Service/WSAETIMEDOUT 1>&2 & exit 1"), ten)));
         // It answers: Hangar's distro listed, the main window; gone, setup.
-        assert!(!needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo docker-desktop& echo kiri"), ten)));
-        assert!(needs_setup(true, Some("kiri"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Ubuntu"), ten)));
+        assert!(!needs_setup(true, Some("hangar"), || listed_by(quiet("cmd.exe").raw_arg("/c echo docker-desktop& echo hangar"), ten)));
+        assert!(needs_setup(true, Some("hangar"), || listed_by(quiet("cmd.exe").raw_arg("/c echo Ubuntu"), ten)));
         // No WSL at all lists nothing: setup.
-        assert!(needs_setup(true, Some("kiri"), || listed_by(&mut std::process::Command::new("kiri-no-such-wsl.exe"), ten)));
+        assert!(needs_setup(true, Some("hangar"), || listed_by(&mut std::process::Command::new("kiri-no-such-wsl.exe"), ten)));
         // A first run never waits on WSL before the window opens.
-        assert!(needs_setup(false, Some("kiri"), || panic!("asked WSL")));
+        assert!(needs_setup(false, Some("hangar"), || panic!("asked WSL")));
     }
 
     #[test]
@@ -1474,38 +1474,38 @@ mod tests {
         let ten = Duration::from_secs(10);
         let off = listing_by(quiet("cmd.exe").raw_arg("/c echo Error code: Wsl/WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED 1>&2 & exit 1"), ten);
         assert!(off.components_off && off.distros == Some(Vec::new()));
-        let on = listing_by(quiet("cmd.exe").raw_arg("/c echo kiri"), ten);
-        assert!(!on.components_off && on.distros == Some(vec!["kiri".to_owned()]));
+        let on = listing_by(quiet("cmd.exe").raw_arg("/c echo hangar"), ten);
+        assert!(!on.components_off && on.distros == Some(vec!["hangar".to_owned()]));
         let silent = listing_by(quiet("cmd.exe").raw_arg("/c echo Error code: Wsl/Service/WSAETIMEDOUT 1>&2 & exit 1"), ten);
         assert!(!silent.components_off && silent.distros.is_none());
     }
 
     #[test]
     fn start_at_login_registry_commands_and_query_parsing() {
-        let exe = std::path::Path::new(r"C:\Users\me\AppData\Local\Kiri\kiri-win.exe");
-        assert_eq!(super::run_reg_value(exe), r#""C:\Users\me\AppData\Local\Kiri\kiri-win.exe" --background"#);
+        let exe = std::path::Path::new(r"C:\Users\me\AppData\Local\Hangar\hangar-win.exe");
+        assert_eq!(super::run_reg_value(exe), r#""C:\Users\me\AppData\Local\Hangar\hangar-win.exe" --background"#);
         assert_eq!(
-            super::run_reg_args("Kiri", true, exe),
+            super::run_reg_args("Hangar", true, exe),
             vec![
                 "add",
                 r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
                 "/v",
-                "Kiri",
+                "Hangar",
                 "/t",
                 "REG_SZ",
                 "/d",
-                r#""C:\Users\me\AppData\Local\Kiri\kiri-win.exe" --background"#,
+                r#""C:\Users\me\AppData\Local\Hangar\hangar-win.exe" --background"#,
                 "/f",
             ]
         );
         assert_eq!(
-            super::run_reg_args("Kiri", false, exe),
-            vec!["delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "Kiri", "/f"]
+            super::run_reg_args("Hangar", false, exe),
+            vec!["delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "Hangar", "/f"]
         );
-        let out = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    Kiri    REG_SZ    \"C:\\Users\\me\\AppData\\Local\\Kiri\\kiri-win.exe\" --background\r\n\r\n";
-        assert!(super::parse_run_reg_query(true, out, "Kiri"));
-        assert!(!super::parse_run_reg_query(false, out, "Kiri"));
-        assert!(!super::parse_run_reg_query(true, "", "Kiri"));
+        let out = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    Hangar    REG_SZ    \"C:\\Users\\me\\AppData\\Local\\Hangar\\hangar-win.exe\" --background\r\n\r\n";
+        assert!(super::parse_run_reg_query(true, out, "Hangar"));
+        assert!(!super::parse_run_reg_query(false, out, "Hangar"));
+        assert!(!super::parse_run_reg_query(true, "", "Hangar"));
 
         let test_val = format!("KiriTest368_{}", std::process::id());
         let _ = super::set_start_at_login_named(&test_val, false, exe);

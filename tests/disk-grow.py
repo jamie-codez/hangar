@@ -2,7 +2,7 @@
 """VM disk growth on macOS, in a disposable daemon with its own data and state.
 
 cargo xtask host && cargo xtask guest
-python3 tests/disk-grow.py [target/release/kiri] [--guest-dir guest/out]
+python3 tests/disk-grow.py [target/release/hangar] [--guest-dir guest/out]
 """
 import argparse
 import os
@@ -22,29 +22,29 @@ def main():
         return
     repo = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", nargs="?", default=repo / "target/release/kiri", type=Path)
+    parser.add_argument("binary", nargs="?", default=repo / "target/release/hangar", type=Path)
     parser.add_argument("--guest-dir", default=repo / "guest/out", type=Path)
     args = parser.parse_args()
     feature = "disk" + secrets.token_hex(4)
-    state = Path.home() / (".kiri-" + feature)
+    state = Path.home() / (".hangar-" + feature)
     assert not state.exists()
     env = os.environ.copy()
-    for key in ["DOCKER_CONTEXT", "DOCKER_HOST", "KIRI_DISK_GB"]:
+    for key in ["DOCKER_CONTEXT", "DOCKER_HOST", "HANGAR_DISK_GB"]:
         env.pop(key, None)
     with tempfile.TemporaryDirectory(prefix="kiri-disk-", dir="/tmp") as directory:
         work = Path(directory).resolve()
-        contents = work / "Kiri Disk.app/Contents"
+        contents = work / "Hangar Disk.app/Contents"
         (contents / "MacOS").mkdir(parents=True)
-        binary = contents / "MacOS/kiri"
+        binary = contents / "MacOS/hangar"
         shutil.copy2(args.binary.resolve(), binary)
         (contents / "Info.plist").write_bytes(plistlib.dumps({
             "CFBundleIdentifier": "dev.hangar.app." + feature,
-            "CFBundleExecutable": "kiri",
+            "CFBundleExecutable": "hangar",
         }))
         socket = work / "docker.sock"
-        env.update(KIRI_SOCKET=str(socket), KIRI_DATA_DIR=str(work / "data"),
-                   KIRI_GUEST_DIR=str(args.guest_dir.resolve()), KIRI_NO_FINDER="1",
-                   KIRI_IDLE_SECS="0", KIRI_MEMORY_MIB="1024")
+        env.update(HANGAR_SOCKET=str(socket), HANGAR_DATA_DIR=str(work / "data"),
+                   HANGAR_GUEST_DIR=str(args.guest_dir.resolve()), HANGAR_NO_FINDER="1",
+                   HANGAR_IDLE_SECS="0", HANGAR_MEMORY_MIB="1024")
         proc = None
         log = (work / "daemon.log").open("w+")
 
@@ -69,7 +69,7 @@ def main():
             nonlocal proc
             settings = dict(env)
             if size is not None:
-                settings["KIRI_DISK_GB"] = str(size)
+                settings["HANGAR_DISK_GB"] = str(size)
             proc = subprocess.Popen([str(binary), "daemon"], env=settings, stdout=log, stderr=log)
             for _ in range(100):
                 assert proc.poll() is None, "daemon exited before becoming ready"
@@ -107,7 +107,7 @@ def main():
                 stop()
             print("PASS growth, smaller setting, and removed setting across VM restarts", flush=True)
             # A fresh install must grow its copy of the template as well.
-            env["KIRI_DATA_DIR"] = str(work / "fresh")
+            env["HANGAR_DATA_DIR"] = str(work / "fresh")
             start(128)
             volume("echo fresh > /data/keep")
             fresh = (work / "fresh/vm/data.img").stat()

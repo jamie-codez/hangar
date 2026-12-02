@@ -4,16 +4,16 @@ const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 
-kiri.on({
+hangar.on({
   type: "lists",
-  containers: [{ Id: "k8snode000001", Names: ["/kiri-k8s"], Image: "rancher/k3s:v1.31.4-k3s1", State: "running", Status: "Up 2m", Created: 1700000000, Ports: [], Labels: {} }],
+  containers: [{ Id: "k8snode000001", Names: ["/hangar-k8s"], Image: "rancher/k3s:v1.31.4-k3s1", State: "running", Status: "Up 2m", Created: 1700000000, Ports: [], Labels: {} }],
   images: [], volumes: [], networks: [],
 });
-kiri.on({
+hangar.on({
   type: "k8s",
   state: "running",
   ready: true,
-  context: "kiri",
+  context: "hangar",
   port: 6443,
   pods: [{
     ns: "default",
@@ -21,7 +21,7 @@ kiri.on({
     phase: "Running",
     ready: "1/1",
     restarts: 1,
-    node: "kiri-k8s",
+    node: "hangar-k8s",
     created: "2026-11-25T10:00:00Z",
     containers: [{ name: "api", image: "app:1", state: "running", ready: true, restarts: 1 }],
   }],
@@ -31,7 +31,7 @@ kiri.on({
 show("pods");
 openPod("default/api-7d4b9", "logs");
 const key = "default/api-7d4b9/api";
-kiri.on({
+hangar.on({
   type: "k8slogs",
   key,
   parts: [
@@ -72,7 +72,7 @@ t("filtering and clearing pod logs share uniform behavior and reset numbering", 
 
   document.querySelector("[data-klogclear]").click();
   eq(klog.childElementCount, 0, "cleared");
-  kiri.on({ type: "k8slogs", key, parts: [{ t: "restarted line\n", e: false }] });
+  hangar.on({ type: "k8slogs", key, parts: [{ t: "restarted line\n", e: false }] });
   eq(klog.firstElementChild?.dataset.n, "1", "restarted line number");
 });
 

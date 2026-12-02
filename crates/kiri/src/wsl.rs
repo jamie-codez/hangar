@@ -1,11 +1,11 @@
-//! `kiri k8s`, `kiri machine`, `kiri diag`, `kiri usb`, `kiri domains`,
-//! `kiri registry`, `kiri scan` and `kiri storage` on Windows (and the
-//! engine's half of `kiri doctor`, doctor.rs): the engine's own
-//! commands, run by the Linux `kiri` in the WSL distro Kiri's engine lives
+//! `hangar k8s`, `hangar machine`, `hangar diag`, `hangar usb`, `hangar domains`,
+//! `hangar registry`, `hangar scan` and `hangar storage` on Windows (and the
+//! engine's half of `hangar doctor`, doctor.rs): the engine's own
+//! commands, run by the Linux `hangar` in the WSL distro Hangar's engine lives
 //! in, as the engine runs (root, with its HOME), so it finds the daemon's
-//! socket and store. `kiri diag report [--out PATH]` writes the report file
+//! socket and store. `hangar diag report [--out PATH]` writes the report file
 //! directly to the Windows filesystem (rather than inside the WSL Linux
-//! rootfs), and `kiri machine shell` runs on Windows where it has the console
+//! rootfs), and `hangar machine shell` runs on Windows where it has the console
 //! terminal and `docker.exe`.
 
 #![cfg_attr(not(windows), allow(dead_code))]
@@ -18,17 +18,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The commands passed to the engine in WSL.
 pub const COMMANDS: &[&str] = &["k8s", "machine", "diag", "usb", "domains", "registry", "scan", "storage"];
 
-/// In Kiri Linux, kiri-start wakes the engine if it isn't up; in a distro
+/// In Hangar Linux, hangar-start wakes the engine if it isn't up; in a distro
 /// of the user's own, systemd or wsl.conf runs it.
-const SCRIPT: &str = r#"export HOME=/var/lib/kiri-daemon; [ -x /usr/local/bin/kiri-start ] && /usr/local/bin/kiri-start >/dev/null 2>&1; exec /usr/local/bin/kiri "$@""#;
+const SCRIPT: &str = r#"export HOME=/var/lib/hangar-daemon; [ -x /usr/local/bin/hangar-start ] && /usr/local/bin/hangar-start >/dev/null 2>&1; exec /usr/local/bin/hangar "$@""#;
 
 /// Generates the engine's diagnostics report inside WSL into a temporary file
-/// and streams the report text back to `kiri.exe` on Windows so `kiri.exe` can
+/// and streams the report text back to `hangar.exe` on Windows so `hangar.exe` can
 /// write the output file directly on the Windows filesystem.
-const REPORT_SCRIPT: &str = r#"export HOME=/var/lib/kiri-daemon; [ -x /usr/local/bin/kiri-start ] && /usr/local/bin/kiri-start >/dev/null 2>&1; tmp="$(mktemp /tmp/kiri-report.XXXXXX 2>/dev/null || mktemp /run/kiri-report.XXXXXX)" || exit $?; trap 'rm -f "$tmp"' EXIT; if [ "$1" = "--send" ]; then /usr/local/bin/kiri diag report --out "$tmp" --send | grep -v '^saved the report to ' >&2 || exit $?; else /usr/local/bin/kiri diag report --out "$tmp" >/dev/null || exit $?; fi; cat "$tmp""#;
+const REPORT_SCRIPT: &str = r#"export HOME=/var/lib/hangar-daemon; [ -x /usr/local/bin/hangar-start ] && /usr/local/bin/hangar-start >/dev/null 2>&1; tmp="$(mktemp /tmp/kiri-report.XXXXXX 2>/dev/null || mktemp /run/hangar-report.XXXXXX)" || exit $?; trap 'rm -f "$tmp"' EXIT; if [ "$1" = "--send" ]; then /usr/local/bin/hangar diag report --out "$tmp" --send | grep -v '^saved the report to ' >&2 || exit $?; else /usr/local/bin/hangar diag report --out "$tmp" >/dev/null || exit $?; fi; cat "$tmp""#;
 
-/// Parses `kiri diag report` arguments (`[--out PATH | -o PATH | --out=PATH] [--send]`).
-/// Returns `None` if unrecognized flags are present so WSL's `kiri diag report`
+/// Parses `hangar diag report` arguments (`[--out PATH | -o PATH | --out=PATH] [--send]`).
+/// Returns `None` if unrecognized flags are present so WSL's `hangar diag report`
 /// prints usage and exits with its error code.
 pub fn parse_diag_report_args(args: &[String]) -> Option<(Option<PathBuf>, bool)> {
     let mut out = None;
@@ -81,7 +81,7 @@ fn windows_ui_log_section() -> String {
     let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") else {
         return String::new();
     };
-    let path = PathBuf::from(local_app_data).join("Kiri").join("kiri-win.log");
+    let path = PathBuf::from(local_app_data).join("Hangar").join("hangar-win.log");
     let Ok(mut f) = std::fs::File::open(&path) else {
         return String::new();
     };
@@ -102,7 +102,7 @@ fn windows_ui_log_section() -> String {
         return String::new();
     }
     let redacted = redact_windows_home(body.trim_end());
-    format!("\n==== Windows UI log (%LOCALAPPDATA%\\Kiri\\kiri-win.log) ====\n{redacted}\n")
+    format!("\n==== Windows UI log (%LOCALAPPDATA%\\Hangar\\hangar-win.log) ====\n{redacted}\n")
 }
 
 fn diag_report(rest: &[String]) -> io::Result<bool> {
@@ -116,7 +116,7 @@ fn diag_report(rest: &[String]) -> io::Result<bool> {
     let distro = distro().ok_or_else(|| io::Error::other("Hangar isn't set up yet. Open Hangar from the Start menu first"))?;
     let system = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
     let mut cmd = Command::new(system.join("System32").join("wsl.exe"));
-    cmd.args(["-d", &distro, "-u", "root", "-e", "sh", "-c", REPORT_SCRIPT, "kiri"]);
+    cmd.args(["-d", &distro, "-u", "root", "-e", "sh", "-c", REPORT_SCRIPT, "hangar"]);
     if send_it {
         cmd.arg("--send");
     }
@@ -142,7 +142,7 @@ fn diag_report(rest: &[String]) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Normalizes `kiri k8s set` arguments before passing them through `wsl.exe`,
+/// Normalizes `hangar k8s set` arguments before passing them through `wsl.exe`,
 /// combining `["--flag", ""]` into `["--flag="]` so `wsl.exe` on Windows never
 /// receives a bare empty string token that its command-line splitter could drop.
 pub(crate) fn forward_args(args: &[String]) -> Vec<String> {
@@ -170,9 +170,9 @@ pub(crate) fn forward_args(args: &[String]) -> Vec<String> {
     out
 }
 
-/// Builds the full `wsl.exe` argument vector for forwarding `kiri <args>` into WSL.
+/// Builds the full `wsl.exe` argument vector for forwarding `hangar <args>` into WSL.
 pub(crate) fn wsl_command_args(distro: &str, args: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = ["-d", distro, "-u", "root", "-e", "sh", "-c", SCRIPT, "kiri"]
+    let mut out: Vec<String> = ["-d", distro, "-u", "root", "-e", "sh", "-c", SCRIPT, "hangar"]
         .into_iter()
         .map(str::to_owned)
         .collect();
@@ -180,16 +180,16 @@ pub(crate) fn wsl_command_args(distro: &str, args: &[String]) -> Vec<String> {
     out
 }
 
-/// Default Windows named pipe served by `kiri-win.exe`.
-const PIPE: &str = r"\\.\pipe\kiri";
+/// Default Windows named pipe served by `hangar-win.exe`.
+const PIPE: &str = r"\\.\pipe\hangar";
 
-/// Path to the Windows-side stopped marker (`%LOCALAPPDATA%\Kiri\stopped`),
-/// shared with `kiri-win.exe`.
+/// Path to the Windows-side stopped marker (`%LOCALAPPDATA%\Hangar\stopped`),
+/// shared with `hangar-win.exe`.
 pub(crate) fn stopped_marker_in(local_app_data: &Path) -> PathBuf {
-    local_app_data.join("Kiri").join("stopped")
+    local_app_data.join("Hangar").join("stopped")
 }
 
-/// Removes `%LOCALAPPDATA%\Kiri\stopped` if present.
+/// Removes `%LOCALAPPDATA%\Hangar\stopped` if present.
 pub(crate) fn clear_stopped_marker_at(path: &Path) {
     let _ = std::fs::remove_file(path);
 }
@@ -213,13 +213,13 @@ pub(crate) fn write_stopped_marker() {
     }
 }
 
-/// Sends a control `POST` (`POST /kiri/wake` or `POST /kiri/stop`) over an open
-/// pipe/stream so a running `kiri-win.exe` updates its stopped gate, marker,
+/// Sends a control `POST` (`POST /hangar/wake` or `POST /hangar/stop`) over an open
+/// pipe/stream so a running `hangar-win.exe` updates its stopped gate, marker,
 /// WSL distro, and window/tray immediately.
 pub(crate) fn post_over_stream(mut stream: impl Read + Write, endpoint: &str) -> io::Result<()> {
     write!(
         stream,
-        "POST {endpoint} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+        "POST {endpoint} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
     )?;
     stream.flush()?;
     let mut r = BufReader::new(stream);
@@ -283,11 +283,11 @@ pub(crate) fn post_over_stream(mut stream: impl Read + Write, endpoint: &str) ->
 }
 
 pub(crate) fn wake_over_stream(stream: impl Read + Write) -> io::Result<()> {
-    post_over_stream(stream, "/kiri/wake")
+    post_over_stream(stream, "/hangar/wake")
 }
 
 pub(crate) fn stop_over_stream(stream: impl Read + Write) -> io::Result<()> {
-    post_over_stream(stream, "/kiri/stop")
+    post_over_stream(stream, "/hangar/stop")
 }
 
 #[cfg(windows)]
@@ -315,12 +315,12 @@ fn post_via_pipe(pipe_name: &str, endpoint: &str) -> Option<io::Result<()>> {
 
 #[cfg(windows)]
 pub(crate) fn wake_via_pipe(pipe_name: &str) -> Option<io::Result<()>> {
-    post_via_pipe(pipe_name, "/kiri/wake")
+    post_via_pipe(pipe_name, "/hangar/wake")
 }
 
 #[cfg(windows)]
 pub(crate) fn stop_via_pipe(pipe_name: &str) -> Option<io::Result<()>> {
-    post_via_pipe(pipe_name, "/kiri/stop")
+    post_via_pipe(pipe_name, "/hangar/stop")
 }
 
 #[cfg(not(windows))]
@@ -335,7 +335,7 @@ pub(crate) fn stop_via_pipe(_pipe_name: &str) -> Option<io::Result<()>> {
 
 /// Usage text for WSL-forwarded commands when `-h` / `--help` is passed on
 /// Windows, so asking for help never wakes WSL or executes side effects (#982).
-/// For `kiri machine shell NAME -- <cmd> --help`, stops scanning at `--` so
+/// For `hangar machine shell NAME -- <cmd> --help`, stops scanning at `--` so
 /// `--help` meant for the container command passes through untouched.
 pub(crate) fn help_for(args: &[String]) -> Option<&'static str> {
     let cmd = args.first()?.as_str();
@@ -352,39 +352,39 @@ pub(crate) fn help_for(args: &[String]) -> Option<&'static str> {
         return None;
     }
     match cmd {
-        "start" => Some("usage: kiri start                 start Hangar after a Stop (the window's Start)"),
+        "start" => Some("usage: hangar start                 start Hangar after a Stop (the window's Start)"),
         "k8s" if sub.first().map(String::as_str) == Some("set") => Some(
-            "usage: kiri k8s set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
+            "usage: hangar k8s set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
         ),
         "k8s" => Some(
-            "usage: kiri k8s start [--use] | stop | status [--json] | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
+            "usage: hangar k8s start [--use] | stop | status [--json] | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
         ),
         "machine" => Some(
-            "usage: kiri machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n       kiri machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME",
+            "usage: hangar machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n       hangar machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME",
         ),
         "diag" => Some(
-            "usage: kiri diag logs [-f] [--ui|--engine|--cli] [--errors] [--op ID] [-n N]\n       kiri diag report [--out PATH] [--send]",
+            "usage: hangar diag logs [-f] [--ui|--engine|--cli] [--errors] [--op ID] [-n N]\n       hangar diag report [--out PATH] [--send]",
         ),
         "usb" => Some(
-            "usage: kiri usb [list [--json]] | attach DEVICE | detach DEVICE\n    DEVICE is a location (0x02114000), vendor:product (1532:00d7) or part of the name",
+            "usage: hangar usb [list [--json]] | attach DEVICE | detach DEVICE\n    DEVICE is a location (0x02114000), vendor:product (1532:00d7) or part of the name",
         ),
         "domains" => Some(
-            "usage: kiri domains                          the routers' ports, and whether each runs\n       kiri domains set [--http N] [--https N]   move them (no restart)\n       kiri domains reset                    back to the ports a start gives (a test copy's: off)\n       --json, with any of them, prints the engine's answer as one line of JSON",
+            "usage: hangar domains                          the routers' ports, and whether each runs\n       hangar domains set [--http N] [--https N]   move them (no restart)\n       hangar domains reset                    back to the ports a start gives (a test copy's: off)\n       --json, with any of them, prints the engine's answer as one line of JSON",
         ),
         "registry" => Some(
-            "usage: kiri registry                                  both lists and the file they are in\n       kiri registry insecure [list] | add HOST... | remove HOST...\n       kiri registry mirror [list] | add URL... | remove URL...\n       --json, with any of them: one line of JSON",
+            "usage: hangar registry                                  both lists and the file they are in\n       hangar registry insecure [list] | add HOST... | remove HOST...\n       hangar registry mirror [list] | add URL... | remove URL...\n       --json, with any of them: one line of JSON",
         ),
         "scan" => Some(
-            "usage: kiri scan [--json] [--history] <image>\n       --json     the full report, as JSON\n       --history  the image's kept scans, newest first, without scanning again",
+            "usage: hangar scan [--json] [--history] <image>\n       --json     the full report, as JSON\n       --history  the image's kept scans, newest first, without scanning again",
         ),
         "storage" => Some(
-            "usage: kiri storage [status]   show storage location, disk usage, and reclaimable space\n       kiri storage reclaim    reclaim unused VM disk space back to the host",
+            "usage: hangar storage [status]   show storage location, disk usage, and reclaimable space\n       hangar storage reclaim    reclaim unused VM disk space back to the host",
         ),
         _ => None,
     }
 }
 
-/// Runs `kiri <args>` in WSL and exits with its exit code.
+/// Runs `hangar <args>` in WSL and exits with its exit code.
 pub fn run(args: &[String]) -> io::Result<()> {
     if let Some(help) = help_for(args) {
         println!("{help}");
@@ -431,15 +431,15 @@ pub fn run(args: &[String]) -> io::Result<()> {
 
 /// The distro setup put the engine in (crates/kiri-win/src/setup.rs).
 pub(crate) fn distro() -> Option<String> {
-    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Kiri");
+    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Hangar");
     let v: serde_json::Value = serde_json::from_slice(&std::fs::read(dir.join("setup.json")).ok()?).ok()?;
     v["distro"].as_str().map(str::to_owned)
 }
 
-/// `kiri machine shell NAME [-- CMD...]` on Windows: Kiri's docker.exe runs
-/// the exec, with the console as its terminal, as `kiri exec` does
-/// (crates/kiri/src/docker.rs). Kiri's WSL distro has no docker CLI, so the
-/// Linux `kiri` could not open it there. The machine was made by root in
+/// `hangar machine shell NAME [-- CMD...]` on Windows: Hangar's docker.exe runs
+/// the exec, with the console as its terminal, as `hangar exec` does
+/// (crates/kiri/src/docker.rs). Hangar's WSL distro has no docker CLI, so the
+/// Linux `hangar` could not open it there. The machine was made by root in
 /// WSL, so the shell is root's, in /root.
 fn machine_shell(name: &str, rest: &[String]) -> io::Result<()> {
     use std::io::IsTerminal;
@@ -493,7 +493,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiri-wsl-start-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let marker = stopped_marker_in(&dir);
-        assert_eq!(marker, dir.join("Kiri").join("stopped"));
+        assert_eq!(marker, dir.join("Hangar").join("stopped"));
         std::fs::create_dir_all(marker.parent().unwrap()).unwrap();
         std::fs::write(&marker, b"").unwrap();
         assert!(marker.is_file());
@@ -502,11 +502,11 @@ mod tests {
         // Clearing when already absent is a no-op.
         clear_stopped_marker_at(&marker);
 
-        // 204 No Content succeeds and sends POST /kiri/wake.
+        // 204 No Content succeeds and sends POST /hangar/wake.
         let mut pipe = MockPipe::new(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
         wake_over_stream(&mut pipe).unwrap();
         let wire = String::from_utf8(pipe.sent).unwrap();
-        assert!(wire.starts_with("POST /kiri/wake HTTP/1.1\r\n"), "{wire}");
+        assert!(wire.starts_with("POST /hangar/wake HTTP/1.1\r\n"), "{wire}");
         assert!(wire.contains("\r\nConnection: close\r\n"), "{wire}");
 
         // 404 (older engine without wake) is also accepted cleanly.
@@ -525,13 +525,13 @@ mod tests {
         let err = wake_over_stream(&mut eof).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::UnexpectedEof);
 
-        // Stop marker write + POST /kiri/stop over pipe.
+        // Stop marker write + POST /hangar/stop over pipe.
         super::write_stopped_marker_at(&marker);
         assert!(marker.is_file());
         let mut stop_pipe = MockPipe::new(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
         super::stop_over_stream(&mut stop_pipe).unwrap();
         let stop_wire = String::from_utf8(stop_pipe.sent).unwrap();
-        assert!(stop_wire.starts_with("POST /kiri/stop HTTP/1.1\r\n"), "{stop_wire}");
+        assert!(stop_wire.starts_with("POST /hangar/stop HTTP/1.1\r\n"), "{stop_wire}");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -557,17 +557,17 @@ mod tests {
             "--clear-k3s-args",
         ]);
         assert_eq!(
-            wsl_command_args("Kiri", &args),
+            wsl_command_args("Hangar", &args),
             s(&[
                 "-d",
-                "Kiri",
+                "Hangar",
                 "-u",
                 "root",
                 "-e",
                 "sh",
                 "-c",
                 SCRIPT,
-                "kiri",
+                "hangar",
                 "k8s",
                 "set",
                 "--version",
@@ -638,9 +638,9 @@ mod tests {
             &["storage", "reclaim", "-h"],
         ] {
             let text = help_for(&s(cmd)).unwrap_or_else(|| panic!("expected help for {cmd:?}"));
-            assert!(text.starts_with("usage: kiri "), "{cmd:?}: {text}");
+            assert!(text.starts_with("usage: hangar "), "{cmd:?}: {text}");
         }
-        assert!(help_for(&s(&["k8s", "set", "--help"])).unwrap().contains("kiri k8s set"));
+        assert!(help_for(&s(&["k8s", "set", "--help"])).unwrap().contains("hangar k8s set"));
 
         // Must NOT intercept container commands after `--` or non-help invocations.
         for pass_through in [

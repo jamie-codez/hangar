@@ -682,8 +682,8 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                     continue;
                 }
                 Ok(Msg::RemoveBridge { bridge }) => {
-                    // Only Kiri's own bridges, never another interface.
-                    if bridge.starts_with("kiri") && bridge != "kiri0" {
+                    // Only Hangar's own bridges, never another interface.
+                    if bridge.starts_with("hangar") && bridge != "hangar0" {
                         dns.forget_bridge(bridge);
                         bridges.remove(bridge);
                     }
@@ -801,7 +801,7 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                         let mac = kiri_proto::net_opts::values(n.opts, kiri_proto::net_opts::MAC).next().and_then(net::parse_mac);
                         let v6 = net::Ip6::from_opts(n.opts);
                         let plug = net::Plug::from_opts(n.opts);
-                        let is_user = n.bridge != "kiri0";
+                        let is_user = n.bridge != "hangar0";
                         let attached = net::attach(&mut bridges, n.bridge, &host_if, pid, num, n.ip, n.prefix, n.gateway, mac, v6, plug).and_then(|()| {
                             if !is_user {
                                 if !plug.no_ipv4 && dns.relay {
@@ -879,7 +879,7 @@ fn serve_loop(mut conn: File, paths: &Paths, procs: &mut HashMap<libc::pid_t, Pr
                     // The names registered at start are keyed by address, so
                     // they are replaced as a set; its `--dns` servers stay. A
                     // stopped container sends no such frame. No reply.
-                    // Only a live container's own address on one of Kiri's
+                    // Only a live container's own address on one of Hangar's
                     // bridges: a frame that raced the container's exit or its
                     // leaving the network, or that names another's address,
                     // changes nothing.
@@ -1063,7 +1063,7 @@ fn record_dns_entry(run: &mut Process, bridge: &str, ip: [u8; 4]) {
     }
 }
 
-/// Applies the container's `--dns` upstreams to a newly attached `kiri0`
+/// Applies the container's `--dns` upstreams to a newly attached `hangar0`
 /// address and records it in `dns_entries` so exit without `NetDetach` drops it.
 fn attach_kiri0_upstream(dns: &mut super::dns::Dns, procs: &mut HashMap<libc::pid_t, Proc>, pid: libc::pid_t, bridge: &str, ip: [u8; 4]) {
     if let Some(servers) = dns.container_upstream(pid) {
@@ -1075,10 +1075,10 @@ fn attach_kiri0_upstream(dns: &mut super::dns::Dns, procs: &mut HashMap<libc::pi
 }
 
 /// Whether a `DnsRename` may change names: `ip` on `bridge` is a live
-/// container's own entry, and the bridge is one of Kiri's user networks.
+/// container's own entry, and the bridge is one of Hangar's user networks.
 fn rename_allowed(procs: &HashMap<libc::pid_t, Proc>, id: &str, bridge: &str, ip: [u8; 4]) -> bool {
-    bridge.starts_with("kiri")
-        && bridge != "kiri0"
+    bridge.starts_with("hangar")
+        && bridge != "hangar0"
         && ip != [0; 4]
         && procs.values().any(|p| p.run.container.is_none() && p.exited.is_none() && p.run.id == id && p.run.dns_entries.iter().any(|(b, a)| b == bridge && *a == ip))
 }
@@ -1223,7 +1223,7 @@ fn flush_input(procs: &mut HashMap<libc::pid_t, Proc>, fd: RawFd, conn: &mut Fil
 }
 
 /// This process's resident memory, from /proc/self/statm (in pages).
-/// What Kiri's Linux holds, in KiB. In the VM, where this process is init,
+/// What Hangar's Linux holds, in KiB. In the VM, where this process is init,
 /// it is the root cgroup: the whole guest. On a Linux host it is the
 /// containers' cgroup and this process; the daemon adds itself.
 fn held_kib(paths: &Paths, agent_rss_kib: u64) -> u64 {
@@ -1488,22 +1488,22 @@ mod running_tests {
         let ip = [10, 5, 0, 2];
         let mut procs = HashMap::new();
         let mut run = Process::for_test("c1", 100);
-        run.dns_entries.push(("kiri1".to_owned(), ip));
+        run.dns_entries.push(("hangar1".to_owned(), ip));
         procs.insert(100, new_proc(run, 0, 0));
-        assert!(rename_allowed(&procs, "c1", "kiri1", ip));
-        assert!(!rename_allowed(&procs, "c2", "kiri1", ip), "another container's id");
-        assert!(!rename_allowed(&procs, "c1", "kiri1", [10, 5, 0, 3]), "another address");
-        assert!(!rename_allowed(&procs, "c1", "kiri2", ip), "a network it is not on");
-        assert!(!rename_allowed(&procs, "c1", "kiri0", ip), "the default bridge");
+        assert!(rename_allowed(&procs, "c1", "hangar1", ip));
+        assert!(!rename_allowed(&procs, "c2", "hangar1", ip), "another container's id");
+        assert!(!rename_allowed(&procs, "c1", "hangar1", [10, 5, 0, 3]), "another address");
+        assert!(!rename_allowed(&procs, "c1", "hangar2", ip), "a network it is not on");
+        assert!(!rename_allowed(&procs, "c1", "hangar0", ip), "the default bridge");
         assert!(!rename_allowed(&procs, "c1", "eth0", ip), "not one of Hangar's bridges");
         let mut run = Process::for_test("c3", 300);
-        run.dns_entries.push(("kiri1".to_owned(), [0; 4]));
+        run.dns_entries.push(("hangar1".to_owned(), [0; 4]));
         procs.insert(300, new_proc(run, 0, 0));
-        assert!(!rename_allowed(&procs, "c3", "kiri1", [0; 4]), "no address");
+        assert!(!rename_allowed(&procs, "c3", "hangar1", [0; 4]), "no address");
         // Once it has exited its names are gone with it: a late frame
         // must not put them back.
         procs.get_mut(&100).unwrap().exited = Some((0, 0));
-        assert!(!rename_allowed(&procs, "c1", "kiri1", ip));
+        assert!(!rename_allowed(&procs, "c1", "hangar1", ip));
     }
 
     #[test]
@@ -1514,16 +1514,16 @@ mod running_tests {
         procs.insert(100, new_proc(Process::for_test("c1", 100), 0, 0));
         dns.set_container_upstream(100, vec![[8, 8, 8, 8]]);
 
-        super::attach_kiri0_upstream(&mut dns, &mut procs, 100, "kiri0", kiri0_ip);
-        assert_eq!(procs[&100].run.dns_entries, [("kiri0".to_owned(), kiri0_ip)]);
+        super::attach_kiri0_upstream(&mut dns, &mut procs, 100, "hangar0", kiri0_ip);
+        assert_eq!(procs[&100].run.dns_entries, [("hangar0".to_owned(), kiri0_ip)]);
         assert_eq!(dns.ip_upstream(kiri0_ip), Some(vec![[8, 8, 8, 8]]));
-        assert!(!rename_allowed(&procs, "c1", "kiri0", kiri0_ip), "kiri0 stays disallowed for DnsRename");
+        assert!(!rename_allowed(&procs, "c1", "hangar0", kiri0_ip), "hangar0 stays disallowed for DnsRename");
 
         let (_host, mut conn) = pipe();
         let mut exited = procs.remove(&100).unwrap();
         exited.exited = Some((0, 0));
         super::finish(&mut conn, &mut dns, &procs, exited, true).unwrap();
-        assert_eq!(dns.ip_upstream(kiri0_ip), None, "container exit cleans up kiri0 per-IP upstream");
+        assert_eq!(dns.ip_upstream(kiri0_ip), None, "container exit cleans up hangar0 per-IP upstream");
         assert_eq!(dns.container_upstream(100), None);
     }
 
@@ -1610,7 +1610,7 @@ mod running_tests {
         // Already reaped, so the teardown does not wait for pid 301.
         p.exited = Some((127, 0));
         procs.insert(301, p);
-        err_w.write_all(b"kiri: cannot start container: mount /payload: No space left on device (os error 28)\n").unwrap();
+        err_w.write_all(b"hangar: cannot start container: mount /payload: No space left on device (os error 28)\n").unwrap();
         settle_roots(&mut procs, &mut dns, &mut failed);
         assert_eq!(await_start(&mut procs, &mut failed, "c2"), Ok((301, true)), "still starting until the pipe closes");
         drop(w);

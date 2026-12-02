@@ -1,11 +1,11 @@
-//! `kiri doctor`: whether this installation works, one line per part, and
+//! `hangar doctor`: whether this installation works, one line per part, and
 //! what to run for a part that doesn't (#747). It asks what the window and
-//! `kiri diag report` already ask, as the window's own background requests
+//! `hangar diag report` already ask, as the window's own background requests
 //! (they neither wake the VM nor count as use), and changes nothing: each
 //! fix stays its own command.
 //!
-//! On Windows the engine's lines come from the `kiri` in WSL, asked without
-//! `kiri-start` so a stopped engine stays stopped, and the docker line from
+//! On Windows the engine's lines come from the `hangar` in WSL, asked without
+//! `hangar-start` so a stopped engine stays stopped, and the docker line from
 //! the user's own `docker.exe`.
 
 use std::io::{self, Read};
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::flavor::CONTEXT;
 
-const USAGE: &str = "usage: kiri doctor [--json]   whether Hangar works here, and what to run when a part doesn't (exit 1 on a failure)";
+const USAGE: &str = "usage: hangar doctor [--json]   whether Hangar works here, and what to run when a part doesn't (exit 1 on a failure)";
 
 /// How long the engine gets for all its answers, and docker for its.
 const ENGINE_WAIT: Duration = Duration::from_secs(10);
@@ -28,7 +28,7 @@ enum Status {
     Ok,
     /// Works, but not all the way: names, a router moved aside, docker elsewhere.
     Warn,
-    /// Kiri can't be used until it is put right: the exit code says so.
+    /// Hangar can't be used until it is put right: the exit code says so.
     Fail,
 }
 
@@ -86,7 +86,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
         print!("{}", render(&checks));
     }
     if checks.iter().any(|c| c.status == Status::Fail) {
-        // The lines said what is wrong; a `kiri: …` line after them would only repeat it.
+        // The lines said what is wrong; a `hangar: …` line after them would only repeat it.
         std::process::exit(1);
     }
     Ok(())
@@ -101,12 +101,12 @@ type Answer = Option<Result<Value, (io::ErrorKind, String)>>;
 
 #[cfg(unix)]
 /// What the engine is asked, in order: once /_ping fails nothing else is.
-const ASKED: [&str; 4] = ["/_ping", "/version", "/info", "/kiri/domains"];
+const ASKED: [&str; 4] = ["/_ping", "/version", "/info", "/hangar/domains"];
 
 #[cfg(unix)]
 fn checks() -> Vec<Check> {
-    // Set by Windows' `kiri doctor`, which checks docker on its own side.
-    let forwarded = std::env::var_os("KIRI_DOCTOR_FORWARDED").is_some();
+    // Set by Windows' `hangar doctor`, which checks docker on its own side.
+    let forwarded = std::env::var_os("HANGAR_DOCTOR_FORWARDED").is_some();
     let socket = crate::client::socket()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|_| "?".into());
@@ -179,7 +179,7 @@ fn engine_checks(
             "engine",
             Status::Fail,
             format!(
-                "{socket} took the connection but answered nothing in 10 s: the engine may be hung (kiri diag logs --engine)"
+                "{socket} took the connection but answered nothing in 10 s: the engine may be hung (hangar diag logs --engine)"
             ),
         ),
         Some(Err((io::ErrorKind::Other, m))) => check(
@@ -191,14 +191,14 @@ fn engine_checks(
             "engine",
             Status::Fail,
             format!(
-                "{socket} took the connection but answered nothing: the engine may be hung (kiri diag logs --engine)"
+                "{socket} took the connection but answered nothing: the engine may be hung (hangar diag logs --engine)"
             ),
         ),
         Some(Err((io::ErrorKind::PermissionDenied, m))) => check("engine", Status::Fail, m.clone()),
         Some(Err(_)) if forwarded => check(
             "engine",
             Status::Fail,
-            "the engine isn't running in Hangar's WSL distro: kiri start",
+            "the engine isn't running in Hangar's WSL distro: hangar start",
         ),
         Some(Err((_, m))) => check("engine", Status::Fail, m.clone()),
         Some(Ok(_)) => engine_line(&got[1], &got[2], socket),
@@ -226,7 +226,7 @@ fn engine_line(version: &Answer, info: &Answer, socket: &str) -> Check {
             Status::Warn,
             format!("answers /_ping, but /version failed: {m}"),
         ),
-        // A Docker engine of another kind behind KIRI_SOCKET.
+        // A Docker engine of another kind behind HANGAR_SOCKET.
         Some(Ok(v)) if v["Platform"]["Name"].as_str().is_some_and(|n| n != "Hangar") => check(
             "engine",
             Status::Warn,
@@ -251,13 +251,13 @@ fn engine_line(version: &Answer, info: &Answer, socket: &str) -> Check {
     if matches!(info, Some(Ok(i)) if i["KiriStopped"] == true) {
         c.status = Status::Warn;
         c.detail
-            .push_str("; stopped (Stop in the window or tray): kiri start starts it");
+            .push_str("; stopped (Stop in the window or tray): hangar start starts it");
     }
     c
 }
 
 #[cfg(any(unix, test))]
-/// The `*.kiri.local` routers, from the engine's `/kiri/domains`.
+/// The `*.hangar.local` routers, from the engine's `/hangar/domains`.
 fn domains(answer: &Answer) -> Vec<Check> {
     let both = |status, detail: String| {
         vec![
@@ -279,12 +279,12 @@ fn domains(answer: &Answer) -> Vec<Check> {
             // A port set by the environment can't be moved here (domains.rs refuses it).
             let (by, fix) = match r["env"].as_str() {
                 Some(var) => (format!(" (set by {var})"), format!("change or unset {var}")),
-                None => (String::new(), format!("kiri domains set --{key} N")),
+                None => (String::new(), format!("hangar domains set --{key} N")),
             };
             match (r["running"] == true, r["serving"] != false) {
                 (true, true) => check(key, Status::Ok, format!("port {port}{by}")),
                 (true, false) => check(key, Status::Warn, format!("port {port}{by}: a container has the port for now; {fix} moves the router")),
-                (false, _) => check(key, Status::Warn, format!("off, port {port}{by}: names under kiri.local don't answer over {key}; {fix} tries another port")),
+                (false, _) => check(key, Status::Warn, format!("off, port {port}{by}: names under hangar.local don't answer over {key}; {fix} tries another port")),
             }
         })
         .collect()
@@ -313,27 +313,27 @@ fn storage(info: &Answer) -> Option<Check> {
     }
 }
 
-/// macOS sends `*.kiri.local` lookups to Kiri only with its resolver file.
+/// macOS sends `*.hangar.local` lookups to Hangar only with its resolver file.
 #[cfg(any(target_os = "macos", test))]
 fn names(installed: bool) -> Check {
     if installed {
-        check("names", Status::Ok, "*.kiri.local resolves to Hangar")
+        check("names", Status::Ok, "*.hangar.local resolves to Hangar")
     } else {
         check(
             "names",
             Status::Warn,
-            "*.kiri.local doesn't resolve (/etc/resolver/kiri.local is missing; *.kiri.localhost works): kiri setup --domains",
+            "*.hangar.local doesn't resolve (/etc/resolver/hangar.local is missing; *.hangar.localhost works): hangar setup --domains",
         )
     }
 }
 
 // ---- docker ----
 
-/// Whether a docker host is this Kiri's socket: `Some(false)` only when
-/// both are local sockets and resolve to different files (another Kiri,
-/// such as the installed one next to Kiri Dev). On Linux, a root daemon
-/// without `KIRI_SOCKET` binds both `/run/kiri/docker.sock` and
-/// `~/.kiri/run/docker.sock`, so both belong to this Kiri.
+/// Whether a docker host is this Hangar's socket: `Some(false)` only when
+/// both are local sockets and resolve to different files (another Hangar,
+/// such as the installed one next to Hangar Dev). On Linux, a root daemon
+/// without `HANGAR_SOCKET` binds both `/run/hangar/docker.sock` and
+/// `~/.hangar/run/docker.sock`, so both belong to this Hangar.
 #[cfg(unix)]
 fn ours_unix(host: &str) -> Option<bool> {
     let raw = std::path::Path::new(host.strip_prefix("unix://")?);
@@ -343,7 +343,7 @@ fn ours_unix(host: &str) -> Option<bool> {
         return Some(true);
     }
     #[cfg(target_os = "linux")]
-    if std::env::var_os("KIRI_SOCKET").is_none() {
+    if std::env::var_os("HANGAR_SOCKET").is_none() {
         use std::os::unix::fs::{FileTypeExt, MetadataExt};
         if let Ok(home_sock) = crate::daemon::home_socket_path()
             && let Ok(md) = std::fs::symlink_metadata(&home_sock)
@@ -373,7 +373,7 @@ fn docker(ours: &dyn Fn(&str) -> Option<bool>, create: &str) -> Check {
     let until = Instant::now() + DOCKER_WAIT;
     let docker = || {
         let mut c = Command::new("docker");
-        c.env_remove("KIRI_DOCTOR_FORWARDED");
+        c.env_remove("HANGAR_DOCTOR_FORWARDED");
         c
     };
     let version = match run_for(
@@ -451,7 +451,7 @@ fn docker(ours: &dyn Fn(&str) -> Option<bool>, create: &str) -> Check {
     };
     let fix = match pinned {
         Some(var) => format!("unset {var}, or point it at Hangar"),
-        // At this Kiri already: nothing to say, and no time spent asking.
+        // At this Hangar already: nothing to say, and no time spent asking.
         None if ours != Some(false) && matches!(reached, Reached::Server(ref n) if n == "Hangar") => {
             String::new()
         }
@@ -475,7 +475,7 @@ fn docker_verdict(
         (None, Some(c)) => format!("context `{c}`"),
         (None, None) => "context unknown".into(),
     };
-    // Already pointed at Kiri: no answer then is the engine's trouble, not docker's.
+    // Already pointed at Hangar: no answer then is the engine's trouble, not docker's.
     let at_kiri = ours == Some(true) || (pinned.is_none() && context == Some(CONTEXT.get()));
     match reached {
         Reached::Server(n) if n == "Hangar" && ours == Some(false) => check(
@@ -617,10 +617,10 @@ fn kill_tree(child: &mut std::process::Child) {
 
 // ---- Windows ----
 
-/// The engine's own `kiri doctor` in WSL, without kiri-start (which would
+/// The engine's own `hangar doctor` in WSL, without hangar-start (which would
 /// start a stopped engine) and without its docker line.
 #[cfg(any(windows, test))]
-const FORWARD_SCRIPT: &str = r#"export HOME=/var/lib/kiri-daemon KIRI_DOCTOR_FORWARDED=1; exec /usr/local/bin/kiri doctor --json"#;
+const FORWARD_SCRIPT: &str = r#"export HOME=/var/lib/hangar-daemon HANGAR_DOCTOR_FORWARDED=1; exec /usr/local/bin/hangar doctor --json"#;
 
 #[cfg(windows)]
 fn checks() -> Vec<Check> {
@@ -644,7 +644,7 @@ fn engine_from_wsl() -> Vec<Check> {
         vec![check(
             "engine",
             Status::Warn,
-            format!("stopped{why}: kiri start starts it"),
+            format!("stopped{why}: hangar start starts it"),
         )]
     };
     let local = std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from);
@@ -681,13 +681,13 @@ fn engine_from_wsl() -> Vec<Check> {
         Ok(Some(r)) => from_forwarded(&text(&r.out)).unwrap_or_else(|| {
             let err = text(&r.err);
             let detail = match first_line(&err) {
-                // A kiri from before `kiri doctor` prints its usage.
-                why if why.is_empty() || why.starts_with("usage: kiri") => "the engine's kiri in WSL has no `kiri doctor` (it is older than this one): update Hangar".to_owned(),
-                why => format!("the engine's kiri in WSL gave no doctor answer: {why}"),
+                // A hangar from before `hangar doctor` prints its usage.
+                why if why.is_empty() || why.starts_with("usage: hangar") => "the engine's hangar in WSL has no `hangar doctor` (it is older than this one): update Hangar".to_owned(),
+                why => format!("the engine's hangar in WSL gave no doctor answer: {why}"),
             };
             vec![check("engine", Status::Fail, detail)]
         }),
-        Ok(None) => vec![check("engine", Status::Fail, "the engine's kiri in WSL didn't answer in 30 s")],
+        Ok(None) => vec![check("engine", Status::Fail, "the engine's hangar in WSL didn't answer in 30 s")],
         Err(e) => vec![check("engine", Status::Fail, format!("could not run wsl.exe ({e})"))],
     }
 }
@@ -758,7 +758,7 @@ mod tests {
     fn err(kind: io::ErrorKind, m: &str) -> Answer {
         Some(Err((kind, m.into())))
     }
-    const SOCK: &str = "/run/kiri/docker.sock";
+    const SOCK: &str = "/run/hangar/docker.sock";
     fn healthy() -> [Answer; 4] {
         [
             ok(Value::Null),
@@ -778,7 +778,7 @@ mod tests {
         let c = engine_checks(&healthy(), SOCK, false, None);
         assert_eq!(names_of(&c), ["engine", "http", "https", "storage"]);
         assert!(c.iter().all(|c| c.status == Status::Ok), "{c:?}");
-        assert_eq!(c[0].detail, "Hangar 0.2.3, socket /run/kiri/docker.sock");
+        assert_eq!(c[0].detail, "Hangar 0.2.3, socket /run/hangar/docker.sock");
     }
 
     #[test]
@@ -802,11 +802,11 @@ mod tests {
         );
         assert_eq!(
             engine_checks(&got, SOCK, true, None)[0].detail,
-            "the engine isn't running in Hangar's WSL distro: kiri start"
+            "the engine isn't running in Hangar's WSL distro: hangar start"
         );
         got[0] = err(
             io::ErrorKind::PermissionDenied,
-            "permission denied. Run `sudo kiri host-access $USER`",
+            "permission denied. Run `sudo hangar host-access $USER`",
         );
         assert!(
             engine_checks(&got, SOCK, true, None)[0]
@@ -829,7 +829,7 @@ mod tests {
         assert_eq!(c[0].status, Status::Warn);
         assert!(
             c[0].detail
-                .ends_with("stopped (Stop in the window or tray): kiri start starts it"),
+                .ends_with("stopped (Stop in the window or tray): hangar start starts it"),
             "{}",
             c[0].detail
         );
@@ -838,7 +838,7 @@ mod tests {
             ok(json!({"Version": "27.3.1", "Platform": {"Name": "Docker Engine - Community"}}));
         assert_eq!(
             engine_checks(&got, SOCK, false, None)[0].detail,
-            "/run/kiri/docker.sock is Docker Engine - Community, not Hangar"
+            "/run/hangar/docker.sock is Docker Engine - Community, not Hangar"
         );
         got[1] = ok(json!({"Version": "0.1.9"}));
         assert_eq!(
@@ -846,7 +846,7 @@ mod tests {
             check(
                 "engine",
                 Status::Ok,
-                "Hangar 0.1.9, socket /run/kiri/docker.sock"
+                "Hangar 0.1.9, socket /run/hangar/docker.sock"
             )
         );
         got[1] = None;
@@ -869,18 +869,18 @@ mod tests {
         let moved = &domains(&r(json!({"port": 80, "running": true, "serving": false})))[0];
         assert_eq!(
             moved.detail,
-            "port 80: a container has the port for now; kiri domains set --http N moves the router"
+            "port 80: a container has the port for now; hangar domains set --http N moves the router"
         );
         let pinned = &domains(&r(
-            json!({"port": 18780, "running": false, "env": "KIRI_HTTP_PORT"}),
+            json!({"port": 18780, "running": false, "env": "HANGAR_HTTP_PORT"}),
         ))[0];
         assert!(
             pinned
                 .detail
-                .starts_with("off, port 18780 (set by KIRI_HTTP_PORT)")
+                .starts_with("off, port 18780 (set by HANGAR_HTTP_PORT)")
                 && pinned
                     .detail
-                    .ends_with("change or unset KIRI_HTTP_PORT tries another port"),
+                    .ends_with("change or unset HANGAR_HTTP_PORT tries another port"),
             "{}",
             pinned.detail
         );
@@ -890,7 +890,7 @@ mod tests {
             ok(json!({"http": 1, "https": 2})),
             err(
                 io::ErrorKind::Other,
-                "Hangar does not support GET /kiri/domains yet",
+                "Hangar does not support GET /hangar/domains yet",
             ),
             None,
         ] {
@@ -927,10 +927,10 @@ mod tests {
     #[test]
     fn docker_is_ok_only_at_this_kiri_and_its_advice_fits_the_case() {
         let ctx = CONTEXT.get();
-        let kiri = Reached::Server("Hangar".into());
+        let hangar = Reached::Server("Hangar".into());
         assert_eq!(
             docker_verdict(
-                &kiri,
+                &hangar,
                 "",
                 Some(ctx),
                 Some("unix:///x"),
@@ -942,13 +942,13 @@ mod tests {
             Status::Ok
         );
         let other_kiri = docker_verdict(
-            &kiri,
+            &hangar,
             "",
             Some("default"),
             Some("unix:///var/run/docker.sock"),
             None,
             Some(false),
-            "docker context use kiri",
+            "docker context use hangar",
         );
         assert!(
             other_kiri.status == Status::Warn && other_kiri.detail.contains("another Hangar"),
@@ -961,11 +961,11 @@ mod tests {
             None,
             None,
             None,
-            "docker context use kiri",
+            "docker context use hangar",
         );
         assert_eq!(
             desktop.detail,
-            "`docker` reaches Docker Desktop 4.40.0 (187762), not Hangar (context `desktop-linux`): docker context use kiri"
+            "`docker` reaches Docker Desktop 4.40.0 (187762), not Hangar (context `desktop-linux`): docker context use hangar"
         );
         assert!(
             docker_verdict(
@@ -980,7 +980,7 @@ mod tests {
             .detail
             .contains("isn't Hangar")
         );
-        // On Kiri's context and nothing answers: the engine is the trouble, not the context.
+        // On Hangar's context and nothing answers: the engine is the trouble, not the context.
         let down = docker_verdict(
             &Reached::Failed,
             "Cannot connect",
@@ -988,7 +988,7 @@ mod tests {
             None,
             None,
             None,
-            "docker context use kiri",
+            "docker context use hangar",
         );
         assert_eq!(
             down.detail,
@@ -1091,17 +1091,17 @@ mod tests {
         );
         for bad in [
             "",
-            "kiri: usage: kiri COMMAND",
+            "hangar: usage: hangar COMMAND",
             r#"{"checks":[{"name":"engine","status":"maybe","detail":""}]}"#,
         ] {
             assert!(from_forwarded(bad).is_none(), "{bad}");
         }
-        let utf16: Vec<u8> = "Kiri\r\nUbuntu\r\n"
+        let utf16: Vec<u8> = "Hangar\r\nUbuntu\r\n"
             .encode_utf16()
             .flat_map(u16::to_le_bytes)
             .collect();
-        assert_eq!(running_distros(&utf16), ["Kiri", "Ubuntu"]);
-        assert!(!FORWARD_SCRIPT.contains("kiri-start"));
+        assert_eq!(running_distros(&utf16), ["Hangar", "Ubuntu"]);
+        assert!(!FORWARD_SCRIPT.contains("hangar-start"));
     }
 
     #[test]

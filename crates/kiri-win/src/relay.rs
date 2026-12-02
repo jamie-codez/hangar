@@ -1,8 +1,8 @@
 //! Windows' end of the host and proxy relay (crates/kiri/src/hostrelay.rs):
 //! services and proxies on Windows' own loopback (`127.0.0.1` / `[::1]`)
-//! can't be reached directly from WSL 2, so `kiri hostrelay` in the distro
+//! can't be reached directly from WSL 2, so `hangar hostrelay` in the distro
 //! listens for static proxy ports on `127.0.0.1` and for `host.docker.internal`
-//! / `host.kiri.internal` on `192.168.65.254` (via nftables DNAT +
+//! / `host.hangar.internal` on `192.168.65.254` (via nftables DNAT +
 //! `SO_ORIGINAL_DST`), sends each connection here over wsl.exe's stdio, and
 //! this dials Windows' loopback (`127.0.0.1`, then `[::1]` on refusal).
 
@@ -21,7 +21,7 @@ use crate::hostrelay::{self, Out};
 const RETRY_WAIT: Duration = Duration::from_secs(2);
 
 /// Stdin handle to `wsl.exe` that can be closed on demand (`renew`) so the
-/// WSL-side `kiri hostrelay` sees EOF and tears down cleanly.
+/// WSL-side `hangar hostrelay` sees EOF and tears down cleanly.
 struct CloseableStdin(Option<ChildStdin>);
 
 impl Write for CloseableStdin {
@@ -44,7 +44,7 @@ struct Relay {
     out: Out,
     stdin: Arc<Mutex<CloseableStdin>>,
     distro: Option<String>,
-    kiri: String,
+    hangar: String,
     /// Dynamic host-gateway forwarding (`host.docker.internal` -> any non-zero
     /// Windows loopback port).
     host_enabled: AtomicBool,
@@ -91,16 +91,16 @@ fn current_distro_and_kiri() -> Option<(String, String)> {
     // The bridge's distro, the engine's, or during setup the one setup just made.
     // None before setup has made one: WSL's default distro may be anything.
     let distro = crate::serve::distro().or_else(crate::engine::distro).or_else(crate::setup::distro)?;
-    Some((distro, crate::serve::kiri()))
+    Some((distro, crate::serve::hangar()))
 }
 
-fn start(distro: Option<String>, kiri: String) -> io::Result<Arc<Relay>> {
+fn start(distro: Option<String>, hangar: String) -> io::Result<Arc<Relay>> {
     let mut cmd = crate::win::tool("wsl.exe");
     if let Some(d) = &distro {
         cmd.args(["-d", d]);
     }
     let mut child = cmd
-        .args(["-u", "root", "--", &kiri, "hostrelay"])
+        .args(["-u", "root", "--", &hangar, "hostrelay"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -115,7 +115,7 @@ fn start(distro: Option<String>, kiri: String) -> io::Result<Arc<Relay>> {
         out,
         stdin,
         distro,
-        kiri,
+        hangar,
         host_enabled: AtomicBool::new(true),
         host_port: AtomicU16::new(0),
         allowed: Mutex::new(HashSet::new()),
@@ -124,7 +124,7 @@ fn start(distro: Option<String>, kiri: String) -> io::Result<Arc<Relay>> {
         dead: AtomicBool::new(false),
     });
     // Ask WSL immediately to bind 192.168.65.254 and install its nftables DNAT.
-    // An older `kiri hostrelay` ignores unknown frame kinds cleanly.
+    // An older `hangar hostrelay` ignores unknown frame kinds cleanly.
     let _ = hostrelay::send(&relay.out, hostrelay::LISTEN_HOST, 0, &[]);
     let r = relay.clone();
     std::thread::spawn(move || {
@@ -165,19 +165,19 @@ fn start(distro: Option<String>, kiri: String) -> io::Result<Arc<Relay>> {
     Ok(relay)
 }
 
-fn ensure_relay(distro: String, kiri: String) -> Option<Arc<Relay>> {
+fn ensure_relay(distro: String, hangar: String) -> Option<Arc<Relay>> {
     let distro = Some(distro);
     let mut slot = lock(&RELAY);
     if crate::serve::is_stopped() {
         return None;
     }
     match slot.as_ref() {
-        Some(r) if !r.dead.load(Ordering::SeqCst) && r.distro == distro && r.kiri == kiri => Some(r.clone()),
+        Some(r) if !r.dead.load(Ordering::SeqCst) && r.distro == distro && r.hangar == hangar => Some(r.clone()),
         old => {
             if let Some(old) = old {
                 old.close();
             }
-            match start(distro, kiri) {
+            match start(distro, hangar) {
                 Ok(r) => {
                     *slot = Some(r.clone());
                     Some(r)
@@ -192,19 +192,19 @@ fn ensure_relay(distro: String, kiri: String) -> Option<Arc<Relay>> {
 }
 
 /// Ensures the WSL host relay is running in the background so CLI-only users
-/// (serving `\\.\pipe\kiri` or `\\.\pipe\docker_engine` without opening the
+/// (serving `\\.\pipe\hangar` or `\\.\pipe\docker_engine` without opening the
 /// window) get `host.docker.internal` automatically. Non-blocking and throttled
 /// when a recent attempt just failed.
 pub fn ensure_started() {
     if crate::serve::is_stopped() {
         return;
     }
-    let Some((distro, kiri)) = current_distro_and_kiri() else {
+    let Some((distro, hangar)) = current_distro_and_kiri() else {
         return;
     };
     {
         let slot = lock(&RELAY);
-        if slot.as_ref().is_some_and(|r| !r.dead.load(Ordering::SeqCst) && r.distro.as_deref() == Some(distro.as_str()) && r.kiri == kiri) {
+        if slot.as_ref().is_some_and(|r| !r.dead.load(Ordering::SeqCst) && r.distro.as_deref() == Some(distro.as_str()) && r.hangar == hangar) {
             return;
         }
     }
@@ -216,11 +216,11 @@ pub fn ensure_started() {
         *last = Some(Instant::now());
     }
     let _ = std::thread::Builder::new().name("kiri-hostrelay-start".into()).spawn(move || {
-        let _ = ensure_relay(distro, kiri);
+        let _ = ensure_relay(distro, hangar);
     });
 }
 
-/// Tears down the running host relay (`kiri hostrelay` in WSL) so no open
+/// Tears down the running host relay (`hangar hostrelay` in WSL) so no open
 /// `wsl.exe` keeps `vmmemWSL` alive after an explicit Stop.
 pub fn stop() {
     let old = lock(&RELAY).take();
@@ -231,7 +231,7 @@ pub fn stop() {
 }
 
 /// Replaces the running host relay (e.g. after setup picks a distro or an
-/// engine update replaces `/usr/local/bin/kiri` in WSL).
+/// engine update replaces `/usr/local/bin/hangar` in WSL).
 pub fn renew() {
     let old = lock(&RELAY).take();
     *lock(&LAST_START) = None;
@@ -239,8 +239,8 @@ pub fn renew() {
         if let Some(old) = old {
             old.close();
         }
-        if let Some((distro, kiri)) = current_distro_and_kiri() {
-            let _ = ensure_relay(distro, kiri);
+        if let Some((distro, hangar)) = current_distro_and_kiri() {
+            let _ = ensure_relay(distro, hangar);
         }
     });
 }
@@ -256,10 +256,10 @@ pub fn ports(targets: &[u16]) -> HashMap<u16, u16> {
         ensure_started();
         return HashMap::new();
     }
-    let Some((distro, kiri)) = current_distro_and_kiri() else {
+    let Some((distro, hangar)) = current_distro_and_kiri() else {
         return HashMap::new();
     };
-    let Some(relay) = ensure_relay(distro, kiri) else {
+    let Some(relay) = ensure_relay(distro, hangar) else {
         return HashMap::new();
     };
     for &t in targets {

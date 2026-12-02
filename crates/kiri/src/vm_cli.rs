@@ -1,6 +1,6 @@
-//! `kiri vm`: configure macOS VM networking in `~/.kiri/vm.json` (`shared_nat`).
+//! `hangar vm`: configure macOS VM networking in `~/.hangar/vm.json` (`shared_nat`).
 //!
-//! Disabling shared NAT (`kiri vm set --shared-nat off`) boots the macOS VM
+//! Disabling shared NAT (`hangar vm set --shared-nat off`) boots the macOS VM
 //! without `VZNATNetworkDeviceAttachment` (`InternetSharing`), routing container
 //! outbound TCP and DNS through the Mac over vsock instead. This avoids
 //! `InternetSharing` conflicts with Cloudflare WARP (#383) and corporate
@@ -15,8 +15,8 @@ use crate::client;
 use crate::daemon::engine;
 
 const USAGE: &str = "\
-usage: kiri vm [status]                      VM networking settings and running state
-       kiri vm set --shared-nat on|off       toggle macOS shared NAT (InternetSharing) in vm.json";
+usage: hangar vm [status]                      VM networking settings and running state
+       hangar vm set --shared-nat on|off       toggle macOS shared NAT (InternetSharing) in vm.json";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Cmd {
@@ -82,7 +82,7 @@ fn save_shared_nat(path: &Path, enabled: bool) -> io::Result<Value> {
     Ok(cfg)
 }
 
-/// Saves `shared_nat` in `~/.kiri/vm.json` while preserving other keys (`cpus`,
+/// Saves `shared_nat` in `~/.hangar/vm.json` while preserving other keys (`cpus`,
 /// `memory_mib`, `disk_gb`). Used by Settings → Network.
 pub(crate) fn set_shared_nat(enabled: bool) -> io::Result<()> {
     let path = engine::resources_path().ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -97,7 +97,7 @@ fn format_status(configured: Option<bool>, env_override: Option<bool>, path: &Pa
     let effective = env_override.or(configured).unwrap_or(true);
     let mut out = format!("shared NAT: {}", on_off(effective));
     if env_override.is_some() {
-        out.push_str(" (set by KIRI_SHARED_NAT)");
+        out.push_str(" (set by HANGAR_SHARED_NAT)");
     } else if configured.is_none() {
         out.push_str(" (default)");
     }
@@ -144,7 +144,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
             save_shared_nat(&path, shared_nat)?;
             print!("{}", format_status(Some(shared_nat), env_override, &path, info.as_ref()));
             if env_override.is_some_and(|v| v != shared_nat) {
-                eprintln!("kiri: note: KIRI_SHARED_NAT is set in this environment and takes precedence over vm.json");
+                eprintln!("hangar: note: HANGAR_SHARED_NAT is set in this environment and takes precedence over vm.json");
             }
             Ok(())
         }
@@ -245,6 +245,6 @@ mod tests {
         assert!(!aligned.contains("restart Hangar"), "{aligned}");
 
         let overridden = format_status(Some(true), Some(false), path, None);
-        assert!(overridden.contains("shared NAT: off (set by KIRI_SHARED_NAT)"), "{overridden}");
+        assert!(overridden.contains("shared NAT: off (set by HANGAR_SHARED_NAT)"), "{overridden}");
     }
 }

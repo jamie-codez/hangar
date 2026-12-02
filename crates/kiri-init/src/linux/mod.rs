@@ -38,7 +38,7 @@ use kiri_proto::{HOST_PORT, Hello, Msg, PROTOCOL};
 use sys::{boottime_ns, check, mount};
 
 /// Where images and containers live: the data disk if attached, else tmpfs.
-const DATA: &str = "/var/lib/kiri";
+const DATA: &str = "/var/lib/hangar";
 
 pub fn main() {
     install_panic_hook();
@@ -128,9 +128,9 @@ fn run(init_start_ns: u64) -> io::Result<()> {
     } else {
         leave_initramfs()?;
         mount_kernel_filesystems()?;
-        sys::sethostname(b"kiri")?;
+        sys::sethostname(b"hangar")?;
         // Containers may bind the VM's /etc/hostname, as on a Linux host.
-        let _ = std::fs::write("/etc/hostname", "kiri\n");
+        let _ = std::fs::write("/etc/hostname", "hangar\n");
         sys::loopback_up()?;
         data_dirs()?
     };
@@ -207,10 +207,10 @@ fn mount_kernel_filesystems() -> io::Result<()> {
     Ok(())
 }
 
-/// On a Linux host: images and containers under /var/lib/kiri, as in the
-/// VM, and containers under the `kiri` cgroup.
+/// On a Linux host: images and containers under /var/lib/hangar, as in the
+/// VM, and containers under the `hangar` cgroup.
 ///
-/// /var/lib/kiri is 0710 (the kiri group may pass through it, no one may
+/// /var/lib/hangar is 0710 (the hangar group may pass through it, no one may
 /// list it) and what is under it 0700: layer contents and container
 /// directories are root's; containers reach them through their mounts. An
 /// existing tree is tightened too, in case an older build left it 0755.
@@ -223,11 +223,11 @@ fn mount_kernel_filesystems() -> io::Result<()> {
 fn host_dirs() -> io::Result<container::Paths> {
     // SAFETY: umask only changes this process's file-creation mask.
     unsafe { libc::umask(0o022) };
-    // Claim the network namespace BEFORE touching `/var/lib/kiri` mounts so a
+    // Claim the network namespace BEFORE touching `/var/lib/hangar` mounts so a
     // second engine never detaches a running engine's mount before failing.
     net::claim_host_netns()?;
     let root = PathBuf::from(DATA);
-    if let Some(data) = std::env::var_os("KIRI_AGENT_DATA").map(PathBuf::from).filter(|p| p.is_absolute() && p != &root) {
+    if let Some(data) = std::env::var_os("HANGAR_AGENT_DATA").map(PathBuf::from).filter(|p| p.is_absolute() && p != &root) {
         mount_agent_data(&data, &root)?;
     } else {
         detach_deleted_bind_mount(&root);
@@ -281,8 +281,8 @@ fn host_dirs() -> io::Result<container::Paths> {
 }
 
 /// Bind-mounts `src` (the chosen folder's `agent` directory, from
-/// `KIRI_AGENT_DATA`) onto `/var/lib/kiri` so every agent path stays under
-/// `/var/lib/kiri` while living on the chosen disk. No-op when `src` is
+/// `HANGAR_AGENT_DATA`) onto `/var/lib/hangar` so every agent path stays under
+/// `/var/lib/hangar` while living on the chosen disk. No-op when `src` is
 /// already mounted there; detaches any other mount on `target` first.
 fn mount_agent_data(src: &std::path::Path, target: &std::path::Path) -> io::Result<()> {
     use std::ffi::CString;
@@ -301,12 +301,12 @@ fn mount_agent_data(src: &std::path::Path, target: &std::path::Path) -> io::Resu
     }
     let c_src = CString::new(src.as_os_str().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     // SAFETY: valid NUL-terminated paths for a bind mount (fstype and data unused).
-    check(unsafe { libc::mount(c_src.as_ptr(), c_target.as_ptr(), std::ptr::null(), libc::MS_BIND, std::ptr::null()) } as _, "bind-mount KIRI_AGENT_DATA").map(drop)
+    check(unsafe { libc::mount(c_src.as_ptr(), c_target.as_ptr(), std::ptr::null(), libc::MS_BIND, std::ptr::null()) } as _, "bind-mount HANGAR_AGENT_DATA").map(drop)
 }
 
-/// If `target` (`/var/lib/kiri`) is currently covered by a stale bind mount
+/// If `target` (`/var/lib/hangar`) is currently covered by a stale bind mount
 /// whose backing directory was deleted (`st_nlink == 0`), detaches it so
-/// `create_dir_all` can use the underlying `/var/lib/kiri` directory instead
+/// `create_dir_all` can use the underlying `/var/lib/hangar` directory instead
 /// of failing with `ENOENT`. Real filesystem roots always have `st_nlink >= 2`.
 fn detach_deleted_bind_mount(target: &std::path::Path) {
     use std::ffi::CString;
@@ -417,7 +417,7 @@ fn parent_of(pid: libc::pid_t) -> Option<libc::pid_t> {
     stat.rsplit_once(')')?.1.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// Whether a process is a `kiri daemon` (by its arguments: the binary may
+/// Whether a process is a `hangar daemon` (by its arguments: the binary may
 /// have any name). PID 1 or a subreaper adopting an orphan is not.
 fn is_daemon(pid: libc::pid_t) -> bool {
     pid > 1 && std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| c.split(|b| *b == 0).any(|a| a == b"daemon"))
@@ -469,7 +469,7 @@ fn cgroup2_mounts(mountinfo: &str) -> Vec<PathBuf> {
     }
     let mut found: Vec<(u8, PathBuf)> = active
         .into_iter()
-        .filter(|(mp, e)| e.fstype == "cgroup2" && e.rw && mp != DATA && !mp.starts_with("/var/lib/kiri/"))
+        .filter(|(mp, e)| e.fstype == "cgroup2" && e.rw && mp != DATA && !mp.starts_with("/var/lib/hangar/"))
         .map(|(mp, e)| {
             let tier = if mp == "/sys/fs/cgroup" {
                 0
@@ -515,16 +515,16 @@ fn cgroup2_root() -> io::Result<PathBuf> {
 /// The cgroup containers go under on a Linux host, chosen as dockerd and
 /// containerd choose theirs on cgroup v2:
 ///
-/// - In a cgroup delegated to Kiri (a systemd service with `Delegate=yes`,
+/// - In a cgroup delegated to Hangar (a systemd service with `Delegate=yes`,
 ///   or one made for it that holds only the daemon and this agent): those
 ///   processes, and no others, move to its `kiri-host` leaf, so it can hand
-///   controllers down; containers go in its `kiri`.
-/// - At the root of a cgroup namespace that holds processes (Kiri inside a
+///   controllers down; containers go in its `hangar`.
+/// - At the root of a cgroup namespace that holds processes (Hangar inside a
 ///   container): they move to a `kiri-host` leaf, as Docker-in-Docker's
-///   entrypoint does; containers go in `kiri` beside it.
+///   entrypoint does; containers go in `hangar` beside it.
 /// - Anywhere else (a login session, WSL's `init.scope`: cgroups shared
-///   with processes that are not Kiri's): nothing moves, and containers go
-///   in `kiri` at the top of the hierarchy, as dockerd's cgroupfs driver
+///   with processes that are not Hangar's): nothing moves, and containers go
+///   in `hangar` at the top of the hierarchy, as dockerd's cgroupfs driver
 ///   puts them in `docker`. Moving every process of a shared cgroup took
 ///   WSL's own along, one level deeper on every start.
 ///
@@ -573,9 +573,9 @@ fn host_cgroup() -> io::Result<(PathBuf, PathBuf)> {
     } else {
         root.clone()
     };
-    let kiri = base.join("kiri");
-    containers_cgroup(&kiri);
-    Ok((root, kiri))
+    let hangar = base.join("hangar");
+    containers_cgroup(&hangar);
+    Ok((root, hangar))
 }
 
 /// Makes the cgroup containers go under, with the controllers handed down
@@ -584,12 +584,12 @@ fn host_cgroup() -> io::Result<(PathBuf, PathBuf)> {
 /// restart that can land after the new agent made this one, still empty
 /// (Fedora 44's systemd 259 did); `kiri-host`, which holds the daemon,
 /// stays, and every container start then failed with ENOENT.
-pub fn containers_cgroup(kiri: &std::path::Path) {
-    let _ = std::fs::create_dir(kiri);
-    let Some(base) = kiri.parent() else { return };
+pub fn containers_cgroup(hangar: &std::path::Path) {
+    let _ = std::fs::create_dir(hangar);
+    let Some(base) = hangar.parent() else { return };
     for c in ["+cpu", "+memory", "+pids", "+cpuset", "+io"] {
         let _ = std::fs::write(base.join("cgroup.subtree_control"), c);
-        let _ = std::fs::write(kiri.join("cgroup.subtree_control"), c);
+        let _ = std::fs::write(hangar.join("cgroup.subtree_control"), c);
     }
 }
 
@@ -599,7 +599,7 @@ pub fn containers_cgroup(kiri: &std::path::Path) {
 /// - A non-empty `/sys/fs/cgroup` (e.g. a cgroup v1 tree without
 ///   `/sys/fs/cgroup/unified` mounted yet) leaves the existing v1 mounts
 ///   untouched and mounts `cgroup2` at `/sys/fs/cgroup/unified`, falling back
-///   to `/run/kiri/cgroup` if `/sys/fs/cgroup` is not writable.
+///   to `/run/hangar/cgroup` if `/sys/fs/cgroup` is not writable.
 fn mount_cgroup2(root: &std::path::Path) -> io::Result<PathBuf> {
     let flags = libc::MS_NOSUID | libc::MS_NODEV | libc::MS_NOEXEC;
     let is_empty = |p: &std::path::Path| std::fs::read_dir(p).map(|mut d| d.next().is_none());
@@ -623,7 +623,7 @@ fn mount_cgroup2(root: &std::path::Path) -> io::Result<PathBuf> {
         }
     }
     let mut last_err = None;
-    for candidate in [root.join("unified"), PathBuf::from("/run/kiri/cgroup")] {
+    for candidate in [root.join("unified"), PathBuf::from("/run/hangar/cgroup")] {
         let _ = std::fs::create_dir_all(&candidate);
         if is_empty(&candidate).unwrap_or(false) {
             match try_mount(&candidate) {
@@ -639,12 +639,12 @@ fn mount_cgroup2(root: &std::path::Path) -> io::Result<PathBuf> {
         )),
         None => Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "Hangar needs cgroup v2; no cgroup2 mount was found and neither /sys/fs/cgroup/unified nor /run/kiri/cgroup was available",
+            "Hangar needs cgroup v2; no cgroup2 mount was found and neither /sys/fs/cgroup/unified nor /run/hangar/cgroup was available",
         )),
     }
 }
 
-/// Whether the agent's cgroup is Kiri's own: a systemd service's (with
+/// Whether the agent's cgroup is Hangar's own: a systemd service's (with
 /// `Delegate=yes`, the whole cgroup is the service's), or one holding no
 /// process but this agent and its parent, the daemon.
 fn delegated(own: &std::path::Path, pids: &[String]) -> bool {
@@ -659,13 +659,13 @@ fn delegated(own: &std::path::Path, pids: &[String]) -> bool {
 /// container directories and the cgroup that all containers live under.
 fn data_dirs() -> io::Result<container::Paths> {
     sys::mkdir(c"/var/lib", 0o755);
-    sys::mkdir(c"/var/lib/kiri", 0o755);
+    sys::mkdir(c"/var/lib/hangar", 0o755);
     // noinit_itable: the disk is made with lazy inode tables; zeroing them in
     // the background would only write gigabytes of zeros to the host.
-    let disk = mount(c"/dev/vda", c"/var/lib/kiri", c"ext4", libc::MS_NOATIME, Some(c"noinit_itable"));
+    let disk = mount(c"/dev/vda", c"/var/lib/hangar", c"ext4", libc::MS_NOATIME, Some(c"noinit_itable"));
     if let Err(ref e) = disk {
         eprintln!("kiri-init: no data disk ({e}); keeping images in memory");
-        mount(c"kiri", c"/var/lib/kiri", c"tmpfs", libc::MS_NOATIME, Some(c"mode=0755"))?;
+        mount(c"hangar", c"/var/lib/hangar", c"tmpfs", libc::MS_NOATIME, Some(c"mode=0755"))?;
     } else {
         if let Err(e) = disk::grow() {
             eprintln!("kiri-init: growing data disk: {e}");
@@ -690,7 +690,7 @@ fn data_dirs() -> io::Result<container::Paths> {
     let paths = container::Paths {
         layers: root.join("layers"),
         containers: root.join("containers"),
-        cgroup: PathBuf::from("/sys/fs/cgroup/kiri"),
+        cgroup: PathBuf::from("/sys/fs/cgroup/hangar"),
         cgroup_root: PathBuf::from("/sys/fs/cgroup"),
     };
     std::fs::create_dir_all(&paths.layers)?;
@@ -938,14 +938,14 @@ mod cgroup_discovery_tests {
         let mountinfo = "\
 37 27 0:32 / /sys/fs/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw,nsdelegate
 90 27 0:32 / /sys/fs/cgroup/unified rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw,nsdelegate
-91 27 0:32 / /run/kiri/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
+91 27 0:32 / /run/hangar/cgroup rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
 ";
         assert_eq!(
             super::cgroup2_mounts(mountinfo),
             vec![
                 PathBuf::from("/sys/fs/cgroup"),
                 PathBuf::from("/sys/fs/cgroup/unified"),
-                PathBuf::from("/run/kiri/cgroup"),
+                PathBuf::from("/run/hangar/cgroup"),
             ]
         );
     }
@@ -955,10 +955,10 @@ mod cgroup_discovery_tests {
         let mountinfo = "\
 40 28 0:27 / /sys/fs/cgroup/unified ro,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 rw
 41 28 0:27 / /sys/fs/cgroup/other rw,nosuid,nodev,noexec,relatime - cgroup2 cgroup2 ro
-42 28 0:27 / /var/lib/kiri/containers/abc/rootfs/sys/fs/cgroup rw - cgroup2 cgroup2 rw
-43 28 0:27 / /run/kiri/cgroup rw,nosuid,nodev,noexec - cgroup2 cgroup2 rw
+42 28 0:27 / /var/lib/hangar/containers/abc/rootfs/sys/fs/cgroup rw - cgroup2 cgroup2 rw
+43 28 0:27 / /run/hangar/cgroup rw,nosuid,nodev,noexec - cgroup2 cgroup2 rw
 ";
-        assert_eq!(super::cgroup2_mounts(mountinfo), vec![PathBuf::from("/run/kiri/cgroup")]);
+        assert_eq!(super::cgroup2_mounts(mountinfo), vec![PathBuf::from("/run/hangar/cgroup")]);
     }
 
     #[test]
@@ -970,14 +970,14 @@ mod cgroup_discovery_tests {
     fn cgroup2_rel_parses_hybrid_proc_cgroup() {
         let wsl_root = "15:name=systemd:/\n2:memory:/\n1:cpuset:/\n0::/\n";
         assert_eq!(super::cgroup2_rel(wsl_root), "");
-        let systemd_hybrid = "12:memory:/system.slice/kiri.service\n0::/system.slice/kiri.service\n";
-        assert_eq!(super::cgroup2_rel(systemd_hybrid), "system.slice/kiri.service");
+        let systemd_hybrid = "12:memory:/system.slice/hangar.service\n0::/system.slice/hangar.service\n";
+        assert_eq!(super::cgroup2_rel(systemd_hybrid), "system.slice/hangar.service");
     }
 
     #[test]
     fn delegated_requires_non_empty_pids_for_non_service_cgroup() {
         assert!(!super::delegated(Path::new("/sys/fs/cgroup/unified/init.scope"), &[]));
-        assert!(super::delegated(Path::new("/sys/fs/cgroup/unified/system.slice/kiri.service"), &[]));
+        assert!(super::delegated(Path::new("/sys/fs/cgroup/unified/system.slice/hangar.service"), &[]));
         assert!(super::delegated(Path::new("/sys/fs/cgroup/unified/custom"), &[std::process::id().to_string()]));
     }
 
@@ -985,10 +985,10 @@ mod cgroup_discovery_tests {
     fn is_mounted_at_finds_exact_mountpoint() {
         let mountinfo = "\
 28 1 8:1 / / rw,relatime - ext4 /dev/sda1 rw
-55 28 8:2 /kiri/agent /var/lib/kiri rw,relatime - ext4 /dev/sdb1 rw
-56 28 8:2 /sub /var/lib/kiri/volumes/x rw,relatime - ext4 /dev/sdb1 rw
+55 28 8:2 /hangar/agent /var/lib/hangar rw,relatime - ext4 /dev/sdb1 rw
+56 28 8:2 /sub /var/lib/hangar/volumes/x rw,relatime - ext4 /dev/sdb1 rw
 ";
-        assert!(super::is_mounted_at(mountinfo, Path::new("/var/lib/kiri")));
+        assert!(super::is_mounted_at(mountinfo, Path::new("/var/lib/hangar")));
         assert!(!super::is_mounted_at(mountinfo, Path::new("/var/lib")));
         assert!(!super::is_mounted_at(mountinfo, Path::new("/media/ssd")));
     }

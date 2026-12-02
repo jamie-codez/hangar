@@ -1,5 +1,5 @@
 //! Signing in to a registry through the registry's own page, so a password
-//! is never typed into Kiri: the Mac's window and Windows' (crates/kiri-win,
+//! is never typed into Hangar: the Mac's window and Windows' (crates/kiri-win,
 //! by #[path]) answer the Pull from menu's Sign in with it.
 //!
 //! - Docker Hub: the docker CLI's own browser sign-in (`docker login`), on a

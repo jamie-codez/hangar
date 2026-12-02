@@ -3,8 +3,8 @@
 // under the 180 px tab list, its sliders and words squeezed into it.
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
-kiri.on({ type: "importsources", sources: [] });
-kiri.on({ type: "resources", cpus: 24, memory_mib: 65536, running_cpus: 24, running_memory_mib: 65536, awake: false, max_cpus: 32, max_memory_mib: 130048, overridden: false });
+hangar.on({ type: "importsources", sources: [] });
+hangar.on({ type: "resources", cpus: 24, memory_mib: 65536, running_cpus: 24, running_memory_mib: 65536, awake: false, max_cpus: 32, max_memory_mib: 130048, overridden: false });
 show("settings");
 for (const id of [...document.querySelectorAll("[data-stab]")].map((b) => b.dataset.stab)) {
   t(`Settings → ${id}: every pane beside the tabs`, () => {
@@ -28,7 +28,7 @@ t("Resources: both sliders beside the tabs, not under them", () => {
   }
 });
 t("Resources: WSL integration toggles distros and sits beside the tabs", () => {
-  kiri.on({
+  hangar.on({
     type: "resources", cpus: 24, memory_mib: 65536, running_cpus: 24, running_memory_mib: 65536,
     awake: true, max_cpus: 32, max_memory_mib: 130048, overridden: false,
     wsl_distros: [{ name: "Ubuntu", on: false }, { name: "NixOS", on: true }],

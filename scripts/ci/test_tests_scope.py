@@ -23,14 +23,14 @@ def crate(name, deps=""):
     return f'[package]\nname = "{name}"\nversion = "0.0.0"\n\n{deps}\n'
 
 
-# A small repository shaped like Kiri's: kiri (all three), kiri-win (its
+# A small repository shaped like Hangar's: hangar (all three), kiri-win (its
 # real code under cfg(windows), a stub elsewhere, #[path] includes from
-# kiri), kiri-init (Linux only: the jobs build it on Linux alone) and
-# kiri-vmm (a cfg(unix) dependency of kiri).
+# hangar), kiri-init (Linux only: the jobs build it on Linux alone) and
+# kiri-vmm (a cfg(unix) dependency of hangar).
 BASE = {
     "Cargo.toml": WORKSPACE,
     "Cargo.lock": "# lock\n",
-    "crates/kiri/Cargo.toml": crate("kiri", '[target.\'cfg(unix)\'.dependencies]\nkiri-vmm = { path = "../kiri-vmm" }\n'),
+    "crates/kiri/Cargo.toml": crate("hangar", '[target.\'cfg(unix)\'.dependencies]\nkiri-vmm = { path = "../kiri-vmm" }\n'),
     "crates/kiri/build.rs": 'include!("key.rs");\nfn main() { println!("cargo:rerun-if-changed=../../brand/kiri.ico"); }\n',
     "crates/kiri/key.rs": "fn key() {}\n",
     "crates/kiri/src/main.rs": """\
@@ -152,9 +152,9 @@ fn main() {
     "crates/kiri-vmm/Cargo.toml": crate("kiri-vmm"),
     "crates/kiri-vmm/src/lib.rs": "pub fn vmm() {}\n",
     "brand/kiri.ico": "ico\n",
-    "README.md": "# Kiri\n",
+    "README.md": "# Hangar\n",
     "guest/kernel/kiri.config": "CONFIG_X=y\n",
-    "contrib/windows/kiri.ps1": "Write-Host hi\n",
+    "contrib/windows/hangar.ps1": "Write-Host hi\n",
     "tests/e2e.sh": "#!/bin/bash\nt hello\n",
     "tests/regressions.tsv": "hello\t#1\tbroke\n",
     "tests/ui/test.py": "print(1)\n",
@@ -255,7 +255,7 @@ class FileLevel(unittest.TestCase):
         self.assertEqual(systems({"crates/kiri/src/main.rs": main, "crates/kiri/src/apple_container.rs": "pub fn run() {}\n"}), {M})
 
     def test_path_include_makes_a_file_windows_too(self):
-        # lang.rs is kiri's (all three) and kiri-win's under cfg(windows).
+        # lang.rs is hangar's (all three) and kiri-win's under cfg(windows).
         self.assertEqual(systems({"crates/kiri/src/ui/lang.rs": BASE["crates/kiri/src/ui/lang.rs"].replace("l() {}", "l() { 1; }")}), {L, M, W})
         base = dict(BASE)
         base["crates/kiri/src/ui/mod.rs"] = '#[cfg(target_os = "macos")]\nmod mac;\n#[cfg(target_os = "macos")]\nmod lang;\n'
@@ -272,7 +272,7 @@ class FileLevel(unittest.TestCase):
         self.assertEqual(systems(edit("crates/kiri-init/src/main.rs", "fn main() {}", "fn main() { 1; }")), set())
 
     def test_cfg_dependency(self):
-        # kiri-vmm is a cfg(unix) dependency of kiri: the Windows check never builds it.
+        # kiri-vmm is a cfg(unix) dependency of hangar: the Windows check never builds it.
         self.assertEqual(systems({"crates/kiri-vmm/src/lib.rs": "pub fn vmm() { 1; }\n"}), {L, M})
 
 
@@ -381,10 +381,10 @@ class NotRust(unittest.TestCase):
         self.assertEqual(systems({"README.md": "# K\n", "guest/kernel/kiri.config": "CONFIG_Y=y\n"}), set())
 
     def test_packaging(self):
-        self.assertEqual(systems({"contrib/windows/kiri.ps1": "x\n"}), {W})
+        self.assertEqual(systems({"contrib/windows/hangar.ps1": "x\n"}), {W})
 
     def test_included_files_count_for_the_code_that_includes_them(self):
-        # The page is the UI workflow's, but kiri's unit tests read it too.
+        # The page is the UI workflow's, but hangar's unit tests read it too.
         self.assertEqual(systems({"crates/kiri/src/ui/index.html": "<html><body>\n"}), {L, M, W})
         self.assertEqual(systems({"crates/kiri/src/ui/icon.png": "png2\n"}), {W})
 

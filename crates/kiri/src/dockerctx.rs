@@ -2,10 +2,10 @@
 //! endpoint, for the window's status bar and Settings → Network on every
 //! system (#369, #577).
 //!
-//! Plain `docker` uses Kiri only through Kiri's context, or through the
+//! Plain `docker` uses Hangar only through Hangar's context, or through the
 //! default endpoint (`/var/run/docker.sock`, `\\.\pipe\docker_engine` on
-//! Windows) while Kiri serves it. Another engine's context
-//! (`desktop-linux`, `orbstack`, `colima`) is that engine, whatever Kiri
+//! Windows) while Hangar serves it. Another engine's context
+//! (`desktop-linux`, `orbstack`, `colima`) is that engine, whatever Hangar
 //! serves. Shared with kiri-win by path, so std and serde_json only.
 
 use std::ffi::OsString;
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 /// Who serves docker's default endpoint.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Endpoint {
-    Kiri,
+    Hangar,
     /// Another engine: its name, or the path the endpoint leads to (empty
     /// when nothing says which program it is).
     Taken(String),
@@ -32,21 +32,21 @@ pub struct Cli {
     /// The environment variable that decides it, when one does: switching
     /// docker's context changes nothing then.
     pub pinned: Option<&'static str>,
-    /// Whether that reaches Kiri.
-    pub kiri: bool,
+    /// Whether that reaches Hangar.
+    pub hangar: bool,
 }
 
 impl Cli {
-    /// The context for the status bar: Kiri's own when docker reaches Kiri
-    /// another way (the default endpoint Kiri serves), as the page compares
-    /// it with Kiri's.
+    /// The context for the status bar: Hangar's own when docker reaches Hangar
+    /// another way (the default endpoint Hangar serves), as the page compares
+    /// it with Hangar's.
     pub fn shown<'a>(&'a self, ours: &'a str) -> &'a str {
-        if self.kiri { ours } else { &self.context }
+        if self.hangar { ours } else { &self.context }
     }
 
-    /// The variable to name in the window: only while docker misses Kiri.
+    /// The variable to name in the window: only while docker misses Hangar.
     pub fn pinned_shown(&self) -> Option<&'static str> {
-        self.pinned.filter(|_| !self.kiri)
+        self.pinned.filter(|_| !self.hangar)
     }
 }
 
@@ -67,20 +67,20 @@ const DEFAULT_HOSTS: [&str; 3] = ["unix:///var/run/docker.sock", "unix:///run/do
 /// The context `docker` uses, in the docker CLI's order: DOCKER_HOST, then
 /// DOCKER_CONTEXT, then config.json's `currentContext`, else "default". A
 /// config.json that isn't JSON counts as empty, as the CLI warns and goes
-/// on without it. `ours` is Kiri's context and `our_hosts` its endpoints.
+/// on without it. `ours` is Hangar's context and `our_hosts` its endpoints.
 pub fn cli(env: &Env, ours: &str, our_hosts: &[&str], endpoint: &Endpoint) -> Cli {
     let set = |v: Option<&str>| v.map(str::trim).filter(|v| !v.is_empty()).map(str::to_owned);
     if let Some(host) = set(env.host) {
-        let served = *endpoint == Endpoint::Kiri && DEFAULT_HOSTS.iter().any(|h| same_host(h, &host));
-        let kiri = served || our_hosts.iter().any(|h| same_host(h, &host));
-        return Cli { context: "default".into(), pinned: Some("DOCKER_HOST"), kiri };
+        let served = *endpoint == Endpoint::Hangar && DEFAULT_HOSTS.iter().any(|h| same_host(h, &host));
+        let hangar = served || our_hosts.iter().any(|h| same_host(h, &host));
+        return Cli { context: "default".into(), pinned: Some("DOCKER_HOST"), hangar };
     }
     let (context, pinned) = match set(env.context) {
         Some(c) => (c, Some("DOCKER_CONTEXT")),
         None => (current(env.config).unwrap_or_else(|| "default".into()), None),
     };
-    let kiri = if context == "default" { *endpoint == Endpoint::Kiri } else { context == ours };
-    Cli { context, pinned, kiri }
+    let hangar = if context == "default" { *endpoint == Endpoint::Hangar } else { context == ours };
+    Cli { context, pinned, hangar }
 }
 
 fn strip_bom(bytes: &[u8]) -> &[u8] {
@@ -115,7 +115,7 @@ pub fn current_cli(ours: &str, our_hosts: &[&str], endpoint: &Endpoint) -> Cli {
 }
 
 /// The engine a socket's path, or a Windows process, belongs to, when it
-/// is one Kiri knows.
+/// is one Hangar knows.
 pub fn engine_name(target: &str) -> Option<&'static str> {
     let t = target.replace('\\', "/").to_ascii_lowercase();
     const KNOWN: [(&str, &str); 9] = [
@@ -133,11 +133,11 @@ pub fn engine_name(target: &str) -> Option<&'static str> {
 }
 
 /// Settings → Network's Docker socket row: who has `path`, the DOCKER_HOST
-/// that points a tool at Kiri instead (`ours`), and whether the window can
+/// that points a tool at Hangar instead (`ours`), and whether the window can
 /// take it now (`take`: the Mac, while it is free).
 pub fn sock_event(path: &str, endpoint: &Endpoint, ours: &str, take: bool) -> Value {
     let (owner, engine, target) = match endpoint {
-        Endpoint::Kiri => ("kiri", None, None),
+        Endpoint::Hangar => ("hangar", None, None),
         Endpoint::Free => ("free", None, None),
         Endpoint::Taken(t) => ("other", engine_name(t), Some(t.as_str()).filter(|t| !t.is_empty())),
     };
@@ -146,12 +146,12 @@ pub fn sock_event(path: &str, endpoint: &Endpoint, ours: &str, take: bool) -> Va
 
 /// The window's "status" event: build version, app flavor, and what plain
 /// `docker` uses (including `pinned` when DOCKER_HOST or DOCKER_CONTEXT
-/// overrides config.json and misses Kiri).
+/// overrides config.json and misses Hangar).
 pub fn status_event(version: &str, dev: bool, app: &str, ours: &str, cli: &Cli) -> Value {
     json!({"type": "status", "version": version, "dev": dev, "share": true, "app": app, "ours": ours, "context": cli.shown(ours), "pinned": cli.pinned_shown()})
 }
 
-/// Who owns a Unix docker socket path (`path`): Kiri (`ours`), another
+/// Who owns a Unix docker socket path (`path`): Hangar (`ours`), another
 /// engine (a socket, plain file, or link to an installed engine in
 /// `engines`), or nobody (`Free`, including a dangling link left behind by
 /// an engine that was removed).
@@ -162,13 +162,13 @@ pub fn sock_at(path: &Path, ours: &Path, engines: &[PathBuf]) -> Endpoint {
         let Ok(target) = std::fs::read_link(path) else { return Endpoint::Taken(path.display().to_string()) };
         let resolved = if target.is_relative() { path.parent().map_or_else(|| target.clone(), |p| p.join(&target)) } else { target.clone() };
         if target == ours || resolved == ours {
-            return Endpoint::Kiri;
+            return Endpoint::Hangar;
         }
         if resolved.exists() {
             if let (Ok(a), Ok(b)) = (std::fs::canonicalize(&resolved), std::fs::canonicalize(ours))
                 && a == b
             {
-                return Endpoint::Kiri;
+                return Endpoint::Hangar;
             }
             return Endpoint::Taken(target.display().to_string());
         }
@@ -207,7 +207,7 @@ pub fn write_json(path: &Path, v: &Value) -> io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("config.json");
     let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = dir.join(format!(".{file}.kiri-tmp-{}-{seq}", std::process::id()));
+    let tmp = dir.join(format!(".{file}.hangar-tmp-{}-{seq}", std::process::id()));
     let bytes = serde_json::to_vec_pretty(v).map_err(io::Error::other)?;
     let res = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
     if res.is_err() {
@@ -243,9 +243,9 @@ pub fn set_current(config: &Path, name: &str) -> io::Result<()> {
     write_json(config, &cfg)
 }
 
-/// Kiri's context as docker's current one, made first if it's missing (a
+/// Hangar's context as docker's current one, made first if it's missing (a
 /// context someone removed). `dir` is docker's config folder, `meta` the
-/// context's folder in it, `host` Kiri's endpoint.
+/// context's folder in it, `host` Hangar's endpoint.
 pub fn use_ours(dir: &Path, meta: &Path, name: &str, description: &str, host: &str) -> io::Result<()> {
     if !meta.join("meta.json").is_file() {
         write_context(meta, name, description, host)?;
@@ -275,7 +275,7 @@ pub fn switch(dir: &Path, meta: &Path, name: &str, ours: &str, description: &str
 }
 
 /// Lowercase hex SHA-256 of `data`, using `std` only so `dockerctx` stays
-/// dependency-free across `kiri`, `kiri-win`, and host-side tests.
+/// dependency-free across `hangar`, `kiri-win`, and host-side tests.
 pub fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -343,9 +343,9 @@ pub fn context_meta(dir: &Path, name: &str) -> PathBuf {
     dir.join("contexts/meta").join(sha256_hex(name.as_bytes()))
 }
 
-/// Candidate Windows `cli-plugins` folders for Kiri (`cli-plugins` beside
-/// `kiri.exe`, `bin\cli-plugins` beside `kiri-win.exe`, `%LOCALAPPDATA%\Kiri\bin\cli-plugins`,
-/// and `%LOCALAPPDATA%\Programs\Kiri\cli-plugins`), returning the first existing directory.
+/// Candidate Windows `cli-plugins` folders for Hangar (`cli-plugins` beside
+/// `hangar.exe`, `bin\cli-plugins` beside `hangar-win.exe`, `%LOCALAPPDATA%\Hangar\bin\cli-plugins`,
+/// and `%LOCALAPPDATA%\Programs\Hangar\cli-plugins`), returning the first existing directory.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub fn find_windows_cli_plugins(exe: Option<&Path>, local_app_data: Option<&Path>) -> Option<PathBuf> {
     let mut candidates = Vec::new();
@@ -354,10 +354,10 @@ pub fn find_windows_cli_plugins(exe: Option<&Path>, local_app_data: Option<&Path
         candidates.push(exe_dir.join("bin").join("cli-plugins"));
     }
     if let Some(local) = local_app_data {
-        candidates.push(local.join("Kiri").join("bin").join("cli-plugins"));
-        candidates.push(local.join("Kiri").join("cli-plugins"));
-        candidates.push(local.join("Programs").join("Kiri").join("bin").join("cli-plugins"));
-        candidates.push(local.join("Programs").join("Kiri").join("cli-plugins"));
+        candidates.push(local.join("Hangar").join("bin").join("cli-plugins"));
+        candidates.push(local.join("Hangar").join("cli-plugins"));
+        candidates.push(local.join("Programs").join("Hangar").join("bin").join("cli-plugins"));
+        candidates.push(local.join("Programs").join("Hangar").join("cli-plugins"));
     }
     candidates.into_iter().find(|p| p.is_dir())
 }
@@ -385,17 +385,17 @@ pub struct WindowsRepairOpts<'a> {
     pub description: &'a str,
     pub host: &'a str,
     pub plugins_dir: Option<&'a Path>,
-    /// Always rewrite `contexts/meta/<sha256(ours)>/meta.json` (used by `kiri setup`).
+    /// Always rewrite `contexts/meta/<sha256(ours)>/meta.json` (used by `hangar setup`).
     pub force_context_write: bool,
-    /// Set `currentContext` to `ours` whenever `currentContext` is empty (`kiri setup`).
+    /// Set `currentContext` to `ours` whenever `currentContext` is empty (`hangar setup`).
     pub set_current_if_empty: bool,
-    /// Unconditionally set `currentContext` to `ours` (`kiri setup --use`).
+    /// Unconditionally set `currentContext` to `ours` (`hangar setup --use`).
     pub force_use: bool,
     /// Whether Docker Desktop (`Docker Desktop.exe`) is still installed on this PC.
     pub desktop_installed: bool,
 }
 
-/// Ensures Kiri's Windows Docker configuration in `dir` (`%USERPROFILE%\.docker`):
+/// Ensures Hangar's Windows Docker configuration in `dir` (`%USERPROFILE%\.docker`):
 /// - writes `contexts/meta/<sha256(ours)>/meta.json` when missing (or when `force_context_write`),
 /// - ensures `cliPluginsExtraDirs` in `config.json` includes `plugins_dir` (preserving logins,
 ///   credential helpers, aliases, and other plugin dirs), and
@@ -453,22 +453,22 @@ pub fn repair_windows_config(dir: &Path, opts: WindowsRepairOpts<'_>) -> io::Res
 mod tests {
     use super::*;
 
-    const OURS: &str = "kiri";
-    const KIRI_HOST: &str = "unix:///Users/me/.kiri/run/docker.sock";
+    const OURS: &str = "hangar";
+    const HANGAR_HOST: &str = "unix:///Users/me/.hangar/run/docker.sock";
 
     fn with_config(config: Option<&str>, endpoint: &Endpoint) -> Cli {
-        cli(&Env { config: config.map(str::as_bytes), ..Env::default() }, OURS, &[KIRI_HOST], endpoint)
+        cli(&Env { config: config.map(str::as_bytes), ..Env::default() }, OURS, &[HANGAR_HOST], endpoint)
     }
 
     #[test]
     fn another_engines_context_is_never_kiri() {
-        // #369: Docker Desktop's context, while Kiri holds docker_engine or
+        // #369: Docker Desktop's context, while Hangar holds docker_engine or
         // /var/run/docker.sock: docker talks to Docker Desktop.
         let desktop = Endpoint::Taken("Docker Desktop".into());
         for ctx in ["desktop-linux", "orbstack", "colima"] {
-            for endpoint in [Endpoint::Kiri, desktop.clone(), Endpoint::Free] {
+            for endpoint in [Endpoint::Hangar, desktop.clone(), Endpoint::Free] {
                 let c = with_config(Some(&format!(r#"{{"currentContext": "{ctx}", "auths": {{}}}}"#)), &endpoint);
-                assert_eq!(c, Cli { context: ctx.into(), pinned: None, kiri: false }, "{ctx} with {endpoint:?}");
+                assert_eq!(c, Cli { context: ctx.into(), pinned: None, hangar: false }, "{ctx} with {endpoint:?}");
                 assert_eq!(c.shown(OURS), ctx);
             }
         }
@@ -476,10 +476,10 @@ mod tests {
 
     #[test]
     fn kiris_context_is_kiri_whoever_has_the_default_endpoint() {
-        for endpoint in [Endpoint::Kiri, Endpoint::Taken("Docker Desktop".into()), Endpoint::Free] {
-            let c = with_config(Some(r#"{"currentContext": "kiri"}"#), &endpoint);
-            assert!(c.kiri, "{endpoint:?}");
-            assert_eq!(c.shown(OURS), "kiri");
+        for endpoint in [Endpoint::Hangar, Endpoint::Taken("Docker Desktop".into()), Endpoint::Free] {
+            let c = with_config(Some(r#"{"currentContext": "hangar"}"#), &endpoint);
+            assert!(c.hangar, "{endpoint:?}");
+            assert_eq!(c.shown(OURS), "hangar");
         }
     }
 
@@ -489,36 +489,36 @@ mod tests {
         // warns and goes on with none): all the default endpoint.
         let configs = [Some(r#"{"currentContext": "default"}"#), Some(r#"{"auths": {}}"#), Some(r#"{"currentContext": ""}"#), None, Some("{not json")];
         for config in configs {
-            let c = with_config(config, &Endpoint::Kiri);
-            assert_eq!((c.context.as_str(), c.kiri, c.shown(OURS)), ("default", true, "kiri"), "{config:?}");
+            let c = with_config(config, &Endpoint::Hangar);
+            assert_eq!((c.context.as_str(), c.hangar, c.shown(OURS)), ("default", true, "hangar"), "{config:?}");
             for endpoint in [Endpoint::Taken("Docker Desktop".into()), Endpoint::Free] {
                 let c = with_config(config, &endpoint);
-                assert_eq!((c.context.as_str(), c.kiri, c.shown(OURS)), ("default", false, "default"), "{config:?} with {endpoint:?}");
+                assert_eq!((c.context.as_str(), c.hangar, c.shown(OURS)), ("default", false, "default"), "{config:?} with {endpoint:?}");
             }
         }
     }
 
     #[test]
     fn the_environment_comes_before_config_json() {
-        let config = Some(r#"{"currentContext": "kiri"}"#.as_bytes());
+        let config = Some(r#"{"currentContext": "hangar"}"#.as_bytes());
         // DOCKER_CONTEXT over currentContext.
-        let c = cli(&Env { context: Some("desktop-linux"), config, ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Kiri);
-        assert_eq!(c, Cli { context: "desktop-linux".into(), pinned: Some("DOCKER_CONTEXT"), kiri: false });
+        let c = cli(&Env { context: Some("desktop-linux"), config, ..Env::default() }, OURS, &[HANGAR_HOST], &Endpoint::Hangar);
+        assert_eq!(c, Cli { context: "desktop-linux".into(), pinned: Some("DOCKER_CONTEXT"), hangar: false });
         assert_eq!(c.pinned_shown(), Some("DOCKER_CONTEXT"));
-        // DOCKER_HOST over both: Kiri only when it leads to Kiri.
-        let host = |h: &'static str, endpoint: &Endpoint| cli(&Env { host: Some(h), context: Some("kiri"), config }, OURS, &[KIRI_HOST, "npipe:////./pipe/kiri"], endpoint);
+        // DOCKER_HOST over both: Hangar only when it leads to Hangar.
+        let host = |h: &'static str, endpoint: &Endpoint| cli(&Env { host: Some(h), context: Some("hangar"), config }, OURS, &[HANGAR_HOST, "npipe:////./pipe/hangar"], endpoint);
         let desktop = Endpoint::Taken("Docker Desktop".into());
-        assert!(!host("npipe:////./pipe/dockerDesktopLinuxEngine", &Endpoint::Kiri).kiri);
-        assert_eq!(host("npipe:////./pipe/dockerDesktopLinuxEngine", &Endpoint::Kiri).pinned_shown(), Some("DOCKER_HOST"));
-        assert!(host(KIRI_HOST, &desktop).kiri);
-        assert!(host(r"npipe://./pipe/KIRI", &desktop).kiri, "the same pipe, written another way");
-        assert_eq!(host(KIRI_HOST, &desktop).pinned_shown(), None, "nothing to say while docker reaches Hangar");
-        assert!(host("unix:///var/run/docker.sock", &Endpoint::Kiri).kiri);
-        assert!(!host("unix:///var/run/docker.sock", &desktop).kiri);
-        assert!(host("npipe:////./pipe/docker_engine", &Endpoint::Kiri).kiri);
+        assert!(!host("npipe:////./pipe/dockerDesktopLinuxEngine", &Endpoint::Hangar).hangar);
+        assert_eq!(host("npipe:////./pipe/dockerDesktopLinuxEngine", &Endpoint::Hangar).pinned_shown(), Some("DOCKER_HOST"));
+        assert!(host(HANGAR_HOST, &desktop).hangar);
+        assert!(host(r"npipe://./pipe/HANGAR", &desktop).hangar, "the same pipe, written another way");
+        assert_eq!(host(HANGAR_HOST, &desktop).pinned_shown(), None, "nothing to say while docker reaches Hangar");
+        assert!(host("unix:///var/run/docker.sock", &Endpoint::Hangar).hangar);
+        assert!(!host("unix:///var/run/docker.sock", &desktop).hangar);
+        assert!(host("npipe:////./pipe/docker_engine", &Endpoint::Hangar).hangar);
         // Empty variables are unset.
-        let c = cli(&Env { host: Some(""), context: Some(" "), config }, OURS, &[KIRI_HOST], &Endpoint::Free);
-        assert_eq!(c, Cli { context: "kiri".into(), pinned: None, kiri: true });
+        let c = cli(&Env { host: Some(""), context: Some(" "), config }, OURS, &[HANGAR_HOST], &Endpoint::Free);
+        assert_eq!(c, Cli { context: "hangar".into(), pinned: None, hangar: true });
     }
 
     #[test]
@@ -536,17 +536,17 @@ mod tests {
 
     #[test]
     fn the_socket_rows_event() {
-        let e = sock_event("/var/run/docker.sock", &Endpoint::Taken("/Users/me/.orbstack/run/docker.sock".into()), KIRI_HOST, true);
+        let e = sock_event("/var/run/docker.sock", &Endpoint::Taken("/Users/me/.orbstack/run/docker.sock".into()), HANGAR_HOST, true);
         assert_eq!(e["owner"], "other");
         assert_eq!(e["engine"], "OrbStack");
         assert_eq!(e["target"], "/Users/me/.orbstack/run/docker.sock");
-        assert_eq!(e["hint"], format!("DOCKER_HOST={KIRI_HOST}"));
+        assert_eq!(e["hint"], format!("DOCKER_HOST={HANGAR_HOST}"));
         assert_eq!(e["take"], false, "another engine's socket is never taken");
-        let e = sock_event("/var/run/docker.sock", &Endpoint::Free, KIRI_HOST, true);
+        let e = sock_event("/var/run/docker.sock", &Endpoint::Free, HANGAR_HOST, true);
         assert_eq!((e["owner"].as_str(), e["take"].as_bool()), (Some("free"), Some(true)));
-        let e = sock_event(r"\\.\pipe\docker_engine", &Endpoint::Taken(String::new()), "npipe:////./pipe/kiri", false);
+        let e = sock_event(r"\\.\pipe\docker_engine", &Endpoint::Taken(String::new()), "npipe:////./pipe/hangar", false);
         assert_eq!((e["owner"].as_str(), e["engine"].is_null(), e["target"].is_null()), (Some("other"), true, true));
-        assert_eq!(sock_event("/var/run/docker.sock", &Endpoint::Kiri, KIRI_HOST, true)["take"], false);
+        assert_eq!(sock_event("/var/run/docker.sock", &Endpoint::Hangar, HANGAR_HOST, true)["take"], false);
     }
 
     /// A home folder of its own for each test, as HOME or USERPROFILE.
@@ -580,22 +580,22 @@ mod tests {
             "currentContext": "desktop-linux",
         });
         write_json(&dir.join("config.json"), &before).unwrap();
-        use_ours(&dir, &meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri").unwrap();
+        use_ours(&dir, &meta, "hangar", "Hangar (WSL2)", "npipe:////./pipe/hangar").unwrap();
         let after = read_json(&dir.join("config.json")).unwrap();
-        assert_eq!(after["currentContext"], "kiri");
+        assert_eq!(after["currentContext"], "hangar");
         for k in ["auths", "credHelpers", "cliPluginsExtraDirs"] {
             assert_eq!(after[k], before[k], "{k}");
         }
-        // The context Kiri made, as `docker context create` does.
+        // The context Hangar made, as `docker context create` does.
         let m = read_json(&meta.join("meta.json")).unwrap();
-        assert_eq!((m["Name"].as_str(), m["Endpoints"]["docker"]["Host"].as_str()), (Some("kiri"), Some("npipe:////./pipe/kiri")));
+        assert_eq!((m["Name"].as_str(), m["Endpoints"]["docker"]["Host"].as_str()), (Some("hangar"), Some("npipe:////./pipe/hangar")));
         // docker's choice now, from what was written.
         let config = std::fs::read(dir.join("config.json")).unwrap();
-        assert!(cli(&Env { config: Some(&config), ..Env::default() }, "kiri", &[], &Endpoint::Taken("Docker Desktop".into())).kiri);
+        assert!(cli(&Env { config: Some(&config), ..Env::default() }, "hangar", &[], &Endpoint::Taken("Docker Desktop".into())).hangar);
         // A context already there (setup made it on another pipe) stays.
-        write_context(&meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri-2").unwrap();
-        use_ours(&dir, &meta, "kiri", "Hangar (WSL2)", "npipe:////./pipe/kiri").unwrap();
-        assert_eq!(read_json(&meta.join("meta.json")).unwrap()["Endpoints"]["docker"]["Host"], "npipe:////./pipe/kiri-2");
+        write_context(&meta, "hangar", "Hangar (WSL2)", "npipe:////./pipe/hangar-2").unwrap();
+        use_ours(&dir, &meta, "hangar", "Hangar (WSL2)", "npipe:////./pipe/hangar").unwrap();
+        assert_eq!(read_json(&meta.join("meta.json")).unwrap()["Endpoints"]["docker"]["Host"], "npipe:////./pipe/hangar-2");
         // Back to the default endpoint: currentContext goes, the rest stays.
         set_current(&dir.join("config.json"), "default").unwrap();
         let back = read_json(&dir.join("config.json")).unwrap();
@@ -609,11 +609,11 @@ mod tests {
         let home = scratch_home("broken");
         let dir = dir_in(Some(home.join("docker-config").into()), None).unwrap();
         let meta = dir.join("contexts/meta").join("abc123");
-        use_ours(&dir, &meta, "kiri", "Hangar", KIRI_HOST).unwrap();
-        assert_eq!(read_json(&dir.join("config.json")).unwrap(), json!({"currentContext": "kiri"}));
+        use_ours(&dir, &meta, "hangar", "Hangar", HANGAR_HOST).unwrap();
+        assert_eq!(read_json(&dir.join("config.json")).unwrap(), json!({"currentContext": "hangar"}));
         for broken in ["{\"auths\": {", "[1, 2]"] {
             std::fs::write(dir.join("config.json"), broken).unwrap();
-            let e = set_current(&dir.join("config.json"), "kiri").unwrap_err();
+            let e = set_current(&dir.join("config.json"), "hangar").unwrap_err();
             assert_eq!(e.kind(), io::ErrorKind::InvalidData, "{broken}");
             assert_eq!(std::fs::read_to_string(dir.join("config.json")).unwrap(), broken, "left as it was");
         }
@@ -625,41 +625,41 @@ mod tests {
         let home = scratch_home("switch-ctx");
         let dir = dir_in(Some(home.join("cfg").into()), None).unwrap();
         let meta = |n: &str| dir.join("contexts/meta").join(n);
-        assert!(switch(&dir, &meta(""), "", "kiri", "Hangar", KIRI_HOST).is_err());
-        assert!(switch(&dir, &meta(".."), "../etc", "kiri", "Hangar", KIRI_HOST).is_err());
-        assert!(switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Hangar", KIRI_HOST).is_err());
+        assert!(switch(&dir, &meta(""), "", "hangar", "Hangar", HANGAR_HOST).is_err());
+        assert!(switch(&dir, &meta(".."), "../etc", "hangar", "Hangar", HANGAR_HOST).is_err());
+        assert!(switch(&dir, &meta("orbstack"), "orbstack", "hangar", "Hangar", HANGAR_HOST).is_err());
         write_context(&meta("orbstack"), "orbstack", "OrbStack", "unix:///tmp/orb.sock").unwrap();
-        switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Hangar", KIRI_HOST).unwrap();
+        switch(&dir, &meta("orbstack"), "orbstack", "hangar", "Hangar", HANGAR_HOST).unwrap();
         assert_eq!(read_json(&dir.join("config.json")).unwrap()["currentContext"], "orbstack");
-        switch(&dir, &meta("kiri"), "kiri", "kiri", "Hangar", KIRI_HOST).unwrap();
-        assert_eq!(read_json(&dir.join("config.json")).unwrap()["currentContext"], "kiri");
-        switch(&dir, &meta("default"), "default", "kiri", "Hangar", KIRI_HOST).unwrap();
+        switch(&dir, &meta("hangar"), "hangar", "hangar", "Hangar", HANGAR_HOST).unwrap();
+        assert_eq!(read_json(&dir.join("config.json")).unwrap()["currentContext"], "hangar");
+        switch(&dir, &meta("default"), "default", "hangar", "Hangar", HANGAR_HOST).unwrap();
         assert!(read_json(&dir.join("config.json")).unwrap().get("currentContext").is_none());
         let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
     fn status_event_reports_pinned_only_when_not_kiri() {
-        let c = cli(&Env { host: Some("unix:///tmp/other.sock"), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Free);
+        let c = cli(&Env { host: Some("unix:///tmp/other.sock"), ..Env::default() }, OURS, &[HANGAR_HOST], &Endpoint::Free);
         let s = status_event("0.1.4", false, "Hangar", OURS, &c);
         assert_eq!((s["context"].as_str(), s["pinned"].as_str()), (Some("default"), Some("DOCKER_HOST")));
-        let k = cli(&Env { host: Some(KIRI_HOST), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Free);
+        let k = cli(&Env { host: Some(HANGAR_HOST), ..Env::default() }, OURS, &[HANGAR_HOST], &Endpoint::Free);
         let sk = status_event("0.1.4", false, "Hangar", OURS, &k);
-        assert_eq!((sk["context"].as_str(), sk["pinned"].is_null()), (Some("kiri"), true));
+        assert_eq!((sk["context"].as_str(), sk["pinned"].is_null()), (Some("hangar"), true));
     }
 
     #[test]
     fn reads_bom_configs_normalizes_host_schemes_and_isolates_temp_files() {
         let mut bom_cfg = vec![0xEF, 0xBB, 0xBF];
         bom_cfg.extend_from_slice(br#"{"currentContext":"desktop-linux","auths":{"ghcr.io":{}}}"#);
-        let c = cli(&Env { config: Some(&bom_cfg), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Kiri);
-        assert_eq!((c.context.as_str(), c.kiri), ("desktop-linux", false));
+        let c = cli(&Env { config: Some(&bom_cfg), ..Env::default() }, OURS, &[HANGAR_HOST], &Endpoint::Hangar);
+        assert_eq!((c.context.as_str(), c.hangar), ("desktop-linux", false));
 
         let home = scratch_home("bom-tmp");
         let cfg_path = home.join("config.json");
         std::fs::write(&cfg_path, &bom_cfg).unwrap();
-        set_current(&cfg_path, "kiri").unwrap();
-        assert_eq!(read_json(&cfg_path).unwrap()["currentContext"], "kiri");
+        set_current(&cfg_path, "hangar").unwrap();
+        assert_eq!(read_json(&cfg_path).unwrap()["currentContext"], "hangar");
 
         write_json(&home.join("ctx.one"), &json!({"n": 1})).unwrap();
         write_json(&home.join("ctx.two"), &json!({"n": 2})).unwrap();
@@ -668,9 +668,9 @@ mod tests {
         assert_eq!(std::fs::read_dir(&home).unwrap().count(), 3);
 
         for h in ["UNIX:///var/run/docker.sock", "NPIPE:////./PIPE/DOCKER_ENGINE/", r"npipe://\\.\pipe\docker_engine\"] {
-            assert!(cli(&Env { host: Some(h), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Kiri).kiri, "{h}");
+            assert!(cli(&Env { host: Some(h), ..Env::default() }, OURS, &[HANGAR_HOST], &Endpoint::Hangar).hangar, "{h}");
         }
-        assert!(cli(&Env { host: Some("npipe:////./pipe/kiri/"), ..Env::default() }, OURS, &["npipe:////./pipe/kiri"], &Endpoint::Free).kiri);
+        assert!(cli(&Env { host: Some("npipe:////./pipe/hangar/"), ..Env::default() }, OURS, &["npipe:////./pipe/hangar"], &Endpoint::Free).hangar);
         let _ = std::fs::remove_dir_all(&home);
     }
 
@@ -689,8 +689,8 @@ mod tests {
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
         assert_eq!(
-            sha256_hex(b"kiri"),
-            "80d7688032dda428a5d1e0eea7ad434d219b770b7d3a0646fd58695e40107755"
+            sha256_hex(b"hangar"),
+            "696bbd88de75ea4dd210ea128653454eab6e6635a55db0197045bb54868b5a98"
         );
     }
 
@@ -698,21 +698,21 @@ mod tests {
     fn windows_config_repair_heals_wiped_config_plugins_and_dangling_desktop_context() {
         let root = scratch_home("win-repair");
         let docker = root.join(".docker");
-        let exe_dir = root.join("Kiri/bin");
+        let exe_dir = root.join("Hangar/bin");
         let plugins = exe_dir.join("cli-plugins");
         std::fs::create_dir_all(&plugins).unwrap();
-        let exe = exe_dir.join("kiri.exe");
+        let exe = exe_dir.join("hangar.exe");
         std::fs::write(&exe, b"").unwrap();
         assert_eq!(find_windows_cli_plugins(Some(&exe), None).as_deref(), Some(plugins.as_path()));
 
         // 1. Docker Desktop uninstalled and wiped `%USERPROFILE%\.docker\config.json`:
-        //    startup self-heal restores `kiri` context, `cliPluginsExtraDirs`, and `currentContext = "kiri"`.
+        //    startup self-heal restores `hangar` context, `cliPluginsExtraDirs`, and `currentContext = "hangar"`.
         let r = repair_windows_config(
             &docker,
             WindowsRepairOpts {
-                ours: "kiri",
+                ours: "hangar",
                 description: "Hangar (WSL2)",
-                host: "npipe:////./pipe/kiri",
+                host: "npipe:////./pipe/hangar",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
                 set_current_if_empty: false,
@@ -726,15 +726,15 @@ mod tests {
             WindowsRepair { context_written: true, plugins_added: true, current_context_set: true }
         );
         let cfg = read_json(&docker.join("config.json")).unwrap();
-        assert_eq!(cfg["currentContext"], "kiri");
+        assert_eq!(cfg["currentContext"], "hangar");
         assert_eq!(cfg["cliPluginsExtraDirs"], json!([plugins.to_string_lossy()]));
         // Idempotent on subsequent starts (no redundant writes).
         let r2 = repair_windows_config(
             &docker,
             WindowsRepairOpts {
-                ours: "kiri",
+                ours: "hangar",
                 description: "Hangar (WSL2)",
-                host: "npipe:////./pipe/kiri",
+                host: "npipe:////./pipe/hangar",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
                 set_current_if_empty: false,
@@ -760,9 +760,9 @@ mod tests {
         let r3 = repair_windows_config(
             &docker,
             WindowsRepairOpts {
-                ours: "kiri",
+                ours: "hangar",
                 description: "Hangar (WSL2)",
-                host: "npipe:////./pipe/kiri",
+                host: "npipe:////./pipe/hangar",
                 plugins_dir: Some(&plugins),
                 force_context_write: false,
                 set_current_if_empty: false,
@@ -773,7 +773,7 @@ mod tests {
         .unwrap();
         assert!(r3.plugins_added && r3.current_context_set);
         let after = read_json(&docker.join("config.json")).unwrap();
-        assert_eq!(after["currentContext"], "kiri");
+        assert_eq!(after["currentContext"], "hangar");
         assert_eq!(after["auths"]["ghcr.io"]["auth"], "c2VjcmV0");
         assert_eq!(after["credHelpers"]["ecr"], "ecr-login");
         assert_eq!(after["aliases"]["builder"], "buildx");
@@ -784,9 +784,9 @@ mod tests {
             repair_windows_config(
                 &docker,
                 WindowsRepairOpts {
-                    ours: "kiri",
+                    ours: "hangar",
                     description: "Hangar (WSL2)",
-                    host: "npipe:////./pipe/kiri",
+                    host: "npipe:////./pipe/hangar",
                     plugins_dir: Some(&plugins),
                     force_context_write: true,
                     set_current_if_empty: true,
@@ -812,12 +812,12 @@ mod tests {
         let link = d.join("docker.sock");
         assert_eq!(sock_at(&link, &ours, &[]), Endpoint::Free);
         std::os::unix::fs::symlink(&ours, &link).unwrap();
-        assert_eq!(sock_at(&link, &ours, &[]), Endpoint::Kiri);
+        assert_eq!(sock_at(&link, &ours, &[]), Endpoint::Hangar);
         std::fs::remove_file(&link).unwrap();
-        // Relative symlink when target exists resolves canonically to Kiri.
+        // Relative symlink when target exists resolves canonically to Hangar.
         std::fs::write(&ours, "").unwrap();
         std::os::unix::fs::symlink("kiri/run/docker.sock", &link).unwrap();
-        assert_eq!(sock_at(&link, &ours, &[]), Endpoint::Kiri);
+        assert_eq!(sock_at(&link, &ours, &[]), Endpoint::Hangar);
         std::fs::remove_file(&link).unwrap();
         // Dangling symlink to an installed engine dir stays Taken; without dir, Free.
         let orb = d.join(".orbstack/run/docker.sock");

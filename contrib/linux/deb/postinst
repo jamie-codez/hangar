@@ -1,22 +1,22 @@
 #!/bin/sh
-# Kiri's engine as a system service; whoever ran apt joins the kiri group
-# and gets the kiri docker context.
+# Hangar's engine as a system service; whoever ran apt joins the hangar group
+# and gets the hangar docker context.
 set -e
 if [ "$1" = configure ]; then
-    getent group kiri >/dev/null || addgroup --system kiri
+    getent group hangar >/dev/null || addgroup --system hangar
     if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != root ] && id "$SUDO_USER" >/dev/null 2>&1; then
-        adduser "$SUDO_USER" kiri >/dev/null || true
+        adduser "$SUDO_USER" hangar >/dev/null || true
         # The CLI's context, made as that person so it lands in their ~/.docker.
-        su - "$SUDO_USER" -c 'docker context inspect kiri >/dev/null 2>&1 || docker context create kiri --docker host=unix:///run/kiri/docker.sock >/dev/null' || true
-        su - "$SUDO_USER" -c 'docker context use kiri >/dev/null' || true
-        echo "Kiri: $SUDO_USER is in the kiri group. Log out and back in once for it to apply."
+        su - "$SUDO_USER" -c 'docker context inspect hangar >/dev/null 2>&1 || docker context create hangar --docker host=unix:///run/hangar/docker.sock >/dev/null' || true
+        su - "$SUDO_USER" -c 'docker context use hangar >/dev/null' || true
+        echo "Hangar: $SUDO_USER is in the hangar group. Log out and back in once for it to apply."
     else
-        echo "Kiri: add yourself to the kiri group (sudo adduser \$USER kiri), then log out and back in."
+        echo "Hangar: add yourself to the hangar group (sudo adduser \$USER hangar), then log out and back in."
     fi
     if [ -d /run/systemd/system ]; then
         systemctl daemon-reload
-        systemctl enable kiri.service >/dev/null 2>&1 || true
-        systemctl restart kiri.service || true
+        systemctl enable hangar.service >/dev/null 2>&1 || true
+        systemctl restart hangar.service || true
     fi
 fi
 exit 0

@@ -3,24 +3,24 @@
 //!
 //! The release feed is one small JSON file, `{"version", "url", "sha256"}`
 //! (and optionally `notes_url`, the page on what's new, and `size`), at
-//! `KIRI_UPDATE_URL` (default: `download.runkiri.com/latest-windows-x86_64.json`,
+//! `HANGAR_UPDATE_URL` (default: `download.runkiri.com/latest-windows-x86_64.json`,
 //! or `latest-windows-arm64.json` for Windows on Arm's build);
 //! `url` is the MSI. The download is checked against the SHA-256, then the
-//! MSI itself is read (msi.dll) and must carry Kiri's own UpgradeCode, this
+//! MSI itself is read (msi.dll) and must carry Hangar's own UpgradeCode, this
 //! build's platform (x64 and arm64 share the UpgradeCode, so an x64 MSI
-//! would otherwise replace an arm64 Kiri) and the version the feed
+//! would otherwise replace an arm64 Hangar) and the version the feed
 //! promised, newer than this build, before it is
-//! staged in `%LOCALAPPDATA%\Kiri\update`. Installing hands the staged MSI
+//! staged in `%LOCALAPPDATA%\Hangar\update`. Installing hands the staged MSI
 //! to msiexec once this process has quit (the files it replaces are in
-//! use until then): `kiri.ps1 -Update` (contrib/windows, installed beside
+//! use until then): `hangar.ps1 -Update` (contrib/windows, installed beside
 //! the exe) waits for that, runs the per-user upgrade silently, and opens
-//! the new Kiri.
+//! the new Hangar.
 //!
 //! The window downloads in the background, then installs on Restart now,
 //! or when it quits after Later (or at its next launch, if that quit never
 //! happened). The engine in WSL keeps running the old binary until
 //! `restart_engine` copies the new one in and restarts it, which the new
-//! Kiri does once the engine answers (`catch_up_engine`); the page offers
+//! Hangar does once the engine answers (`catch_up_engine`); the page offers
 //! it as "Finish updating" when that failed and the engine still lags.
 //!
 //! What this cannot do that the Mac does: pin the download to a signing
@@ -46,7 +46,7 @@ const FEED: &str = "https://download.runkiri.com/latest-windows-x86_64.json";
 const FEED: &str = "https://download.runkiri.com/latest-windows-arm64.json";
 /// The biggest download accepted (the MSI is about 55 MB).
 const MAX_DOWNLOAD: u64 = 2 << 30;
-/// installer/windows/kiri.wxs's UpgradeCode: what makes an MSI a Kiri one.
+/// installer/windows/hangar.wxs's UpgradeCode: what makes an MSI a Hangar one.
 const UPGRADE_CODE: &str = "{7C2E4B9A-5D13-4F8E-9B6A-0E1D3C5A7F21}";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
@@ -98,9 +98,9 @@ pub fn newer(candidate: &str, current: &str) -> bool {
     false
 }
 
-/// %LOCALAPPDATA%\Kiri, where the MSI installs and kiri-win keeps its state.
+/// %LOCALAPPDATA%\Hangar, where the MSI installs and kiri-win keeps its state.
 fn dir() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Kiri")).unwrap_or_else(|| PathBuf::from("."))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hangar")).unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// Where a download is staged; it outlives the upgrade, which keeps the
@@ -135,7 +135,7 @@ fn first_line(bytes: &[u8], fallback: &str) -> String {
 }
 
 pub fn latest() -> io::Result<Release> {
-    let url = std::env::var("KIRI_UPDATE_URL").unwrap_or_else(|_| FEED.to_owned());
+    let url = std::env::var("HANGAR_UPDATE_URL").unwrap_or_else(|_| FEED.to_owned());
     allowed_url(&url)?;
     let out = curl().args(["-fsSL", "--max-time", "20", "--max-filesize", "65536", "--"]).arg(&url).output()?;
     if !out.status.success() {
@@ -174,7 +174,7 @@ pub fn download(release: &Release, progress: &mut dyn FnMut(u64, Option<u64>), c
 }
 
 fn fetch_and_check(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, Option<u64>), cancel: &AtomicBool) -> io::Result<()> {
-    let part = dir.join("Kiri.msi.part");
+    let part = dir.join("Hangar.msi.part");
     let total = if release.size > 0 { Some(release.size) } else { content_length(&release.url) };
     let mut child = curl()
         .args(["-fsSL", "--retry", "3", "--max-time", "3600", "--max-filesize", &MAX_DOWNLOAD.to_string(), "-o"])
@@ -215,7 +215,7 @@ fn fetch_and_check(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, 
         return Err(io::Error::new(io::ErrorKind::InvalidData, format!("download does not match its SHA-256 (got {sum})")));
     }
     check(&part, &release.version)?;
-    let msi = dir.join(format!("Kiri-{}.msi", release.version.trim_start_matches('v')));
+    let msi = dir.join(format!("Hangar-{}.msi", release.version.trim_start_matches('v')));
     std::fs::rename(&part, &msi)?;
     std::fs::write(dir.join("version"), release.version.trim_start_matches('v'))?;
     // A fresh stage: an earlier helper's failure no longer counts against it.
@@ -224,13 +224,13 @@ fn fetch_and_check(release: &Release, dir: &Path, progress: &mut dyn FnMut(u64, 
 }
 
 fn staged_msi(version: &str) -> PathBuf {
-    stage_dir().join(format!("Kiri-{version}.msi"))
+    stage_dir().join(format!("Hangar-{version}.msi"))
 }
 
 fn staged_in(dir: &Path) -> Option<String> {
     let raw = std::fs::read_to_string(dir.join("version")).ok()?;
     let version = raw.trim().strip_prefix('v').unwrap_or(raw.trim()).to_owned();
-    (is_version(&version) && dir.join(format!("Kiri-{version}.msi")).is_file() && newer(&version, CURRENT)).then_some(version)
+    (is_version(&version) && dir.join(format!("Hangar-{version}.msi")).is_file() && newer(&version, CURRENT)).then_some(version)
 }
 
 /// The staged update's version, when there is one newer than this build.
@@ -250,26 +250,26 @@ fn verify_staged() -> io::Result<(String, PathBuf)> {
 
 /// A helper was left to install the staged update; it removes the stage
 /// when it is done, so this still being here at a launch means it failed
-/// (or has not run yet). Then Kiri starts as it is and the card offers
+/// (or has not run yet). Then Hangar starts as it is and the card offers
 /// Restart now again, rather than quitting at every launch.
 pub fn attempted() -> bool {
     stage_dir().join("attempted").is_file()
 }
 
 /// Checks the staged MSI again, then leaves a helper behind that installs
-/// it as soon as this process has quit and opens the new Kiri. The caller
+/// it as soon as this process has quit and opens the new Hangar. The caller
 /// quits. Returns the version.
 pub fn install_staged() -> io::Result<String> {
     let (version, msi) = verify_staged()?;
     std::fs::write(stage_dir().join("attempted"), "")?;
-    // The helper is kiri.ps1 -Update, installed beside this exe: it waits
-    // for this process, upgrades silently and opens the new Kiri, logging
+    // The helper is hangar.ps1 -Update, installed beside this exe: it waits
+    // for this process, upgrades silently and opens the new Hangar, logging
     // to helper.log in the stage. A script file, not a script in this
     // binary: a hidden PowerShell fed an encoded script that runs msiexec
     // is what malware droppers do, and Defender's heuristics quarantined a
-    // kiri-win.exe that carried one. Checked against this build's SHA-256
+    // hangar-win.exe that carried one. Checked against this build's SHA-256
     // first, as setup checks the bundle's other files.
-    let script = crate::setup::verified("kiri.ps1")?;
+    let script = crate::setup::verified("hangar.ps1")?;
     // A hidden console of its own (CREATE_NO_WINDOW), not none: Windows
     // PowerShell does not come up without one. Out of any job this process
     // is in, if the job allows it (a launcher that kills its children when
@@ -298,14 +298,14 @@ pub fn install_staged() -> io::Result<String> {
 /// binary). Running containers stop; those with a restart policy start again.
 pub fn restart_engine() -> io::Result<()> {
     let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Hangar's Linux is not set up"))?;
-    // The pkill patterns spell "kiri" as "[k]iri": `sh -c` runs with this
+    // The pkill patterns spell "hangar" as "[k]iri": `sh -c` runs with this
     // whole script on its command line, and a plain pattern would match
     // that too and kill the shell before it starts the daemon again.
-    let script = if distro == crate::setup::KIRI_DISTRO {
-        // Kiri Linux: busybox, no systemd; this version's engine, kiri-start
-        // and wsl.conf go in, and kiri-start --restart stops the daemon,
+    let script = if distro == crate::setup::HANGAR_DISTRO {
+        // Hangar Linux: busybox, no systemd; this version's engine, hangar-start
+        // and wsl.conf go in, and hangar-start --restart stops the daemon,
         // waits for it to exit and starts it again, under its lock.
-        format!("( {} ) >/dev/null || exit 1; pkill -f '/usr/local/bin/[k]iri bridge'; /usr/local/bin/kiri-start --restart", crate::wslsync::sync_script(&dir(), "", true))
+        format!("( {} ) >/dev/null || exit 1; pkill -f '/usr/local/bin/[k]iri bridge'; /usr/local/bin/hangar-start --restart", crate::wslsync::sync_script(&dir(), "", true))
     } else {
         // Ubuntu: install.sh installs the binaries and restarts the service.
         let install = crate::setup::to_wsl(&distro, &dir().join("install.sh"))?;
@@ -339,7 +339,7 @@ pub fn restart_engine() -> io::Result<()> {
     }))
 }
 
-/// Whether `msi` is a Kiri installer of the version `promised`, newer than
+/// Whether `msi` is a Hangar installer of the version `promised`, newer than
 /// this build: a swapped feed could otherwise point at any MSI, or at an
 /// older, genuine one and its known bugs.
 fn check(msi: &Path, promised: &str) -> io::Result<()> {
@@ -493,7 +493,7 @@ pub fn check_now(manual: bool) {
         // An update went in and the engine in WSL still runs the old build:
         // it is moved over (once, catch_up_engine), rather than asking. The
         // card shows only if that fails, and on a manual check.
-        // What it tells the page before the window has opened (Kiri started
+        // What it tells the page before the window has opened (Hangar started
         // in the background) waits in app.rs's queue, and shows when it opens.
         if !manual {
             catch_up_engine();
@@ -504,7 +504,7 @@ pub fn check_now(manual: bool) {
         }
         feed_check(manual);
     });
-    // And every 6 hours while Kiri runs (recheck.rs), as on the Mac.
+    // And every 6 hours while Hangar runs (recheck.rs), as on the Mac.
     recheck::start(|| feed_check(false));
 }
 
@@ -585,7 +585,7 @@ pub fn cancel_download() {
     CANCEL.store(true, Ordering::Relaxed);
 }
 
-/// Restart now: the helper is left behind and this Kiri quits; the new one
+/// Restart now: the helper is left behind and this Hangar quits; the new one
 /// opens once the MSI is in.
 pub fn restart_now() {
     // The staged MSI is checked here, so the card hears of a bad one; the
@@ -602,20 +602,20 @@ pub fn restart_now() {
 /// The card's "Finish updating": the engine in WSL moves to the installed
 /// binary. Off the window's thread; the page hears when it is done.
 /// Before the engine starts (engine::ensure_daemon), the engine binaries in
-/// WSL are made the ones this app installed, when they differ, and in Kiri
-/// Linux this version's kiri-start and wsl.conf (whose boot command starts
-/// the engine when WSL boots the distro), so a distro an older Kiri set up
+/// WSL are made the ones this app installed, when they differ, and in Hangar
+/// Linux this version's hangar-start and wsl.conf (whose boot command starts
+/// the engine when WSL boots the distro), so a distro an older Hangar set up
 /// gets them too. Without it, declining "Restart engine" after an update
 /// left the old engine in WSL, and every later start (each login, each
 /// reboot) ran it again. Copying only: nothing running is stopped, so this
 /// is for an engine that isn't up. One call into WSL, killed after
 /// WSL_LIMIT. Returns whether anything was copied.
 pub fn sync_engine() -> io::Result<bool> {
-    if !dir().join("kiri").is_file() || !dir().join("kiri-init").is_file() {
+    if !dir().join("hangar").is_file() || !dir().join("kiri-init").is_file() {
         return Ok(false); // a development build run from elsewhere
     }
     let distro = crate::setup::saved_distro().ok_or_else(|| io::Error::other("Hangar's Linux is not set up"))?;
-    let script = crate::wslsync::sync_script(&dir(), "", distro == crate::setup::KIRI_DISTRO);
+    let script = crate::wslsync::sync_script(&dir(), "", distro == crate::setup::HANGAR_DISTRO);
     let mut cmd = crate::win::tool("wsl.exe");
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
     let out = output_within(cmd.args(crate::wslsync::wsl_sh(&distro, &script)), WSL_LIMIT)?;
@@ -633,7 +633,7 @@ pub fn sync_engine() -> io::Result<bool> {
 /// start.
 pub(crate) const WSL_LIMIT: Duration = Duration::from_secs(60);
 /// The most a restart's call into WSL may take: the sync (WSL_LIMIT), then
-/// kiri-start --restart: up to 25 s for its lock, 140 s for the old
+/// hangar-start --restart: up to 25 s for its lock, 140 s for the old
 /// daemon's stop (its shutdown waits up to 120 s for a container with a
 /// long --stop-timeout, then for SIGKILL and its VM: about 132 s), 5 s for
 /// the new one's socket. 60 + 25 + 140 + 5 = 230 s. Restarts run on
@@ -679,7 +679,7 @@ pub(crate) fn output_within(cmd: &mut Command, limit: Duration) -> io::Result<st
     Ok(std::process::Output { status, stdout, stderr })
 }
 
-/// The engine's own Kiri version, when it answers.
+/// The engine's own Hangar version, when it answers.
 fn engine_version() -> Option<String> {
     if crate::serve::is_stopped() {
         return None;
@@ -692,12 +692,12 @@ static CATCH_UP: crate::wslsync::CatchUp = crate::wslsync::CatchUp::new();
 /// Once the engine answers (engine::ensure_daemon, on a thread of its own,
 /// and the window's update check), an engine older than this app is
 /// restarted on this one's, once per run of kiri-win (wslsync::CatchUp):
-/// after an update, Kiri Linux's boot command or the bridge starts the old
+/// after an update, Hangar Linux's boot command or the bridge starts the old
 /// engine before anything here can copy the new one in, and with no window
 /// open nothing else would move it over. Waits for that restart; one asked
 /// while another runs returns at once. Never on the engine thread.
 pub fn catch_up_engine() {
-    if !dir().join("kiri").is_file() {
+    if !dir().join("hangar").is_file() {
         return; // a development build run from elsewhere: nothing to copy
     }
     CATCH_UP.run(
@@ -764,13 +764,13 @@ mod tests {
     fn staged_rejects_traversal_and_output_within_drains_large_pipes() {
         let tmp = std::env::temp_dir().join(format!("kiri-win-update-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
-        let stage = tmp.join("Kiri").join("update");
+        let stage = tmp.join("Hangar").join("update");
         std::fs::create_dir_all(&stage).unwrap();
         std::fs::write(tmp.join("evil.msi"), b"fake").unwrap();
         std::fs::write(stage.join("version"), "99.0.0/../../../evil").unwrap();
         assert_eq!(super::staged_in(&stage), None);
 
-        std::fs::write(stage.join("Kiri-99.1.2.msi"), b"msi").unwrap();
+        std::fs::write(stage.join("Hangar-99.1.2.msi"), b"msi").unwrap();
         std::fs::write(stage.join("version"), "v99.1.2\n").unwrap();
         assert_eq!(super::staged_in(&stage).as_deref(), Some("99.1.2"));
         let _ = std::fs::remove_dir_all(&tmp);
@@ -803,7 +803,7 @@ mod tests {
     fn reads_this_installer_when_built() {
         // The MSI cargo xtask msi built, if there is one next to this build.
         let name = if cfg!(target_arch = "aarch64") { "arm64" } else { "x86_64" };
-        let msi = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target").join(format!("Kiri-{}-{name}.msi", env!("CARGO_PKG_VERSION")));
+        let msi = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target").join(format!("Hangar-{}-{name}.msi", env!("CARGO_PKG_VERSION")));
         if msi.is_file() {
             assert_eq!(super::msi_property(&msi, "ProductVersion").unwrap(), env!("CARGO_PKG_VERSION"));
             assert!(super::msi_property(&msi, "UpgradeCode").unwrap().eq_ignore_ascii_case(super::UPGRADE_CODE));

@@ -1,5 +1,5 @@
 //! The node's Kubernetes objects through kube-rs: a client from the kubeconfig
-//! kiri writes, one watcher and store per kind across all namespaces, and the
+//! hangar writes, one watcher and store per kind across all namespaces, and the
 //! few actions the window takes on objects. What a row says is `summary`'s.
 //!
 //! The watchers run on one tokio runtime of their own. Each change marks its
@@ -71,7 +71,7 @@ pub fn run<F: Future>(f: F) -> F::Output {
     rt().block_on(f)
 }
 
-/// The client for the node: the context kiri writes into kubectl's config.
+/// The client for the node: the context hangar writes into kubectl's config.
 pub async fn client() -> Result<Client, String> {
     static CLIENT: tokio::sync::OnceCell<Client> = tokio::sync::OnceCell::const_new();
     CLIENT
@@ -223,7 +223,7 @@ pub async fn detail(key: &str, ns: &str, name: &str) -> Result<Value, String> {
 }
 
 /// Applies a manifest (server-side apply, as `kubectl apply --server-side`
-/// with the field manager `kiri`). Its kind is found from the cluster's own
+/// with the field manager `hangar`). Its kind is found from the cluster's own
 /// discovery, so any kind the node serves can be applied.
 pub async fn apply(yaml: &str) -> Result<String, String> {
     let doc: Value = serde_yaml_ng::from_str(yaml).map_err(|e| format!("not YAML: {e}"))?;
@@ -242,7 +242,7 @@ pub async fn apply(yaml: &str) -> Result<String, String> {
     } else {
         Api::all_with(client, &ar)
     };
-    api.patch(name, &PatchParams::apply("kiri").force(), &Patch::Apply(&doc)).await.map_err(|e| e.to_string())?;
+    api.patch(name, &PatchParams::apply("hangar").force(), &Patch::Apply(&doc)).await.map_err(|e| e.to_string())?;
     Ok(format!("{kind}/{name} applied"))
 }
 
@@ -338,7 +338,7 @@ mod tests {
 
 /// Against a live node: lists each kind as the watchers do (all namespaces, as
 /// DynamicObjects), and runs the summary parsers on what the API server sends.
-/// Needs a running node and KIRI_LIVE_CONTEXT naming its kubeconfig context;
+/// Needs a running node and HANGAR_LIVE_CONTEXT naming its kubeconfig context;
 /// run with `cargo test -p kiri live_cluster -- --ignored --nocapture`.
 #[cfg(test)]
 mod live {
@@ -347,7 +347,7 @@ mod live {
     #[test]
     #[ignore]
     fn live_cluster_lists_and_summarizes() {
-        let ctx = std::env::var("KIRI_LIVE_CONTEXT").expect("KIRI_LIVE_CONTEXT");
+        let ctx = std::env::var("HANGAR_LIVE_CONTEXT").expect("HANGAR_LIVE_CONTEXT");
         let path = crate::kubeconfig::path().expect("kubeconfig");
         let kc = Kubeconfig::read_from(&path).expect("read kubeconfig");
         let opts = KubeConfigOptions { context: Some(ctx.clone()), ..Default::default() };
@@ -385,7 +385,7 @@ mod live {
         for line in &report {
             eprintln!("{line}");
         }
-        // The node and the namespaces must answer; the Traefik kind is absent by design (Kiri disables Traefik).
+        // The node and the namespaces must answer; the Traefik kind is absent by design (Hangar disables Traefik).
         assert!(report.iter().any(|l| l.starts_with("nodes") && !l.contains("error")), "{report:?}");
     }
 }

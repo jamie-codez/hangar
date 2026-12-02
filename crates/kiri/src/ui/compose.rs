@@ -1,4 +1,4 @@
-//! Compose in the window: the projects that have run on Kiri, each one's
+//! Compose in the window: the projects that have run on Hangar, each one's
 //! services and compose file, what Apply will change, and Apply itself
 //! (save the file, then `docker compose up -d`, so only the services that
 //! changed are recreated). The Mac's and Linux's window and Windows' (crates/kiri-win, by
@@ -6,15 +6,15 @@
 //!
 //! A project is found by its containers' labels (com.docker.compose.project,
 //! .project.working_dir, .project.config_files): it shows once it has run on
-//! Kiri, and its file stays where it is. What the file means comes from
+//! Hangar, and its file stays where it is. What the file means comes from
 //! `docker compose config --format json`, the CLI's own reading of it, so
 //! extends, overrides, profiles and `.env` interpolation are Compose's, not
 //! a second parser's. That reading is kept per file and change time.
 //!
-//! The page names a project, never a path: the file Kiri reads and writes is
+//! The page names a project, never a path: the file Hangar reads and writes is
 //! the one the project's own containers name, or one the person picked in the
 //! system's own file dialog (Open a compose file…), which the shell shows and
-//! hands to [`open_file`]. Those are kept in Kiri's state folder
+//! hands to [`open_file`]. Those are kept in Hangar's state folder
 //! (compose.json), so a project that has never run is listed too.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -29,12 +29,12 @@ use serde_json::{Value, json};
 use super::composetech as tech;
 use crate::client;
 
-/// A docker CLI command that reaches Kiri: the shell makes it (DOCKER_HOST
-/// on the Mac and Linux; the Kiri context and no console window on Windows).
+/// A docker CLI command that reaches Hangar: the shell makes it (DOCKER_HOST
+/// on the Mac and Linux; the Hangar context and no console window on Windows).
 pub type Cli = fn() -> io::Result<Command>;
 
 /// Where the compose files opened in the window are kept (compose.json in
-/// Kiri's state folder; the shell says where that is).
+/// Hangar's state folder; the shell says where that is).
 pub type Store = fn() -> Option<PathBuf>;
 
 const PROJECT: &str = "com.docker.compose.project";
@@ -112,7 +112,7 @@ fn find(name: &str, store: Store) -> io::Result<Project> {
     all_projects(&containers, store).into_iter().find(|p| p.name == name).ok_or_else(|| io::Error::other(format!("no Compose project {name} on Hangar")))
 }
 
-/// What the window says when a project's file isn't one Kiri will read or write.
+/// What the window says when a project's file isn't one Hangar will read or write.
 pub const NO_FILE: &str = "Hangar can't find this project's compose file";
 
 /// A path as a person and the docker CLI write it: Windows' canonical form
@@ -136,7 +136,7 @@ fn real_path(p: &Path) -> io::Result<PathBuf> {
     std::fs::canonicalize(p).map(plain_path)
 }
 
-/// A compose file Kiri may read into the window and write on Apply: an
+/// A compose file Hangar may read into the window and write on Apply: an
 /// absolute path to a .yaml or .yml regular file, as it is once links are
 /// followed (the labels it comes from are any container's to set).
 pub fn valid_file(f: &str) -> Option<PathBuf> {
@@ -236,7 +236,7 @@ pub fn wsl_automount_root(conf: &str) -> String {
 /// Translates an absolute Linux path from a container's Compose labels inside
 /// WSL `distro` to the Windows path that reaches the same file or folder:
 /// - `<automount_root><drive>[/…]` -> `<DRIVE>:\[…]`
-/// - `/mnt/wsl/kiri/roots/<D>[/…]` -> `\\wsl.localhost\<D>\[…]`
+/// - `/mnt/wsl/hangar/roots/<D>[/…]` -> `\\wsl.localhost\<D>\[…]`
 /// - any other `/…` -> `\\wsl.localhost\<distro>\[…]`
 #[cfg(any(windows, test))]
 pub fn wsl_to_windows(path: &str, distro: &str, automount_root: &str) -> Option<String> {
@@ -247,8 +247,8 @@ pub fn wsl_to_windows(path: &str, distro: &str, automount_root: &str) -> Option<
         return None;
     }
     let clean = lexical(path);
-    if clean == "/mnt/wsl/kiri" || clean.starts_with("/mnt/wsl/kiri/") {
-        let rest = clean.strip_prefix("/mnt/wsl/kiri/roots/")?;
+    if clean == "/mnt/wsl/hangar" || clean.starts_with("/mnt/wsl/hangar/") {
+        let rest = clean.strip_prefix("/mnt/wsl/hangar/roots/")?;
         let (d, inner) = rest.split_once('/').unwrap_or((rest, ""));
         if !valid_wsl_distro(d) {
             return None;
@@ -292,7 +292,7 @@ pub fn wsl_to_windows(path: &str, distro: &str, automount_root: &str) -> Option<
 fn distro_from_mounts(c: &Value) -> Option<String> {
     for m in c["Mounts"].as_array().into_iter().flatten() {
         let Some(src) = m["Source"].as_str() else { continue };
-        if let Some(rest) = src.strip_prefix("/mnt/wsl/kiri/roots/") {
+        if let Some(rest) = src.strip_prefix("/mnt/wsl/hangar/roots/") {
             let d = rest.split('/').next().unwrap_or(rest);
             if valid_wsl_distro(d) {
                 return Some(d.to_owned());
@@ -442,7 +442,7 @@ fn valid_file_from(f: &str, remote: bool) -> Option<PathBuf> {
 
 /// [`checked_files`], and the env files Compose reads for it: each one the
 /// labels name a local regular file, and the folder's `.env` none or one
-/// (never a pipe or a device, which would hold Compose and Kiri reading it);
+/// (never a pipe or a device, which would hold Compose and Hangar reading it);
 /// else why not, as `docker compose` itself refuses a missing one.
 fn checked(p: Project, store: Store) -> Result<Project, String> {
     let mut p = checked_files(p, store)?;
@@ -622,7 +622,7 @@ fn name_scalar(text: &str) -> Option<String> {
 }
 
 /// A file whose `name:` uses a secret, listed by its folder's name (as
-/// Kiri lists a file it opened): the notice that Kiri never takes that name.
+/// Hangar lists a file it opened): the notice that Hangar never takes that name.
 pub fn folder_note(vars: &[String], name: &str, dir: &str) -> Option<Value> {
     let vars = vars.join(", ");
     (!vars.is_empty() && !dir.is_empty() && name == folder_name(Path::new(dir))).then(|| {
@@ -652,7 +652,7 @@ pub fn project_networks(name: &str, model: Option<&Value>, containers: &Value) -
     out
 }
 
-/// What Kiri says of an env file it won't read.
+/// What Hangar says of an env file it won't read.
 fn bad_env(f: &str) -> String {
     format!("couldn't read env file {f}: it isn't a local regular file")
 }
@@ -677,8 +677,8 @@ fn checked_files(mut p: Project, store: Store) -> Result<Project, String> {
     let files: Option<Vec<String>> = p.files.iter().map(|f| valid_file_from(f, mine(f)).map(|r| r.to_string_lossy().into_owned())).collect();
     p.files = files.ok_or_else(|| NO_FILE.to_owned())?;
     let beside = |d: &str| p.files.iter().any(|f| mine(f) && Path::new(f).parent() == Some(Path::new(d)));
-    // The folder is a label too: never a network one, before Kiri looks in it.
-    // A folder that is gone, or one Kiri won't look in: the file's own, as
+    // The folder is a label too: never a network one, before Hangar looks in it.
+    // A folder that is gone, or one Hangar won't look in: the file's own, as
     // `docker compose -f` alone would take.
     if remote_path(&p.dir) || Path::new(&p.dir).is_absolute() {
         p.dir = valid_dir(&p.dir, beside(&p.dir)).unwrap_or_default();
@@ -717,7 +717,7 @@ fn find_checked(name: &str, store: Store) -> Result<Project, String> {
 }
 
 /// A content hash of the file (FNV-1a, 64 bits): what the page's draft was
-/// based on, so Apply can tell the file changed outside Kiri since.
+/// based on, so Apply can tell the file changed outside Hangar since.
 pub fn file_hash(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in bytes {
@@ -727,14 +727,14 @@ pub fn file_hash(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
-/// The file as it was before Kiri's last save over it, per project, and the
-/// hash of what Kiri wrote: Discard after a failed Apply puts it back.
+/// The file as it was before Hangar's last save over it, per project, and the
+/// hash of what Hangar wrote: Discard after a failed Apply puts it back.
 type Before = HashMap<String, (String, Vec<u8>, String)>;
 static BEFORE: LazyLock<Mutex<Before>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// After Kiri saved over `path` (`disk` was there, `wrote` is the new
+/// After Hangar saved over `path` (`disk` was there, `wrote` is the new
 /// hash): what Discard puts back is the file before the first Apply that
-/// didn't take, so a second failed Apply over Kiri's own save keeps it. One
+/// didn't take, so a second failed Apply over Hangar's own save keeps it. One
 /// over a file changed since (by hand, after Reload) starts again from it.
 fn remember_before(name: &str, path: &str, disk: Vec<u8>, wrote: &str) {
     let mut before = BEFORE.lock().unwrap_or_else(|e| e.into_inner());
@@ -773,7 +773,7 @@ fn own_env(cli: Cli, p: &Project) -> Vec<(String, String)> {
         return v.clone();
     }
     // An env file that isn't a regular one is never read (a pipe would hold
-    // Compose and Kiri): the environment's values alone.
+    // Compose and Hangar): the environment's values alone.
     let dotenv = (!p.dir.is_empty()).then(|| Path::new(&p.dir).join(".env"));
     if p.env_files.iter().any(|f| !std::fs::metadata(f).is_ok_and(|m| m.is_file())) || dotenv.as_deref().is_some_and(|d| !regular_or_none(d)) {
         return std::env::vars().collect();
@@ -887,13 +887,13 @@ pub fn includes(text: &str) -> Vec<Include> {
     out
 }
 
-/// A local regular file once links are followed: what Kiri reads of a
-/// file a project's text names (a pipe would hold Kiri).
+/// A local regular file once links are followed: what Hangar reads of a
+/// file a project's text names (a pipe would hold Hangar).
 fn local_file(f: &Path) -> bool {
     !remote_path(&f.to_string_lossy()) && std::fs::metadata(f).is_ok_and(|m| m.is_file())
 }
 
-/// The most Kiri reads of a file a project's text names.
+/// The most Hangar reads of a file a project's text names.
 const READ_CAP: u64 = 16 << 20;
 
 /// A local regular file's text ([`local_file`]), as much as [`READ_CAP`]
@@ -1282,7 +1282,7 @@ fn compose_names(cli: Cli, p: &Project, draft: Option<&str>) -> Option<Vec<Var>>
     if let Some((_, _, v)) = NAMES.lock().unwrap_or_else(|e| e.into_inner()).get(&key).filter(|(s, at, _)| *s == st && at.elapsed() < std::time::Duration::from_secs(3)) {
         return v.clone();
     }
-    // An env file that isn't a regular one would hold Compose and Kiri.
+    // An env file that isn't a regular one would hold Compose and Hangar.
     let waits = !p.dir.is_empty() && !regular_or_none(&Path::new(&p.dir).join(".env")) || !p.env_files.iter().all(|f| regular_or_none(Path::new(f))) || service_env_ok(p).is_err();
     let names = (|| {
         if waits {
@@ -1360,9 +1360,9 @@ pub fn variables_table(out: &str) -> Option<Vec<Var>> {
     )
 }
 
-/// The docker CLI Kiri ships (beside Kiri, in Hangar.app's Resources/bin, or
-/// docker.exe beside kiri.exe), run as `cmd` is: same arguments and
-/// environment. None when Kiri ships none, or `cmd` is that one already.
+/// The docker CLI Hangar ships (beside Hangar, in Hangar.app's Resources/bin, or
+/// docker.exe beside hangar.exe), run as `cmd` is: same arguments and
+/// environment. None when Hangar ships none, or `cmd` is that one already.
 fn bundled(cmd: &Command) -> Option<Command> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
@@ -1414,7 +1414,7 @@ pub fn text_names(text: &str) -> Vec<String> {
 }
 
 /// [`stand_ins`] of `vars`, and a stand-in for each secret-named variable
-/// of `names` whose value Kiri doesn't hold (an included project's env file
+/// of `names` whose value Hangar doesn't hold (an included project's env file
 /// it couldn't read): its real value is then unknown (empty), and it is
 /// hidden all the same. The shell's environment gives a stand-in over every
 /// env file, an include's too. A plain value (empty, a path, a short
@@ -1453,10 +1453,10 @@ fn stands_full(cli: Cli, p: &Project, draft: Option<&str>) -> (Vec<Stand>, bool)
 
 /// [`stands_full`], and the secret-named variables the file requires
 /// (`${X:?…}`, `${X?…}`). Every secret-named variable Compose names gets a
-/// stand-in, whatever its default or required marker and whether Kiri
-/// holds its value: a value Kiri's own reader misses (an include it can't
+/// stand-in, whatever its default or required marker and whether Hangar
+/// holds its value: a value Hangar's own reader misses (an include it can't
 /// follow) is never read into the window. Also whether a stand-in has no
-/// value Kiri holds, so the real reading may differ ([`config`]).
+/// value Hangar holds, so the real reading may differ ([`config`]).
 fn stands_unset(cli: Cli, p: &Project, draft: Option<&str>) -> (Vec<Stand>, bool, Vec<String>) {
     let vars = vars_for(cli, p, draft);
     let text = draft.map_or_else(|| p.files.first().and_then(|f| read_text(Path::new(f))).unwrap_or_default(), str::to_owned);
@@ -1511,7 +1511,7 @@ fn standing(mut cmd: Command, stands: &[Stand]) -> Command {
 /// own names for what `up` says, never for the window).
 fn real(model: &Value, stands: &[Stand]) -> Value {
     let mut text = model.to_string();
-    // A value Kiri doesn't hold keeps its token.
+    // A value Hangar doesn't hold keeps its token.
     for s in stands.iter().filter(|s| !s.real.is_empty()) {
         text = text.replace(&s.token, &json_escape(&s.real, false));
     }
@@ -1631,13 +1631,13 @@ pub fn forms(v: &str) -> Vec<String> {
     out
 }
 
-/// Takes secrets out of the text Kiri shows ([`secrets`]). Only free text
+/// Takes secrets out of the text Hangar shows ([`secrets`]). Only free text
 /// that real values can reach (what `up` says, the engine's own lines in
 /// Logs, an error) is matched by value: each stand-in Compose says back,
 /// and each whole secret in any form it is printed in, become the variable
 /// they are; a URL's password no variable gave becomes `…`. A secret is
 /// found only as a whole token (`-`, `_` and `.` join words: `redis` is no
-/// secret in `redis-cache` or `kiri.redis`), and never where the token is a
+/// secret in `redis-cache` or `hangar.redis`), and never where the token is a
 /// name the project declares or one Docker reports for it (a container,
 /// its image, a volume or network: [`Hider::running`]). Names, paths and
 /// the model are never matched by value: their stand-ins alone show as
@@ -2208,7 +2208,7 @@ fn host_wsl_distros() -> Vec<String> {
         Some(d)
     });
     let mut out = Vec::new();
-    if let Some(d) = engine.as_deref().filter(|d| !d.eq_ignore_ascii_case("kiri")) {
+    if let Some(d) = engine.as_deref().filter(|d| !d.eq_ignore_ascii_case("hangar")) {
         out.push(d.to_owned());
     }
     for d in crate::wslconfig::enabled_distros() {
@@ -2732,9 +2732,9 @@ pub const NAMES_SHOWN: &str = "Names Docker shows may contain secret values.";
 
 /// On a reading the stand-ins couldn't make though the real values can:
 /// the variables to name ([`config`]); empty when Compose couldn't list them.
-const UNCHECKED: &str = "x-kiri-unchecked";
+const UNCHECKED: &str = "x-hangar-unchecked";
 /// On a service only the real values give: its name is all Hangar shows.
-const HIDDEN: &str = "x-kiri-hidden";
+const HIDDEN: &str = "x-hangar-hidden";
 
 /// The last reading the stand-ins gave, per project and profiles.
 static GOOD: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -2843,7 +2843,7 @@ pub fn name_note(vars: &[String]) -> Option<Value> {
 }
 
 /// Whether Compose accepts the file with its real values; a run that takes
-/// too long says so (Kiri's own words), not that Compose rejects it.
+/// too long says so (Hangar's own words), not that Compose rejects it.
 fn real_passes(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String]) -> Result<bool, String> {
     let Ok(mut cmd) = cli() else { return Ok(false) };
     cmd.args(project_args(p, draft.map(|_| "-"))).args(profile_args(profiles)).args(["config", "--quiet"]);
@@ -2861,7 +2861,7 @@ thread_local! {
 }
 
 /// One `config` run, with `stands` in place of their values.
-/// Compose's own words come back unkeyed; a timeout is Kiri's ([`CfgErr::own`]).
+/// Compose's own words come back unkeyed; a timeout is Hangar's ([`CfgErr::own`]).
 fn config_with(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String], stands: &[Stand]) -> Result<Value, CfgErr> {
     let mut cmd = standing(cli().map_err(|e| CfgErr::own(e.to_string()))?, stands);
     cmd.args(project_args(p, draft.map(|_| "-"))).args(profile_args(profiles)).args(["config", "--format", "json"]);
@@ -2901,7 +2901,7 @@ fn real_services(cli: Cli, p: &Project, draft: Option<&str>, profiles: &[String]
 
 /// Each service's `image:` and short-form `ports:` as the file's `text`
 /// writes them, only those that hold no variable (`$`): what a service
-/// Kiri can't read with its secrets hidden still shows.
+/// Hangar can't read with its secrets hidden still shows.
 pub fn text_details(text: &str) -> BTreeMap<String, (Option<String>, Vec<String>)> {
     let mut out: BTreeMap<String, (Option<String>, Vec<String>)> = BTreeMap::new();
     let (mut in_services, mut svc_indent, mut svc, mut in_ports) = (false, None::<usize>, None::<String>, None::<usize>);
@@ -3589,7 +3589,7 @@ fn error_json(e: impl Into<CfgErr>, draft: &str, vars: &[(String, String)], hide
     let text = error_text(e);
     let text = if line.is_some() { shown_text(&text) } else { text };
     let mut v = json!({"line": line, "text": hider.hide(&text)});
-    // Only Kiri's own words have a key, given when Kiri made them.
+    // Only Hangar's own words have a key, given when Hangar made them.
     if let Some((k, a)) = err.key {
         v["errkey"] = k.into();
         v["errargs"] = a;
@@ -3598,7 +3598,7 @@ fn error_json(e: impl Into<CfgErr>, draft: &str, vars: &[(String, String)], hide
 }
 
 /// The list's key for a reading's error: an error in another file by its
-/// place ([`YamlAt`]), its path hidden as the text is; else the key Kiri
+/// place ([`YamlAt`]), its path hidden as the text is; else the key Hangar
 /// gave its own words ([`CfgErr::own`]). Compose's text is never keyed.
 fn list_key(at: Option<&YamlAt>, own: Option<(&'static str, Value)>, hider: &Hider) -> Option<(&'static str, Value)> {
     let key = at.and_then(YamlAt::key).map(|(k, mut a)| {
@@ -3643,7 +3643,7 @@ fn argv(v: &Value) -> Vec<String> {
 }
 
 /// `{type: "composeprojects", projects: [...], logos}`: each project with its
-/// services (from the file when Kiri can read it, else from its containers),
+/// services (from the file when Hangar can read it, else from its containers),
 /// what each is made of, and its containers.
 pub fn projects_event(cli: Cli, store: Store) -> String {
     let containers = match client::get_background("/containers/json?all=1") {
@@ -3724,7 +3724,7 @@ fn project_row(cli: Cli, store: Store, p: Project, containers: &Value, image_ids
     })
 }
 
-/// The row of a project Kiri manages by name ([`BY_NAME`]): its name, its
+/// The row of a project Hangar manages by name ([`BY_NAME`]): its name, its
 /// file, and its services and state from Docker's containers alone, as
 /// for a project whose file is gone. Nothing of the file is read but the
 /// variables of its own `name:` (from its text).
@@ -3754,13 +3754,13 @@ fn by_name_row(p: Project, text: &str, containers: &Value, image_ids: &HashMap<S
 }
 
 /// A container as the list shows it: its name and image as Docker has
-/// them, never altered, as Kiri's Containers section shows them too.
+/// them, never altered, as Hangar's Containers section shows them too.
 fn member_view(m: &Member) -> Value {
     json!({"service": m.service, "id": m.id, "name": m.name, "image": m.image, "state": m.state, "status": m.status, "created": m.created})
 }
 
 /// Whether Discard has a file to put back for the project, whose file at
-/// `path` now has `hash`: not once the file is as it was before Kiri's save
+/// `path` now has `hash`: not once the file is as it was before Hangar's save
 /// (put back by hand), which is what runs; that one is forgotten. And
 /// whether this reading is the one that found it put back so.
 fn still_before(name: &str, path: &str, hash: &str) -> (bool, bool) {
@@ -3774,7 +3774,7 @@ fn still_before(name: &str, path: &str, hash: &str) -> (bool, bool) {
 
 /// `{type: "composefile", name, path, text, hash, mtime}`: the project's
 /// first file, as it is on disk (`hash` is what an Apply of a draft made
-/// from it sends back), or `error` when Kiri can't find it.
+/// from it sends back), or `error` when Hangar can't find it.
 pub fn file_event(name: &str, store: Store) -> String {
     // The file reads whatever its env files are: Apply is what refuses them.
     let r = find(name, store).map_err(|e| e.to_string()).and_then(|p| checked_files(p, store)).and_then(|p| {
@@ -3787,7 +3787,7 @@ pub fn file_event(name: &str, store: Store) -> String {
         Ok((path, _, hash, _)) => still_before(name, path, hash),
         Err(_) => (BEFORE.lock().unwrap_or_else(|e| e.into_inner()).contains_key(name), false),
     };
-    // `back`: put back by hand as it was before Kiri's save, which is what runs.
+    // `back`: put back by hand as it was before Hangar's save, which is what runs.
     match r {
         Ok((path, text, hash, mtime)) => json!({"type": "composefile", "name": name, "path": path, "text": text.replace("\r\n", "\n"), "hash": hash, "mtime": mtime, "restore": restore, "back": back}).to_string(),
         Err(e) => own_event(json!({"type": "composefile", "name": name}), e),
@@ -3883,7 +3883,7 @@ pub fn plan_event(cli: Cli, store: Store, name: &str, draft: &str, seq: &Value) 
 /// Writes the file in one step (a file beside it, renamed over it), so a
 /// watcher or a crash never sees half of it; line endings stay the file's.
 /// A link is followed and its target written; the file keeps its mode (and
-/// owner, where Kiri may set it), and the file beside it has that mode from
+/// owner, where Hangar may set it), and the file beside it has that mode from
 /// the start, so a private file is never readable by others on the way.
 /// `base` is the hash the file must still have: checked again just before
 /// the rename, under the file's lock, so an outside edit made while Compose
@@ -3902,10 +3902,10 @@ fn save(path: &Path, text: &str, base: &str) -> io::Result<()> {
 /// UTF-8's byte order mark, which some editors put at a file's start.
 const BOM: &[u8] = b"\xef\xbb\xbf";
 
-/// What Kiri says when the compose file is read-only: it is never written.
+/// What Hangar says when the compose file is read-only: it is never written.
 pub const READ_ONLY: &str = "The compose file is read-only";
 
-/// The file changed outside Kiri: nothing was written.
+/// The file changed outside Hangar: nothing was written.
 #[derive(Debug)]
 pub struct Changed;
 impl std::fmt::Display for Changed {
@@ -3919,7 +3919,7 @@ fn changed(e: &io::Error) -> bool {
     e.get_ref().is_some_and(|i| i.is::<Changed>())
 }
 
-/// One lock per file Kiri writes: a save and a Discard never cross.
+/// One lock per file Hangar writes: a save and a Discard never cross.
 type Locks = HashMap<PathBuf, std::sync::Arc<Mutex<()>>>;
 static WRITING: LazyLock<Mutex<Locks>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -3961,7 +3961,7 @@ fn write_over(path: &Path, bytes: &[u8], base: &str) -> io::Result<()> {
     if !writable(path, &meta) {
         return Err(io::Error::new(io::ErrorKind::PermissionDenied, READ_ONLY));
     }
-    let tmp = path.with_file_name(format!(".{}.kiri-save", path.file_name().and_then(|n| n.to_str()).unwrap_or("compose.yaml")));
+    let tmp = path.with_file_name(format!(".{}.hangar-save", path.file_name().and_then(|n| n.to_str()).unwrap_or("compose.yaml")));
     let _ = std::fs::remove_file(&tmp);
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create_new(true);
@@ -4163,9 +4163,9 @@ fn cancelled(name: &str) -> bool {
     UPS.lock().unwrap_or_else(|e| e.into_inner()).get(name).is_some_and(|u| u.cancelled)
 }
 
-/// An error as an event carries it: Kiri's own words, keyed for the page
+/// An error as an event carries it: Hangar's own words, keyed for the page
 /// in its language ([`error_key`]), or what a process said, as it is and
-/// never keyed. Only Kiri makes an `Own`.
+/// never keyed. Only Hangar makes an `Own`.
 #[derive(Debug, PartialEq)]
 pub enum Fault {
     Own(String),
@@ -4188,7 +4188,7 @@ impl Fault {
     }
 }
 
-/// An event with Kiri's own error `e` on it, keyed ([`Fault::Own`]).
+/// An event with Hangar's own error `e` on it, keyed ([`Fault::Own`]).
 fn own_event(mut ev: Value, e: impl Into<String>) -> String {
     Fault::Own(e.into()).put(&mut ev);
     ev.to_string()
@@ -4204,7 +4204,7 @@ impl Drop for Applying {
     }
 }
 
-/// Discard after a failed Apply: puts back the file as it was before Kiri
+/// Discard after a failed Apply: puts back the file as it was before Hangar
 /// saved over it, unless it has changed since (then it says so).
 pub fn restore(name: &str, store: Store) -> Result<(), String> {
     let p = find_checked(name, store)?;
@@ -4237,7 +4237,7 @@ fn spawn_up(mut cmd: Command, name: &str) -> io::Result<(Option<std::process::Ch
 /// Apply: checks the draft, saves it, and runs `docker compose up -d
 /// --remove-orphans`, sending its progress lines as
 /// `{type: "composeapply", name, line}` and then `{…, done: true, ok, error,
-/// hash}` (`hash`: the file's as Kiri left it, for the next Apply's base).
+/// hash}` (`hash`: the file's as Hangar left it, for the next Apply's base).
 /// `base` is the hash of the file the draft was made from: when the file on
 /// disk is no longer that (or the page sends none), nothing is saved and the
 /// answer has `conflict` and the file's hash now. When `up` fails the file
@@ -4257,7 +4257,7 @@ pub fn apply(cli: Cli, store: Store, name: &str, draft: &str, base: Option<&str>
     }
     let _applying = Applying(name.to_owned());
     let mut hidden = Hider::default();
-    // Kiri's own words keyed, a process's hidden and never keyed.
+    // Hangar's own words keyed, a process's hidden and never keyed.
     let done = |ok: bool, error: Option<Fault>, saved: bool, hidden: &Hider, hash: Option<&str>| {
         let mut ev = json!({"type": "composeapply", "name": name, "done": true, "ok": ok, "error": null, "saved": saved, "hash": hash});
         match error {
@@ -4274,7 +4274,7 @@ pub fn apply(cli: Cli, store: Store, name: &str, draft: &str, base: Option<&str>
         Ok(p) => p,
         Err(e) => return done(false, own(&e), false, &hidden, None),
     };
-    // Managed by name ([`BY_NAME`]): Apply is the terminal's, never Kiri's.
+    // Managed by name ([`BY_NAME`]): Apply is the terminal's, never Hangar's.
     if saved_reading(cli, &p, &[], false).read.is_err_and(|e| e.by_name) {
         return done(false, own(BY_NAME), false, &hidden, None);
     }
@@ -4309,7 +4309,7 @@ pub fn apply(cli: Cli, store: Store, name: &str, draft: &str, base: Option<&str>
                 let ej = error_json(&e, draft, &[], &hidden);
                 return emit(json!({"type": "composeapply", "name": name, "done": true, "ok": false, "error": ej["text"], "errkey": ej["errkey"], "errargs": ej["errargs"], "saved": false, "hash": disk_hash}).to_string());
             }
-            // Kiri's own words keep the key Kiri gave them; Compose's go as said.
+            // Hangar's own words keep the key Hangar gave them; Compose's go as said.
             let f = if e.key.is_some() { Fault::Own(e.text.clone()) } else { Fault::Said(error_text(&e)) };
             return done(false, Some(f), false, &hidden, Some(&disk_hash));
         }
@@ -4466,7 +4466,7 @@ fn shown_error(hidden: &Hider, e: &str) -> String {
     }
 }
 
-/// [`shown_error`], as whose words it is: Kiri's when nothing but a secret was left.
+/// [`shown_error`], as whose words it is: Hangar's when nothing but a secret was left.
 fn shown_fault(hidden: &Hider, e: &str) -> Fault {
     let h = hidden.hide_up(e);
     let words = h.split("${").map(|p| p.split_once('}').map_or(p, |(_, r)| r)).collect::<String>().split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 3);
@@ -4525,7 +4525,7 @@ pub fn logs_event(cli: Cli, store: Store, name: &str) -> String {
         let p = checked(p.clone(), store).unwrap_or(Project { dir: String::new(), files: Vec::new(), env_files: Vec::new(), ..p });
         let hider = hider_of(cli, store, name);
         // By the project's name, from its containers: the file is never
-        // read, so one Kiri can only check with its secrets hidden still
+        // read, so one Hangar can only check with its secrets hidden still
         // gives its logs.
         let out = logs_out(cli, &p.name).map_err(|e| Fault::Said(hider.hide(&e)))?;
         let mut lines = log_lines(&String::from_utf8_lossy(&out));
@@ -4561,7 +4561,7 @@ pub fn logs_args(name: &str) -> Vec<String> {
     a
 }
 
-/// The engine's own lines (`kiri: cannot start container: …`), not the
+/// The engine's own lines (`hangar: cannot start container: …`), not the
 /// container's, hidden as free text ([`Hider::hide_up`]): with the lines
 /// that go on from one in the same second (an older engine wrote a value
 /// over several lines as they are), each line of a secret over several too.
@@ -4571,7 +4571,7 @@ pub fn engine_lines(lines: &mut [Value], hider: &Hider) {
         let svc = l["svc"].as_str().unwrap_or_default().to_owned();
         let sec: String = l["t"].as_str().unwrap_or_default().chars().take(19).collect();
         let Some(t) = l["text"].as_str().map(str::to_owned) else { continue };
-        if t.trim_start().starts_with("kiri: ") {
+        if t.trim_start().starts_with("hangar: ") {
             on.insert(svc, sec);
         } else if on.get(&svc).is_none_or(|s| *s != sec) {
             // An older engine's key went on over lines it may stamp a second
@@ -4653,7 +4653,7 @@ pub fn action_error(e: &str) -> String {
     if kept.is_empty() { e.trim().to_owned() } else { kept.join("\n") }
 }
 
-/// Kiri's own words keyed ([`Fault::Own`]); what Compose said, as it is.
+/// Hangar's own words keyed ([`Fault::Own`]); what Compose said, as it is.
 fn action(cli: Cli, name: &str, what: &str) -> Result<(), Fault> {
     let own = |e: String| Fault::Own(e);
     let args = action_args(name, what).ok_or_else(|| own("no such action".into()))?;
@@ -4797,12 +4797,12 @@ pub fn picked(path: Option<PathBuf>, cli: Cli, store: Store, emit: fn(String)) {
     });
 }
 
-/// The whole flow on a running engine, by hand: `KIRI_SOCKET=<engine's
-/// socket> KIRI_LIVE_DIR=<a compose project with web, api, db, cache>
+/// The whole flow on a running engine, by hand: `HANGAR_SOCKET=<engine's
+/// socket> HANGAR_LIVE_DIR=<a compose project with web, api, db, cache>
 /// cargo test -p kiri live_compose -- --ignored --nocapture`. It brings the
 /// project up, reads it as the window does, plans and applies an edit
 /// (only the changed services are recreated), and writes each event to
-/// `$KIRI_LIVE_OUT` (if set) for a look at the page. On a Unix socket, so
+/// `$HANGAR_LIVE_OUT` (if set) for a look at the page. On a Unix socket, so
 /// not on Windows.
 #[cfg(all(test, unix))]
 mod live {
@@ -4814,13 +4814,13 @@ mod live {
         Ok(c)
     }
 
-    /// The opened files' list: KIRI_LIVE_OUT/compose.json, else none.
+    /// The opened files' list: HANGAR_LIVE_OUT/compose.json, else none.
     fn store() -> Option<PathBuf> {
-        std::env::var_os("KIRI_LIVE_OUT").map(|d| Path::new(&d).join("compose.json"))
+        std::env::var_os("HANGAR_LIVE_OUT").map(|d| Path::new(&d).join("compose.json"))
     }
 
     fn keep(name: &str, ev: &str) {
-        if let Some(d) = std::env::var_os("KIRI_LIVE_OUT") {
+        if let Some(d) = std::env::var_os("HANGAR_LIVE_OUT") {
             let _ = std::fs::create_dir_all(&d);
             let _ = std::fs::write(Path::new(&d).join(format!("{name}.json")), ev);
         }
@@ -4913,9 +4913,9 @@ mod live {
     }
 
     #[test]
-    #[ignore = "needs a running engine and KIRI_LIVE_DIR"]
+    #[ignore = "needs a running engine and HANGAR_LIVE_DIR"]
     fn live_compose() {
-        let dir = PathBuf::from(std::env::var("KIRI_LIVE_DIR").expect("KIRI_LIVE_DIR"));
+        let dir = PathBuf::from(std::env::var("HANGAR_LIVE_DIR").expect("HANGAR_LIVE_DIR"));
         let file = dir.join("compose.yaml");
         // This run's own project: another run's containers are never this one's to remove.
         let name = format!("kirilive{}x{}", std::process::id(), SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().subsec_micros());
@@ -5000,7 +5000,7 @@ mod live {
         let c: Value = client::get("/containers/json?all=1").unwrap();
         keep("containers", &c.to_string());
 
-        // Edited outside Kiri: what Apply does is compared with what runs.
+        // Edited outside Hangar: what Apply does is compared with what runs.
         let outside = std::fs::read_to_string(&file).unwrap().replace("    image: redis:7-alpine", "    image: redis:7-alpine\n    command: [\"redis-server\", \"--save\", \"\"]");
         std::fs::write(&file, &outside).unwrap();
         let pl: Value = serde_json::from_str(&plan_event(cli, store, name, &outside, &json!(3))).unwrap();
@@ -5043,7 +5043,7 @@ mod live {
 
     /// A file opened in the window, never run: listed as not started, every
     /// service new, Apply brings it up, and a service that dies right after
-    /// is named. `KIRI_SOCKET=… cargo test -p kiri live_open_file -- --ignored`.
+    /// is named. `HANGAR_SOCKET=… cargo test -p kiri live_open_file -- --ignored`.
     #[test]
     #[ignore = "needs a running engine"]
     fn live_open_file() {
@@ -5114,7 +5114,7 @@ mod live {
     /// Apply's safety on a running engine: a running profile is kept, an
     /// outside change stops Apply, a failed Apply leaves the file saved and
     /// Discard puts it back, and logs work once the file is gone.
-    /// `KIRI_SOCKET=… cargo test -p kiri live_safety -- --ignored --nocapture`.
+    /// `HANGAR_SOCKET=… cargo test -p kiri live_safety -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs a running engine"]
     fn live_safety() {
@@ -5162,7 +5162,7 @@ mod live {
         println!("profile plan {}", pl["steps"]);
         assert!(pl["steps"].as_array().unwrap().iter().all(|s| s["act"] == "same"), "{pl}");
 
-        // Changed outside Kiri since the draft was made: nothing is saved.
+        // Changed outside Hangar since the draft was made: nothing is saved.
         let outside = format!("{text}# changed outside\n");
         std::fs::write(&file, &outside).unwrap();
         apply(cli, st, n, &format!("{text}# Hangar's edit\n"), Some(&hash), em);
@@ -5467,7 +5467,7 @@ mod live {
         std::fs::write(dir.join(".env"), &env).unwrap();
 
         // By name (an include whose path holds a variable, so Compose can't
-        // list the variables): Kiri reads nothing of the file but a YAML
+        // list the variables): Hangar reads nothing of the file but a YAML
         // error's line, lists the project from Docker, acts on it by name,
         // and never plans or applies it.
         {
@@ -5520,7 +5520,7 @@ mod live {
             assert!(row()["containers"].as_array().unwrap().iter().all(|c| c["state"] != "running"), "stopped");
             action(cli, &loose, "start").unwrap();
             assert_eq!(row()["containers"].as_array().unwrap().iter().filter(|c| c["state"] == "running").count(), 2, "started");
-            // B: a required variable whose message holds a secret and Kiri's
+            // B: a required variable whose message holds a secret and Hangar's
             // own words: not a word of it reaches the list, plan or Apply.
             std::fs::write(ld.join(".env"), "DB_PASSWORD=Need-live-x-77q\n").unwrap();
             std::fs::write(ld.join("sub/compose.yaml"), format!("{sub_ok}    environment:\n      - \"A=${{NEED:?${{DB_PASSWORD}} is already being applied}}\"\n")).unwrap();
@@ -5742,7 +5742,7 @@ mod live {
         let _ = cli().unwrap().args(["rm", "-f", "x-Dpl-x-4u4u9"]).stdout(Stdio::null()).status();
 
         // An included secret with a default or required marker, by an aliased
-        // include Kiri's own reader doesn't follow: it stands in all the same.
+        // include Hangar's own reader doesn't follow: it stands in all the same.
         let sub = |d: &Path, body: &str| {
             std::fs::create_dir_all(d.join("sub")).unwrap();
             std::fs::write(d.join("sub/.env"), "DB_PASSWORD=FAKEsubPw-aa11\n").unwrap();
@@ -5835,7 +5835,7 @@ mod live {
         assert_eq!((last()["errkey"].as_str(), last()["ok"].as_bool()), (Some("yamlInc"), Some(false)), "{}", last());
         assert_eq!(std::fs::read_to_string(&file).unwrap(), inc, "nothing saved");
 
-        // Two includes, one secret name: a plain value in the one Kiri follows never shows the other's secret.
+        // Two includes, one secret name: a plain value in the one Hangar follows never shows the other's secret.
         const SUB: &str = "FAKEsubPw-aa11";
         for s in ["sub1", "sub2"] {
             std::fs::create_dir_all(dir.join(s)).unwrap();
@@ -5944,7 +5944,7 @@ mod tests {
         let r = |hash: &str, running: bool, now: Option<&str>| Running { hash: hash.into(), image_id: "i1".into(), image_now: now.map(str::to_owned), running, image: "x".into() };
         let now: BTreeMap<String, Running> = [
             ("db".to_owned(), r("h-db-16", true, Some("i1"))),
-            // web's file was edited outside Kiri after it started.
+            // web's file was edited outside Hangar after it started.
             ("web".to_owned(), r("h-web-old", true, Some("i1"))),
             // api's image name now points at a newer pull.
             ("api".to_owned(), r("h-api", true, Some("i2"))),
@@ -6078,7 +6078,7 @@ mod tests {
             "network shop_admin-net declared as external, but could not be found",
             "open /w/kiri-test/redis.conf: no such file or directory",
             "pull access denied for x/admin, repository does not exist",
-            "volume shop_redis-data: in use by kiri.redis-cache",
+            "volume shop_redis-data: in use by hangar.redis-cache",
         ] {
             assert_eq!(hider.hide_up(e), e);
             assert_eq!(shown_error(&hider, e), e);
@@ -6283,7 +6283,7 @@ mod tests {
         c["Status"] = "Exited (1) 1 second ago".into();
         let f = watch_with(|| Some(json!([c.clone()])), "myapp", &touched, std::time::Duration::ZERO, std::time::Duration::ZERO);
         assert_eq!(f.iter().map(|f| f["svc"].clone()).collect::<Vec<_>>(), [json!("web")]);
-        // A secret that is the project's name: the name stays where Kiri shows it.
+        // A secret that is the project's name: the name stays where Hangar shows it.
         let hide = Hider::new(vec![("${APP_TOKEN}".into(), "myapp".into())], vec!["web".to_owned()]);
         assert!(matches!(up_line(" Container myapp-web-1 Recreate ", "myapp", &mut images, &mut |_| None, &hide, &mut touched), UpLine::State(_, "recreating")));
         // A secret that is a service's name: the name is never hidden.
@@ -6316,7 +6316,7 @@ mod tests {
         remember_before("twice", "/w/c.yaml", a.clone(), &file_hash(&b));
         remember_before("twice", "/w/c.yaml", b, &file_hash(&c));
         assert_eq!(BEFORE.lock().unwrap()["twice"], ("/w/c.yaml".to_owned(), a, file_hash(&c)));
-        // Changed by hand since Kiri's save: that is what Discard keeps now.
+        // Changed by hand since Hangar's save: that is what Discard keeps now.
         remember_before("twice", "/w/c.yaml", b"by hand".to_vec(), &file_hash(b"v4"));
         assert_eq!(BEFORE.lock().unwrap()["twice"].1, b"by hand");
         BEFORE.lock().unwrap().remove("twice");
@@ -6355,7 +6355,7 @@ mod tests {
 
     #[test]
     fn cancelling_apply_stops_the_compose_plugin_tree() {
-        if let Ok(addr) = std::env::var("KIRI_T_PLUGIN_GATE") {
+        if let Ok(addr) = std::env::var("HANGAR_T_PLUGIN_GATE") {
             let mut conn = std::net::TcpStream::connect(addr).unwrap();
             let _ = writeln!(io::stderr(), " Container celtree-web-1 Creating ");
             let _ = io::stderr().flush();
@@ -6372,17 +6372,17 @@ mod tests {
             #[cfg(unix)]
             let mut c = {
                 let mut c = Command::new("sh");
-                c.args(["-c", "\"$KIRI_T_EXE\" cancelling_apply_stops_the_compose_plugin_tree --nocapture; exit $?", "sh"]);
+                c.args(["-c", "\"$HANGAR_T_EXE\" cancelling_apply_stops_the_compose_plugin_tree --nocapture; exit $?", "sh"]);
                 c
             };
             #[cfg(windows)]
             let mut c = {
                 use std::os::windows::process::CommandExt as _;
                 let mut c = Command::new("cmd");
-                c.args(["/d", "/c"]).raw_arg("\"%KIRI_T_EXE%\" cancelling_apply_stops_the_compose_plugin_tree --nocapture");
+                c.args(["/d", "/c"]).raw_arg("\"%HANGAR_T_EXE%\" cancelling_apply_stops_the_compose_plugin_tree --nocapture");
                 c
             };
-            c.env("KIRI_T_EXE", exe).env("KIRI_T_PLUGIN_GATE", gate);
+            c.env("HANGAR_T_EXE", exe).env("HANGAR_T_PLUGIN_GATE", gate);
             c
         };
 
@@ -6733,7 +6733,7 @@ mod tests {
         let e = error_json(CfgErr::own("docker compose took longer than 30 seconds"), "services: {}\n", &[], &Hider::default());
         assert_eq!((e["errkey"].clone(), e["errargs"].clone()), (json!("slow"), json!({"secs": "30"})));
         assert!(error_json("services.web additional properties 'x' not allowed", "", &[], &Hider::default())["errkey"].is_null());
-        // Compose's words are never keyed, even when they read as Kiri's.
+        // Compose's words are never keyed, even when they read as Hangar's.
         for said in ["docker compose took longer than 30 seconds", "pw-x-1 is already being applied", "Compose rejects this file: YAML error on line 3"] {
             assert!(error_json(said, "", &[], &Hider::default())["errkey"].is_null(), "{said}");
         }
@@ -6853,7 +6853,7 @@ mod tests {
             for f in forms(v).into_iter().chain(v.lines().filter(|l| *l != v).map(str::to_owned)) {
                 said.push((format!("Error response from daemon: unable to find user {f}: no matching entries"), k));
                 said.push((format!("invalid reference format: \"alpine:{f}\""), k));
-                said.push((format!("kiri: cannot start container: user: unknown user {f}"), k));
+                said.push((format!("hangar: cannot start container: user: unknown user {f}"), k));
             }
         }
         for (e, k) in &said {
@@ -6864,7 +6864,7 @@ mod tests {
         }
         assert_eq!(shown_error(&h, "pull access denied for alpine:Cmt-x-77ff"), "pull access denied for alpine:${CMT_PASSWORD}");
         // An older engine's line in Logs: the backslash doubled.
-        for e in ["kiri: cannot start container: user: unknown user Bs-x\\\\yy\"4dd4", "kiri: cannot start container: user: unknown user Bs-x\\yy\"4dd4"] {
+        for e in ["hangar: cannot start container: user: unknown user Bs-x\\\\yy\"4dd4", "hangar: cannot start container: user: unknown user Bs-x\\yy\"4dd4"] {
             let mut lines = vec![json!({"svc": "x", "t": "2026-11-16T13:02:01.900Z", "text": e})];
             engine_lines(&mut lines, &h);
             clean(e, &lines[0].to_string());
@@ -7474,7 +7474,7 @@ mod tests {
     #[test]
     fn a_wordy_secret_never_trims_a_common_error() {
         let h = Hider::new(secret_values(vec![("APP_SECRET".into(), "my-container-secret".into()), ("DB_PASSWORD".into(), "docker123".into()), ("RAND_TOKEN".into(), "q7Zr-Kp2x-Wm9v".into())]), vec![]);
-        for e in ["kiri: cannot start container: exec: no such file", "dependency failed to start: container x-1 exited (1)", "Error response from daemon: docker daemon not reachable"] {
+        for e in ["hangar: cannot start container: exec: no such file", "dependency failed to start: container x-1 exited (1)", "Error response from daemon: docker daemon not reachable"] {
             assert_eq!(h.hide_up(e), e);
         }
         // A piece of a random one still goes.
@@ -7500,7 +7500,7 @@ mod tests {
         assert!(!shown.contains("tokentoken") && shown.contains("svc.env: line ") && shown.ends_with(": unterminated quoted value\"}"), "{shown}");
         assert!(!shown_error(&hider, &error_text(&e)).contains("tokentoken"));
         // What `up` and the engine say of its value is hidden too.
-        assert_eq!(hider.hide_up("kiri: cannot start container: bad env tokentokentoken77"), "kiri: cannot start container: bad env ${API_TOKEN}");
+        assert_eq!(hider.hide_up("hangar: cannot start container: bad env tokentokentoken77"), "hangar: cannot start container: bad env ${API_TOKEN}");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -7531,7 +7531,7 @@ mod tests {
     #[test]
     fn every_line_of_a_key_the_engine_says_is_hidden_in_logs() {
         let h = shapes();
-        let text = "x-1  | 2026-11-16T13:02:01.500Z kiri: cannot start container: user: unknown user -----BEGIN KEY-----\nx-1  | 2026-11-16T13:02:01.500Z Mlq-x-line1AAA\nx-1  | 2026-11-16T13:02:01.501Z Mlq-x-line2BBB\nx-1  | 2026-11-16T13:02:01.501Z -----END KEY-----\nx-1  | 2026-11-16T13:02:09.000Z Mlq-x-line9 is the app's own\n";
+        let text = "x-1  | 2026-11-16T13:02:01.500Z hangar: cannot start container: user: unknown user -----BEGIN KEY-----\nx-1  | 2026-11-16T13:02:01.500Z Mlq-x-line1AAA\nx-1  | 2026-11-16T13:02:01.501Z Mlq-x-line2BBB\nx-1  | 2026-11-16T13:02:01.501Z -----END KEY-----\nx-1  | 2026-11-16T13:02:09.000Z Mlq-x-line9 is the app's own\n";
         let mut lines = log_lines(text);
         engine_lines(&mut lines, &h);
         let all = Value::Array(lines.clone()).to_string();
@@ -7540,17 +7540,17 @@ mod tests {
         }
         assert_eq!(lines[4]["text"], "Mlq-x-line9 is the app's own");
         // A line of the key stamped a second after the engine's line.
-        let text = "x-1  | 2026-11-16T13:02:01.900Z kiri: cannot start container: user: unknown user -----BEGIN KEY-----\nx-1  | 2026-11-16T13:02:02.100Z Mlq-x-line1AAA\nx-1  | 2026-11-16T13:02:03.000Z Mlq-x-line2BBB\n";
+        let text = "x-1  | 2026-11-16T13:02:01.900Z hangar: cannot start container: user: unknown user -----BEGIN KEY-----\nx-1  | 2026-11-16T13:02:02.100Z Mlq-x-line1AAA\nx-1  | 2026-11-16T13:02:03.000Z Mlq-x-line2BBB\n";
         let mut lines = log_lines(text);
         engine_lines(&mut lines, &h);
         let all = Value::Array(lines.clone()).to_string();
         assert!(!all.contains("line1AAA") && !all.contains("line2BBB"), "{all}");
         // As the engine writes it now: the key's line breaks as spaces.
-        let spaced = "kiri: cannot start container: user: unknown user -----BEGIN KEY----- Mlq-x-line1AAA Mlq-x-line2BBB -----END KEY-----";
+        let spaced = "hangar: cannot start container: user: unknown user -----BEGIN KEY----- Mlq-x-line1AAA Mlq-x-line2BBB -----END KEY-----";
         let shown = h.hide_up(spaced);
         clean(spaced, &shown);
         // On one line, as the engine now writes it.
-        let one = "kiri: cannot start container: user: unknown user -----BEGIN KEY-----\\nMlq-x-line1AAA\\nMlq-x-line2BBB\\n-----END KEY-----";
+        let one = "hangar: cannot start container: user: unknown user -----BEGIN KEY-----\\nMlq-x-line1AAA\\nMlq-x-line2BBB\\n-----END KEY-----";
         let shown = h.hide_up(one);
         clean(one, &shown);
         assert!(!shown.contains("END KEY"), "{shown}");
@@ -8014,7 +8014,7 @@ mod tests {
     #[test]
     fn a_file_compose_cant_list_the_variables_of_is_managed_by_name() {
         // `config --variables` can't follow an include path with a variable
-        // in it: Kiri reads nothing more of the file, not even its services.
+        // in it: Hangar reads nothing more of the file, not even its services.
         let (shown, _) = inc_window("il-varpath", "include:\n  - ${SUBDIR:-sub}/compose.yaml\nservices:\n  x:\n    image: alpine\n", &inc_sub);
         no_inc_secret("var path", &shown, &[INC_PW]);
         assert!(shown.contains(BY_NAME) && shown.contains("byName") && !shown.contains("\"db\""), "{shown}");
@@ -8338,7 +8338,7 @@ mod tests {
         assert!(file.exists(), "the compose file stays");
         let _ = std::fs::remove_dir_all(dir());
     }
-    /// The include forms Kiri's own reader may not follow, each top file
+    /// The include forms Hangar's own reader may not follow, each top file
     /// with the included project's secret in `sub/.env` (or its env file).
     fn include_forms() -> Vec<(&'static str, String)> {
         let tail = "services:\n  x:\n    image: alpine\n";
@@ -8382,7 +8382,7 @@ mod tests {
     fn a_file_the_real_values_reject_says_so_without_composes_words() {
         let d = tdir("realrej");
         let p = Project { name: "realrej".into(), dir: d.to_string_lossy().into(), files: vec![d.join("compose.yaml").to_string_lossy().into()], ..Project::default() };
-        // An image of a secret Kiri holds nowhere: empty with the real values.
+        // An image of a secret Hangar holds nowhere: empty with the real values.
         let e = config(dcli, &p, Some("services:\n  x:\n    image: \"${Q7_TOKEN}\"\n"), &[]).unwrap_err();
         assert_eq!(error_key(&e).unwrap().0, "rejectReal", "{e}");
         let _ = std::fs::remove_dir_all(&d);
@@ -8402,7 +8402,7 @@ mod tests {
             let p = Project { name: tag.into(), dir: d.to_string_lossy().into(), files: vec![d.join("compose.yaml").to_string_lossy().into()], ..Project::default() };
             *pre.borrow_mut() = match config(dcli, &p, Some(top), &[]) {
                 Ok(m) => format!("ok {m}"),
-                // Kiri's own words only: Compose's would be unkeyed.
+                // Hangar's own words only: Compose's would be unkeyed.
                 Err(e) if e.key.is_some() => e.text,
                 Err(e) => format!("unkeyed {}", e.text),
             };
@@ -8617,7 +8617,7 @@ mod tests {
         // Named by Docker (`-p`, or the name the terminal's run made): no notice.
         assert!(folder_note(&name_text_vars("name: pnenv-${A_SECRET}\n"), "pnenv-x1", &dir).is_none());
         assert!(folder_note(&name_text_vars("name: shop\n"), &name, &dir).is_none());
-        // A file opened in Kiri whose name holds a secret is listed by its folder.
+        // A file opened in Hangar whose name holds a secret is listed by its folder.
         std::fs::write(d.join("compose.yaml"), "name: pnenv-${A_SECRET}\nservices:\n  x:\n    image: alpine\n").unwrap();
         std::fs::write(d.join(".env"), "A_SECRET=Zq9-pname-77x\n").unwrap();
         let p = Project { name, dir: dir.clone(), files: vec![d.join("compose.yaml").to_string_lossy().into()], ..Project::default() };
@@ -8714,7 +8714,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// A docker CLI that counts its runs in `KIRI_T_COUNT`'s file.
+    /// A docker CLI that counts its runs in `HANGAR_T_COUNT`'s file.
     fn counted() -> io::Result<Command> {
         let docker = client::docker_cli().expect("a docker CLI");
         let log = std::env::temp_dir().join(format!("kiri-compose-count-{}", std::process::id()));
@@ -8725,7 +8725,7 @@ mod tests {
     }
 
     /// A project whose include path holds a variable: Compose can't list
-    /// its variables, so Kiri reads it by names only.
+    /// its variables, so Hangar reads it by names only.
     fn loose_project(tag: &str, sub: &str) -> (PathBuf, Project) {
         let d = tdir(tag);
         std::fs::create_dir_all(d.join("sub")).unwrap();
@@ -8753,7 +8753,7 @@ mod tests {
         let r = row(dcli, &p);
         assert!(r["errkey"] == "yamlInc" && r["byname"].is_null() && r["warn"].is_null(), "{r}");
         assert_eq!(r["error"], format!("{YAML_INC}5"), "{r}");
-        // Fixed outside Kiri: seen once the top file changes (or in 30 s).
+        // Fixed outside Hangar: seen once the top file changes (or in 30 s).
         std::fs::write(d.join("sub/compose.yaml"), "services:\n  db:\n    image: postgres:16\n").unwrap();
         assert_eq!(row(dcli, &p)["errkey"], "yamlInc", "kept while the top file stays");
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -8762,7 +8762,7 @@ mod tests {
         assert!(r["byname"] == true && r["error"].is_null() && r["readable"] == false && r["warn"]["errkey"] == "byName" && r["warn"]["text"] == BY_NAME, "{r}");
         // No containers: no services, not started, no names warning.
         assert!(r["services"] == json!([]) && r["fresh"] == true && r["namewarn"].is_null(), "{r}");
-        // After an Apply from Kiri (or a forget): at once.
+        // After an Apply from Hangar (or a forget): at once.
         std::fs::write(d.join("sub/compose.yaml"), "services:\n  db: [\n").unwrap();
         forget_readings(&p.name);
         assert_eq!(row(dcli, &p)["errkey"], "yamlInc");
@@ -8829,7 +8829,7 @@ mod tests {
     #[test]
     fn a_crafted_required_message_passes_no_word_of_compose_or_a_secret() {
         let _one = LOOSE_TEST.lock().unwrap_or_else(|e| e.into_inner());
-        // A crafted message: Compose's own text would end in Kiri's "busy" words.
+        // A crafted message: Compose's own text would end in Hangar's "busy" words.
         let sub = "services:\n  db:\n    image: postgres:16\n    environment:\n      - \"A=${NEED:?${DB_PASSWORD} is already being applied}\"\n";
         let shown = by_name_shown("loose-crafted", sub, "DB_PASSWORD=Crafted-x-91zq\n");
         assert!(!shown.contains("Crafted-x-91zq") && !shown.contains("already being applied") && !shown.contains("busy") && !shown.contains("NEED"), "{shown}");
@@ -9019,10 +9019,10 @@ mod tests {
         assert_eq!(wsl_to_windows("/mnt/c", "Ubuntu", "/mnt/"), Some(r"C:\".into()));
         assert_eq!(wsl_to_windows("/c/Users/simone/app/compose.yaml", "Ubuntu", "/"), Some(r"C:\Users\simone\app\compose.yaml".into()));
         assert_eq!(
-            wsl_to_windows("/mnt/wsl/kiri/roots/Debian/home/dev/compose.yaml", "kiri", "/mnt/"),
+            wsl_to_windows("/mnt/wsl/hangar/roots/Debian/home/dev/compose.yaml", "hangar", "/mnt/"),
             Some(r"\\wsl.localhost\Debian\home\dev\compose.yaml".into())
         );
-        for bad in ["compose.yaml", "//evil/share/compose.yaml", "/home/a:b/compose.yaml", "/home/a\\b/compose.yaml", "/mnt/wsl/kiri/sockets/Ubuntu/docker.sock"] {
+        for bad in ["compose.yaml", "//evil/share/compose.yaml", "/home/a:b/compose.yaml", "/home/a\\b/compose.yaml", "/mnt/wsl/hangar/sockets/Ubuntu/docker.sock"] {
             assert_eq!(wsl_to_windows(bad, "Ubuntu", "/mnt/"), None, "{bad}");
         }
         assert_eq!(wsl_to_windows("/home/simone/compose.yaml", "../evil", "/mnt/"), None);
@@ -9049,7 +9049,7 @@ mod tests {
             {
                 "Id": "wp1", "Names": ["/wp-db-1"], "Image": "mysql:8", "State": "running", "Status": "Up", "Created": 10,
                 "Labels": {PROJECT: "wordpress", SERVICE: "db", WORKDIR: "/home/simone/wordpress", FILES: "/home/simone/wordpress/docker-compose.yml"},
-                "Mounts": [{"Type": "bind", "Source": "/mnt/wsl/kiri/roots/Ubuntu-24.04/home/simone/wordpress/html", "Destination": "/var/www/html"}],
+                "Mounts": [{"Type": "bind", "Source": "/mnt/wsl/hangar/roots/Ubuntu-24.04/home/simone/wordpress/html", "Destination": "/var/www/html"}],
             },
             {
                 "Id": "api1", "Names": ["/api-web-1"], "Image": "node:22", "State": "running", "Status": "Up", "Created": 12,
@@ -9094,7 +9094,7 @@ mod tests {
                 },
             }
         ]);
-        let got = wsl_projects(&mixed, &["kiri".into()], |_| "/mnt/".into(), |_| false);
+        let got = wsl_projects(&mixed, &["hangar".into()], |_| "/mnt/".into(), |_| false);
         let by = |n: &str| got.iter().find(|p| p.name == n).unwrap().clone();
         assert_eq!(by("debproj").files, [r"\\wsl.localhost\Debian\srv\debproj\compose.yaml"]);
         assert_eq!(by("shop").dir, r"C:\Users\simone\shop");

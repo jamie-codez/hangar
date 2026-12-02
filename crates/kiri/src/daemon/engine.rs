@@ -330,9 +330,9 @@ impl BalloonState {
     }
 }
 
-/// What a request that needs the VM gets while Kiri is stopped (Stop in
+/// What a request that needs the VM gets while Hangar is stopped (Stop in
 /// the window, the tray or the menu bar): only Start ends that.
-pub const STOPPED: &str = "Hangar is stopped: run `kiri start`, or press Start in the Hangar window, to run containers again";
+pub const STOPPED: &str = "Hangar is stopped: run `hangar start`, or press Start in the Hangar window, to run containers again";
 /// What one gets while the daemon shuts down (WSL or Windows stopping it,
 /// a restart, an update): not a Stop, so nothing to press; the next
 /// command reaches the engine that comes up after it (#93).
@@ -343,10 +343,10 @@ fn stopped_marker() -> Option<std::path::PathBuf> {
     super::state_dir().ok().map(|d| d.join("stopped"))
 }
 
-/// The VM's memory ceiling: `KIRI_MEMORY_MIB`, else Settings → Resources,
+/// The VM's memory ceiling: `HANGAR_MEMORY_MIB`, else Settings → Resources,
 /// else half the Mac's RAM up to 8 GiB.
 pub fn memory_ceiling() -> u64 {
-    if let Some(mib) = std::env::var("KIRI_MEMORY_MIB").ok().and_then(|v| v.parse::<u64>().ok()) {
+    if let Some(mib) = std::env::var("HANGAR_MEMORY_MIB").ok().and_then(|v| v.parse::<u64>().ok()) {
         return mib << 20;
     }
     if let Some(mib) = resources()["memory_mib"].as_u64() {
@@ -355,7 +355,7 @@ pub fn memory_ceiling() -> u64 {
     (physical_memory() / 2).clamp(2 << 30, 8 << 30)
 }
 
-/// The VM's CPUs: `KIRI_CPUS`, else Settings → Resources, else 2. On
+/// The VM's CPUs: `HANGAR_CPUS`, else Settings → Resources, else 2. On
 /// Linux there is no VM: containers run on the host's kernel, on every CPU
 /// the engine may use, and that is the count (`docker info` NCPU).
 pub fn vm_cpus() -> usize {
@@ -363,7 +363,7 @@ pub fn vm_cpus() -> usize {
     if cfg!(target_os = "linux") {
         return max;
     }
-    std::env::var("KIRI_CPUS").ok().and_then(|v| v.parse().ok()).or_else(|| resources()["cpus"].as_u64().map(|c| c as usize)).unwrap_or(2).clamp(1, max)
+    std::env::var("HANGAR_CPUS").ok().and_then(|v| v.parse().ok()).or_else(|| resources()["cpus"].as_u64().map(|c| c as usize)).unwrap_or(2).clamp(1, max)
 }
 
 /// The Mac's CPUs, the most the VM can have. On Linux the CPUs the engine
@@ -407,34 +407,34 @@ pub fn vm_shared_nat_config() -> Option<bool> {
     resources()["shared_nat"].as_bool()
 }
 
-/// Explicit `KIRI_SHARED_NAT` override from the environment, if valid.
+/// Explicit `HANGAR_SHARED_NAT` override from the environment, if valid.
 pub fn shared_nat_env() -> Option<bool> {
-    std::env::var("KIRI_SHARED_NAT").ok().and_then(|v| parse_bool_env(&v))
+    std::env::var("HANGAR_SHARED_NAT").ok().and_then(|v| parse_bool_env(&v))
 }
 
 pub fn shared_nat_for(env: Option<&str>, configured: Option<bool>) -> bool {
     env.and_then(parse_bool_env).or(configured).unwrap_or(true)
 }
 
-/// Whether the macOS VM attaches `VZNATNetworkDeviceAttachment` (`KIRI_SHARED_NAT`,
+/// Whether the macOS VM attaches `VZNATNetworkDeviceAttachment` (`HANGAR_SHARED_NAT`,
 /// else `vm.json`'s `shared_nat`, else `true`). Setting this to `false` avoids
 /// starting macOS `InternetSharing` (#383, #350).
 pub fn shared_nat() -> bool {
     if !cfg!(target_os = "macos") {
         return false;
     }
-    let env = std::env::var("KIRI_SHARED_NAT").ok();
+    let env = std::env::var("HANGAR_SHARED_NAT").ok();
     shared_nat_for(env.as_deref(), vm_shared_nat_config())
 }
 
 /// The most swap Settings → Resources offers, in MiB.
 pub const MAX_SWAP_MIB: u64 = 16 << 10;
 
-/// The VM's swap file on its data disk, in MiB (#326): `KIRI_SWAP_MIB`,
+/// The VM's swap file on its data disk, in MiB (#326): `HANGAR_SWAP_MIB`,
 /// else Settings → Resources (`vm.json`'s `swap_mib`), else 1 GiB, as
 /// Docker Desktop has. 0 is no swap.
 pub fn vm_swap_mib() -> u64 {
-    swap_mib_for(std::env::var("KIRI_SWAP_MIB").ok().as_deref(), resources()["swap_mib"].as_u64())
+    swap_mib_for(std::env::var("HANGAR_SWAP_MIB").ok().as_deref(), resources()["swap_mib"].as_u64())
 }
 
 pub fn swap_mib_for(env: Option<&str>, configured: Option<u64>) -> u64 {
@@ -451,7 +451,7 @@ pub fn vm_memory_min_mib_config() -> Option<u64> {
     resources()["memory_min_mib"].as_u64()
 }
 
-/// Whether dynamic memory ballooning is enabled given `KIRI_NO_BALLOON` and
+/// Whether dynamic memory ballooning is enabled given `HANGAR_NO_BALLOON` and
 /// `vm.json`'s `balloon` setting (defaults to `true`).
 pub fn balloon_enabled_for(no_balloon_env: Option<&str>, configured: Option<bool>) -> bool {
     if let Some(raw) = no_balloon_env {
@@ -465,12 +465,12 @@ pub fn balloon_enabled_for(no_balloon_env: Option<&str>, configured: Option<bool
 }
 
 /// Whether the macOS VM dynamically adjusts its memory balloon
-/// (`KIRI_NO_BALLOON`, else `vm.json`'s `balloon`, else `true`).
+/// (`HANGAR_NO_BALLOON`, else `vm.json`'s `balloon`, else `true`).
 pub fn balloon_enabled() -> bool {
     if !cfg!(target_os = "macos") {
         return false;
     }
-    match std::env::var_os("KIRI_NO_BALLOON") {
+    match std::env::var_os("HANGAR_NO_BALLOON") {
         Some(v) => match v.to_str() {
             Some(s) => balloon_enabled_for(Some(s), vm_balloon_config()),
             None => false,
@@ -497,11 +497,11 @@ pub fn vm_disk_gb_config() -> Option<u64> {
         .filter(|&gb| crate::guest::disk::size_bytes(gb).is_ok())
 }
 
-/// The VM's effective data disk size in GiB: `KIRI_DISK_GB`, else
+/// The VM's effective data disk size in GiB: `HANGAR_DISK_GB`, else
 /// Settings → Resources (`vm.json`), else 64 GiB; never below the current
 /// `data.img` size.
 pub fn vm_disk_gb() -> u64 {
-    let env_os = std::env::var_os("KIRI_DISK_GB");
+    let env_os = std::env::var_os("HANGAR_DISK_GB");
     let env_str = env_os.as_ref().and_then(|v| v.to_str());
     crate::guest::disk::effective_gb(env_str, vm_disk_gb_config(), crate::guest::disk::current_gb())
 }
@@ -520,7 +520,7 @@ fn physical_memory() -> u64 {
 }
 
 /// This process's resident memory, in bytes: on a Linux host the daemon runs
-/// beside its containers, so it counts in what Kiri holds.
+/// beside its containers, so it counts in what Hangar holds.
 #[cfg(not(target_os = "macos"))]
 fn self_rss() -> u64 {
     let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
@@ -841,7 +841,7 @@ impl Spec {
 
     /// Leaves the first network of a container (running or stopped), as
     /// `docker network disconnect` does on Docker for any of its networks.
-    /// Kiri keeps the first network apart (`network_mode`, `aliases`,
+    /// Hangar keeps the first network apart (`network_mode`, `aliases`,
     /// `ipv4_address`, `ipv6_address`, `mac_address`) because only it gives
     /// the default route and the main address, so one of the others takes
     /// its place, with its own aliases, fixed addresses and MAC: none of the
@@ -900,7 +900,7 @@ impl Spec {
     /// container's capabilities; empty for the default filter and for
     /// `unconfined`. `--privileged` only drops the default filter: an
     /// explicit profile still applies, as in moby's `WithSeccomp`. A profile
-    /// Kiri cannot apply is an error, never the default.
+    /// Hangar cannot apply is an error, never the default.
     pub fn seccomp_program(&self) -> Result<Vec<u8>, Error> {
         let super::seccomp::Choice::Profile(json) = super::seccomp::choice(&self.security_opt).map_err(Error::BadRequest)? else {
             return Ok(Vec::new());
@@ -965,7 +965,7 @@ struct StartGate {
     shut: Mutex<bool>,
     opened: Condvar,
     /// Set by `Engine::await_start`: a stop, kill or `rm -f` found this start
-    /// stuck (`START_GRACE`, `REMOVE_GRACE`), or Kiri itself is stopping.
+    /// stuck (`START_GRACE`, `REMOVE_GRACE`), or Hangar itself is stopping.
     /// `VmLink::run` reads it.
     cancel: std::sync::atomic::AtomicBool,
     /// Why it was cancelled (`Cancel`), for the start's answer.
@@ -976,7 +976,7 @@ struct StartGate {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 enum Cancel {
-    /// A stop or kill that waited `START_GRACE` for it, or Kiri's own
+    /// A stop or kill that waited `START_GRACE` for it, or Hangar's own
     /// stop (Stop, the VM's sleep).
     Stopped = 1,
     /// `rm -f`, after `REMOVE_GRACE`.
@@ -1173,7 +1173,7 @@ pub struct ExecConfig {
     pub stdin: bool,
     /// `exec --privileged`, or any exec in a privileged container.
     pub privileged: bool,
-    /// Kiri's own (the Kubernetes service watcher): no events.
+    /// Hangar's own (the Kubernetes service watcher): no events.
     pub internal: bool,
 }
 
@@ -1390,11 +1390,11 @@ fn restart_hint() -> String {
     if cfg!(target_os = "macos") {
         format!("`launchctl kickstart -k gui/$(id -u)/{}`", crate::flavor::AGENT.get())
     } else if std::path::Path::new("/run/systemd/system").exists() {
-        "`sudo systemctl restart kiri`".into()
+        "`sudo systemctl restart hangar`".into()
     } else if std::fs::read_to_string("/proc/sys/kernel/osrelease").is_ok_and(|r| r.to_ascii_lowercase().contains("microsoft")) {
-        "`wsl -d kiri -u root kiri-start --restart` in a Windows terminal".into()
+        "`wsl -d hangar -u root hangar-start --restart` in a Windows terminal".into()
     } else {
-        "stop and start `kiri daemon`".into()
+        "stop and start `hangar daemon`".into()
     }
 }
 
@@ -1680,7 +1680,7 @@ pub struct Engine {
     pending_copy: Mutex<Option<Vec<u8>>>,
     me: OnceLock<Weak<Engine>>,
     /// Containers that come back on Start: the ones whose restart policy
-    /// would have started them when the daemon came up, held because Kiri
+    /// would have started them when the daemon came up, held because Hangar
     /// was stopped (Start starts them) or because the VM did not boot
     /// (`retry_held` tries it again), and the ones Stop (or the VM's sleep on
     /// request) stopped, which `always` and `unless-stopped` bring back.
@@ -1706,7 +1706,7 @@ pub struct Engine {
     /// Whether the running macOS VM booted with `VZNATNetworkDeviceAttachment`.
     shared_nat: std::sync::atomic::AtomicBool,
     /// Whether the running macOS VM dynamically adjusts its memory balloon
-    /// (`KIRI_NO_BALLOON`, else `vm.json`'s `balloon`, else `true`).
+    /// (`HANGAR_NO_BALLOON`, else `vm.json`'s `balloon`, else `true`).
     balloon_enabled: std::sync::atomic::AtomicBool,
     /// Optional minimum memory floor in bytes (`vm.json`'s `memory_min_mib`,
     /// clamped to `0..=ceiling`).
@@ -1731,7 +1731,7 @@ pub struct Engine {
     /// `docker events`: recent ones for `--since`, and who is listening.
     events: Mutex<Events>,
     /// The op under which each container is being stopped (a restartvm, a
-    /// recreate, `kiri k8s set`), so its exit is attributed to that
+    /// recreate, `hangar k8s set`), so its exit is attributed to that
     /// operation instead of a memory kill. Cleared on exit, destroy, restart
     /// or VM loss.
     stopping_ops: Mutex<HashMap<String, String>>,
@@ -1749,9 +1749,9 @@ pub struct Engine {
     /// Configs are content-addressed, so an entry never goes stale; entries
     /// of images no longer stored are dropped on the next listing.
     image_labels: Mutex<HashMap<String, serde_json::Value>>,
-    /// The running VM's uplink status for `/info` and `kiri diag report` (#435).
+    /// The running VM's uplink status for `/info` and `hangar diag report` (#435).
     uplink: Mutex<serde_json::Value>,
-    /// Persisted and short-TTL cached volume byte sizes (`GET /kiri/volumes/sizes`
+    /// Persisted and short-TTL cached volume byte sizes (`GET /hangar/volumes/sizes`
     /// and `<state_dir>/volume-sizes.json`), tracking volumes dirtied since the
     /// last guest disk measurement while leaving `GET /system/df` live.
     volume_sizes_cache: Mutex<VolumeSizesCache>,
@@ -1799,7 +1799,7 @@ impl VolumeSizesCache {
     }
 }
 
-/// k3s's pod and service ranges, which `kiri k8s` leaves at their defaults.
+/// k3s's pod and service ranges, which `hangar k8s` leaves at their defaults.
 pub const K8S_RANGES: [([u8; 4], u8); 2] = [([10, 42, 0, 0], 16), ([10, 43, 0, 0], 16)];
 
 /// Whether an address is in the cluster's pod or service range.
@@ -1954,13 +1954,13 @@ impl Engine {
         self.records_damage.lock().unwrap_or_else(|e| e.into_inner()).message(&self.records).into_iter().collect()
     }
 
-    /// Actionable error when Kiri's Linux / WSL 2 storage filesystem is
+    /// Actionable error when Hangar's Linux / WSL 2 storage filesystem is
     /// mounted read-only (`ST_RDONLY`, `ro`, or ext4 `emergency_ro`, #768).
     pub fn storage_readonly(&self) -> Option<String> {
         super::rofs::check_daemon_storage(Some(self.store.root()))
     }
 
-    /// Whether Kiri's Linux volumes directory sits on ZFS (#607).
+    /// Whether Hangar's Linux volumes directory sits on ZFS (#607).
     pub fn storage_zfs(&self) -> bool {
         super::rofs::is_daemon_storage_zfs(Some(self.store.root()))
     }
@@ -1977,7 +1977,7 @@ impl Engine {
         out
     }
 
-    /// The running VM's uplink status for `/info` and `kiri diag report`.
+    /// The running VM's uplink status for `/info` and `hangar diag report`.
     pub fn uplink_info(&self) -> serde_json::Value {
         self.uplink.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
@@ -2294,7 +2294,7 @@ impl Engine {
         self.last_activity.store(now_secs(), std::sync::atomic::Ordering::Relaxed);
     }
 
-    /// Powers the VM off after `KIRI_IDLE_SECS` (default 60; 0 = never)
+    /// Powers the VM off after `HANGAR_IDLE_SECS` (default 60; 0 = never)
     /// with no running containers or execs and no API requests. A VM that
     /// boots in a tenth of a second can afford to sleep, and sleeping is the
     /// one thing that gives all its memory back to macOS: Apple's balloon
@@ -2323,7 +2323,7 @@ impl Engine {
         Ok((code, String::from_utf8_lossy(&out).into_owned()))
     }
 
-    /// `kiri k8s`: every LoadBalancer service gets its port on the Mac's
+    /// `hangar k8s`: every LoadBalancer service gets its port on the Mac's
     /// localhost, as OrbStack and Docker Desktop do. k3s's service load
     /// balancer already serves the port on the node, so a forward to the
     /// node container is all it takes. Reconciled once on cluster start and
@@ -2331,9 +2331,9 @@ impl Engine {
     /// idle cluster never spawns periodic `/bin/k3s` processes (#989).
     fn start_k8s_lb(self: &Arc<Self>) {
         let me = Arc::downgrade(self);
-        // `kiri k8s set --lan on` puts them on every interface; a change rebinds them.
+        // `hangar k8s set --lan on` puts them on every interface; a change rebinds them.
         let mut bound_on = String::new();
-        let _ = std::thread::Builder::new().name("kiri-k8s-lb".into()).spawn(move || loop {
+        let _ = std::thread::Builder::new().name("hangar-k8s-lb".into()).spawn(move || loop {
             std::thread::sleep(Duration::from_secs(3));
             let Some(engine) = me.upgrade() else { return };
             let node = engine.lock().containers.values().find(|c| c.status == Status::Running && is_k8s_node(&c.spec)).map(|c| (c.id.clone(), c.ip));
@@ -2471,13 +2471,13 @@ impl Engine {
         }
     }
 
-    /// Kiri's own: a port on the Mac's loopback that reaches `ip:port` in
+    /// Hangar's own: a port on the Mac's loopback that reaches `ip:port` in
     /// the cluster (a service's ClusterIP or a pod), for sharing it.
     pub fn k8s_forward(&self, ip: [u8; 4], port: u16) -> Result<u16, Error> {
         if !in_k8s_ranges(ip) || port == 0 {
             return Err(Error::BadRequest("not an address in the Kubernetes cluster".into()));
         }
-        let node = self.lock().containers.values().find(|c| c.status == Status::Running && c.spec.labels.get("dev.kiri.k8s").is_some()).and_then(|c| c.ip);
+        let node = self.lock().containers.values().find(|c| c.status == Status::Running && c.spec.labels.get("dev.hangar.k8s").is_some()).and_then(|c| c.ip);
         let Some(node) = node else { return Err(Error::Conflict("Kubernetes isn't running".into())) };
         self.route_k8s(node);
         let vm = self.vm()?;
@@ -2500,11 +2500,11 @@ impl Engine {
     }
 
     fn start_sleeper(self: &Arc<Self>) {
-        let idle: u64 = std::env::var("KIRI_IDLE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
+        let idle: u64 = std::env::var("HANGAR_IDLE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
         if idle == 0 {
             return;
         }
-        let builder_idle: u64 = std::env::var("KIRI_BUILDER_IDLE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
+        let builder_idle: u64 = std::env::var("HANGAR_BUILDER_IDLE_SECS").ok().and_then(|v| v.parse().ok()).unwrap_or(300);
         let me = Arc::downgrade(self);
         let _ = std::thread::Builder::new().name("kiri-sleeper".into()).spawn(move || loop {
             std::thread::sleep(Duration::from_secs(5));
@@ -2583,7 +2583,7 @@ impl Engine {
         true
     }
 
-    /// The window's Stop: Kiri off until Start. Marked stopped first, so
+    /// The window's Stop: Hangar off until Start. Marked stopped first, so
     /// nothing that comes in meanwhile boots it again; then every container
     /// stops and the VM powers off.
     pub fn stop_all(&self) -> Result<(), Error> {
@@ -2596,7 +2596,7 @@ impl Engine {
     }
 
     /// Start: no longer stopped (the VM boots on the next request, or now
-    /// for `/kiri/wake`).
+    /// for `/hangar/wake`).
     pub fn unstop(&self) {
         if self.stopped.swap(false, std::sync::atomic::Ordering::SeqCst) {
             crate::diag::info!("Hangar started");
@@ -2604,7 +2604,7 @@ impl Engine {
         if let Some(f) = stopped_marker() {
             let _ = std::fs::remove_file(f);
         }
-        // What the daemon would have restarted when it came up, had Kiri
+        // What the daemon would have restarted when it came up, had Hangar
         // not been stopped then. Off this thread: the caller boots the VM.
         if let Some(me) = self.me.get().and_then(Weak::upgrade) {
             std::thread::spawn(move || me.start_held());
@@ -2616,7 +2616,7 @@ impl Engine {
     /// keeps a Stop across restarts; nothing boots the VM again until
     /// `resume_after_move`. The container list is written and synced, so
     /// the copy has it as it stands. Returns the containers that were
-    /// running, and whether Kiri was stopped already.
+    /// running, and whether Hangar was stopped already.
     pub fn park_for_move(&self) -> Result<(Vec<String>, bool), Error> {
         let running = self.each(|c| (c.status == Status::Running).then(|| c.id.clone()));
         let was_stopped = self.stopped.swap(true, std::sync::atomic::Ordering::SeqCst);
@@ -2629,7 +2629,7 @@ impl Engine {
         Ok((running, was_stopped))
     }
 
-    /// A move that did not finish: Kiri carries on where it was, and the
+    /// A move that did not finish: Hangar carries on where it was, and the
     /// containers that were running start again, held ones first (in the
     /// order that starts joined containers after the ones they join).
     pub fn resume_after_move(&self, was_stopped: bool, running: Vec<String>) {
@@ -2699,7 +2699,7 @@ impl Engine {
     /// it. Tries again after 10 s, then twice as long each time, up to every
     /// 5 minutes: what launchd and systemd did by starting a daemon that
     /// exited, without the exits. Ends when the containers have started, when
-    /// Start took them, or when Kiri is stopped (then Start starts them).
+    /// Start took them, or when Hangar is stopped (then Start starts them).
     fn retry_held(&self) {
         let Some(me) = self.me.get().and_then(Weak::upgrade) else { return };
         std::thread::spawn(move || {
@@ -2718,7 +2718,7 @@ impl Engine {
         });
     }
 
-    /// Kiri is stopped, parking the VM or shutting down: every one of
+    /// Hangar is stopped, parking the VM or shutting down: every one of
     /// them is set before the running containers are signalled.
     fn halting(&self) -> bool {
         self.is_stopped() || self.parking.load(std::sync::atomic::Ordering::SeqCst) || SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst)
@@ -2728,7 +2728,7 @@ impl Engine {
         self.stopped.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// Why the VM may not boot now: Kiri stopped (STOPPED), or the daemon
+    /// Why the VM may not boot now: Hangar stopped (STOPPED), or the daemon
     /// shutting down (SHUTTING). Only a Stop says to press Start.
     fn boot_refused(&self) -> Option<&'static str> {
         boot_refusal(self.is_stopped(), SHUTTING_DOWN.load(std::sync::atomic::Ordering::SeqCst))
@@ -2804,7 +2804,7 @@ impl Engine {
 
     /// The Mac folders and files that running containers bind-mount, as
     /// the Mac keeps them (the guest sees them under /mnt/mac). Excludes the
-    /// `kiri-k8s` node container (`dev.kiri.k8s`), which mounts `/Users` and
+    /// `hangar-k8s` node container (`dev.hangar.k8s`), which mounts `/Users` and
     /// `/Volumes` whole for pod `hostPath` access and would otherwise attach a
     /// 50 ms `FSEvents` stream across the entire Mac filesystem (#989).
     #[cfg(target_os = "macos")]
@@ -2823,7 +2823,7 @@ impl Engine {
     }
 
     /// Active published port bindings across all running containers, for
-    /// `kiri-win`'s Windows UDP and host-IP port forwarder (`/kiri/win-ports`).
+    /// `kiri-win`'s Windows UDP and host-IP port forwarder (`/hangar/win-ports`).
     pub fn published_ports(&self) -> Vec<super::ports::PublishedPort> {
         let st = self.lock();
         let mut out = Vec::new();
@@ -2847,7 +2847,7 @@ impl Engine {
 
     /// The WSL drive bind sources (`/mnt/<drive>` or `/mnt/<drive>/...`) of
     /// running containers, under `automount_root` (e.g. `/mnt/`). Excludes the
-    /// `kiri-k8s` node container (`dev.kiri.k8s`), which mounts `/mnt` whole.
+    /// `hangar-k8s` node container (`dev.hangar.k8s`), which mounts `/mnt` whole.
     pub fn wsl_bind_sources(&self, automount_root: &str) -> Vec<String> {
         let mut out: Vec<String> = self
             .lock()
@@ -3419,7 +3419,7 @@ impl Engine {
                         let still_wanted = !me.is_stopped() && me.lock().containers.get(&id).is_some_and(|c| c.status == Status::Exited && !c.stopped_by_user);
                         if still_wanted {
                             match me.start_inner(&id, Start::Restart) {
-                                // Kiri is stopping: still pending, Start brings it back.
+                                // Hangar is stopping: still pending, Start brings it back.
                                 Err(Error::Io(e)) if e.kind() == io::ErrorKind::WouldBlock => {}
                                 Err(e) => crate::diag::warn!("container did not restart", id = &id[..12], error = format!("{e:?}")),
                                 Ok(()) => {}
@@ -3498,7 +3498,7 @@ impl Engine {
                 match end {
                     // sleep_if_idle says why it slept.
                     VmEnd::Slept => {}
-                    // The daemon's own shutdown (`systemctl stop kiri`, quitting Kiri): asked for.
+                    // The daemon's own shutdown (`systemctl stop hangar`, quitting Hangar): asked for.
                     VmEnd::ShutDown => {
                         self.save();
                         crate::diag::info!("the VM stopped");
@@ -3559,7 +3559,7 @@ impl Engine {
 
     /// Every second: read what the guest holds and, on the Mac (unless
     /// ballooning is disabled via `vm.json`'s `"balloon": false` or
-    /// `KIRI_NO_BALLOON`), give it what it needs plus proportional headroom
+    /// `HANGAR_NO_BALLOON`), give it what it needs plus proportional headroom
     /// through the balloon, returning the rest to macOS. Even when ballooning
     /// is disabled, stats polling keeps updating `memory_used`,
     /// `mem_available_kib`, `memory_stall` and `oom_kills`. Pressure events
@@ -3652,8 +3652,8 @@ impl Engine {
             });
             Some(ExitLog::MemoryKill { name: name.to_owned(), exit_code: code, mem_available_mib, psi_full_avg10, balloon })
         } else if let Some(op) = stopping_op {
-            // A stop Kiri issued under an operation (a restartvm, a recreate,
-            // `kiri k8s set`): logged as that operation, not as a memory kill.
+            // A stop Hangar issued under an operation (a restartvm, a recreate,
+            // `hangar k8s set`): logged as that operation, not as a memory kill.
             let kind = op.split('-').next().filter(|k| !k.is_empty()).unwrap_or("op").to_owned();
             Some(ExitLog::OpStop { kind, name: name.to_owned(), exit_code: code, op })
         } else {
@@ -3687,14 +3687,14 @@ impl Engine {
                 );
             }
             Some(ExitLog::OpStop { kind, name, exit_code, op }) => {
-                crate::diag::info!(format!("container stopped by {kind}"), name = name, exit_code = exit_code, killed_by = "kiri", op = op);
+                crate::diag::info!(format!("container stopped by {kind}"), name = name, exit_code = exit_code, killed_by = "hangar", op = op);
             }
             None => {}
         }
     }
 
     /// (ceiling, current target) in bytes. On a Linux host there is no VM
-    /// of Kiri's to bound: both are the machine's memory (in WSL, the memory
+    /// of Hangar's to bound: both are the machine's memory (in WSL, the memory
     /// .wslconfig gives it), so the window shows use against what is there.
     pub fn memory(&self) -> (u64, u64) {
         if cfg!(target_os = "macos") {
@@ -3705,7 +3705,7 @@ impl Engine {
         }
     }
 
-    /// What Kiri's Linux holds now, in bytes; 0 while asleep.
+    /// What Hangar's Linux holds now, in bytes; 0 while asleep.
     pub fn memory_used(&self) -> u64 {
         self.memory_used.load(std::sync::atomic::Ordering::Relaxed)
     }
@@ -3890,7 +3890,7 @@ impl Engine {
     /// in-flight create uses any more (#722). Does not boot a sleeping VM:
     /// the next boot runs the same pass (`vm_inner`). Waits for the guest
     /// (`ping`), so an immediate `docker system df` or listing of
-    /// `/var/lib/kiri/layers` sees the space freed.
+    /// `/var/lib/hangar/layers` sees the space freed.
     pub fn prune_layers(&self) {
         let Some(vm) = self.awake() else { return };
         if let Err(e) = self.prune_layers_with(|keep| vm.retain_layers(keep).and_then(|()| vm.ping())) {
@@ -4117,7 +4117,7 @@ impl Engine {
                 }
                 return Err(Error::Io(io::Error::other("the VM stopped")));
             }
-            // Kiri stopped or stopping (Stop, the VM's sleep on request): the
+            // Hangar stopped or stopping (Stop, the VM's sleep on request): the
             // restart policy waits for Start, still pending, so Stop holds it.
             if reason != Start::User && (self.is_stopped() || self.parking.load(std::sync::atomic::Ordering::SeqCst)) {
                 return Err(Error::Io(io::Error::new(io::ErrorKind::WouldBlock, STOPPED)));
@@ -4243,7 +4243,7 @@ impl Engine {
             Some("host") => {
                 flags |= run_flags::NET_HOST;
                 // Pass the default bridge's gateway and prefix so the VM's
-                // agent can bring up kiri0 on demand for host-network DNS
+                // agent can bring up hangar0 on demand for host-network DNS
                 // before any bridged container starts, while keeping `bridge`
                 // empty so this container is not treated as bridged.
                 let (prefix, gateway) = self.lock_networks().find("bridge").map_or((0, [0; 4]), |b| (b.prefix, b.gateway));
@@ -4350,7 +4350,7 @@ impl Engine {
         // Every container can reach the Mac (or Windows host on WSL 2), as with
         // Docker Desktop and OrbStack. --add-host and links come first:
         // /etc/hosts takes the first match, so `--add-host host.docker.internal:IP`
-        // overrides Kiri's, as on Docker.
+        // overrides Hangar's, as on Docker.
         let mut hosts = spec.extra_hosts.clone();
         hosts.extend(links);
         let host_ip = if crate::hostrelay::wsl_host_active() {
@@ -4358,7 +4358,7 @@ impl Engine {
         } else {
             super::ports::HOST_ADDR
         };
-        hosts.push(format!("{host_ip}\thost.docker.internal host.kiri.internal"));
+        hosts.push(format!("{host_ip}\thost.docker.internal host.hangar.internal"));
         hosts.push(format!("{host_ip}\tgateway.docker.internal"));
         let mut opts = net_opts(&spec, joined.as_deref(), &domainname);
         opts.extend(net6_opts);
@@ -4398,7 +4398,7 @@ impl Engine {
             g.wait();
         }
         // The guest knows nothing of this container while it waits, so a
-        // stop signal sent meanwhile (Kiri's Stop, the VM's sleep, the
+        // stop signal sent meanwhile (Hangar's Stop, the VM's sleep, the
         // daemon's shutdown: each sets its flag before it signals) was
         // dropped there. Looked at again under the lock Stop reads the
         // containers with: running it now would leave it running after Stop.
@@ -4764,7 +4764,7 @@ impl Engine {
     /// start must end instead of running, already failed (`fail_start`).
     /// `vm_gone` is read under the engine lock. A start by the restart
     /// policy or recovery took `restart_pending` at its claim; refused
-    /// because Kiri began to stop, it puts it back under that same lock, so
+    /// because Hangar began to stop, it puts it back under that same lock, so
     /// Stop's hold keeps the container (Exited, pending) whether its loop
     /// ran before or after this, and Start brings it back, as the same error
     /// at the top of `start_on_vm` leaves it. Not when the VM is gone
@@ -4911,19 +4911,19 @@ impl Engine {
         self.lock_networks().allocate6(&n.name, super::network::parse_ip6(want), &avoid).map_err(Error::Conflict)
     }
 
-    /// Where `<host>` (a `*.kiri.localhost` name) should go: the container
+    /// Where `<host>` (a `*.hangar.localhost` name) should go: the container
     /// and the ports that could be its web port (domains.rs picks one).
     /// Names are the container name, or `<service>.<project>` for Compose
     /// services.
     pub fn route(&self, host: &str) -> Option<super::domains::Target> {
         let host = super::domains::parse_host_name(host)?;
-        let name = host.strip_suffix(".kiri.localhost").or_else(|| host.strip_suffix(".kiri.local"))?.to_owned();
+        let name = host.strip_suffix(".hangar.localhost").or_else(|| host.strip_suffix(".hangar.local"))?.to_owned();
         let st = self.lock();
         let c = st.containers.values().find(|c| {
             c.status == Status::Running && {
                 let label = |k: &str| c.spec.labels.get(k).and_then(|v| v.as_str()).unwrap_or("");
                 let service = format!("{}.{}", label("com.docker.compose.service"), label("com.docker.compose.project"));
-                // `dev.kiri.domain=api.myapp` (comma-separated for several) picks the names.
+                // `dev.hangar.domain=api.myapp` (comma-separated for several) picks the names.
                 let chosen = label(DOMAIN_LABEL).split(',').map(|d| own_name(d.trim())).any(|d| !d.is_empty() && d.eq_ignore_ascii_case(&name));
                 chosen || c.name.eq_ignore_ascii_case(&name) || service.eq_ignore_ascii_case(&name) || (name.len() >= 12 && c.id.starts_with(&name))
             }
@@ -4932,7 +4932,7 @@ impl Engine {
         Some(super::domains::Target {
             ip,
             id: c.id.clone(),
-            label: c.spec.labels.get("dev.kiri.http.port").and_then(|v| v.as_str()).and_then(|p| p.parse().ok()),
+            label: c.spec.labels.get("dev.hangar.http.port").and_then(|v| v.as_str()).and_then(|p| p.parse().ok()),
             published: c.spec.ports.iter().filter(|b| b.proto != "udp").map(|b| b.container_port).collect(),
             exposed: c.spec.exposed.iter().filter_map(|key| key.strip_suffix("/tcp")?.parse().ok()).collect(),
         })
@@ -4963,7 +4963,7 @@ impl Engine {
             let segs: Vec<&str> = rel_path.split('/').filter(|s| !s.is_empty()).collect();
             for i in 1..segs.len() {
                 let id = segs[i];
-                if segs[i - 1] != "kiri" || id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+                if segs[i - 1] != "hangar" || id.len() != 64 || !id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
                     continue;
                 }
                 let is_running = self.lock().containers.get(id).is_some_and(|c| c.status == Status::Running);
@@ -5068,7 +5068,7 @@ impl Engine {
 
     /// Running containers' domains, for the router's "not found" page.
     pub fn domains(&self) -> Vec<String> {
-        let suffix = if super::dns::installed() { "kiri.local" } else { "kiri.localhost" };
+        let suffix = if super::dns::installed() { "hangar.local" } else { "hangar.localhost" };
         let mut v = self.each(|c| {
             let chosen = c.spec.labels.get(DOMAIN_LABEL).and_then(|v| v.as_str()).map(|d| own_name(d.split(',').next().unwrap_or("").trim()).to_owned());
             (c.status == Status::Running).then(|| format!("{}.{suffix}", chosen.filter(|d| !d.is_empty()).unwrap_or_else(|| c.name.clone())))
@@ -5619,7 +5619,7 @@ impl Engine {
         Ok(self.vm()?.top(&id)?)
     }
 
-    /// Kiri's own: the TCP ports a running container listens on, split into
+    /// Hangar's own: the TCP ports a running container listens on, split into
     /// those a published port would reach and those it would not.
     pub fn listening(&self, key: &str) -> Result<(Vec<u16>, Vec<u16>), Error> {
         let id = self.resolve(key)?;
@@ -5639,7 +5639,7 @@ impl Engine {
     }
 
     /// `docker rename`.
-    /// Kiri's own: new published ports for a container. A running one keeps
+    /// Hangar's own: new published ports for a container. A running one keeps
     /// running: its ports are relays on the Mac, so only they are replaced.
     /// If the new ones cannot be bound, the old ones are put back.
     pub fn set_ports(&self, key: &str, ports: Vec<super::ports::Binding>) -> Result<(), Error> {
@@ -5700,7 +5700,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Kiri's own: a container's environment. Takes effect at its next start;
+    /// Hangar's own: a container's environment. Takes effect at its next start;
     /// says whether it is running now, so the caller can restart it.
     pub fn set_env(&self, key: &str, env: Vec<String>) -> Result<bool, Error> {
         let id = self.resolve(key)?;
@@ -5830,7 +5830,7 @@ impl Engine {
         let ended_start = if by_user {
             self.await_start(key, START_GRACE, Cancel::Stopped)
         } else {
-            // Kiri stopping, or its VM going to sleep: not held up by a
+            // Hangar stopping, or its VM going to sleep: not held up by a
             // start, as before.
             self.cancel_start(key, Cancel::Stopped)
         };
@@ -5929,7 +5929,7 @@ impl Engine {
         self.cancel_gate(&id, &gate, by)
     }
 
-    /// Kiri's own stop of a container whose start is still under way: the
+    /// Hangar's own stop of a container whose start is still under way: the
     /// start is cancelled at once (see `cancel_gate`). True when a start was
     /// under way.
     fn cancel_start(&self, key: &str, by: Cancel) -> bool {
@@ -6339,7 +6339,7 @@ impl Engine {
         self.lock().execs.values().filter(|e| e.container_id == container_id && e.running).count()
     }
 
-    /// Drops a finished exec's record: Kiri's own, which nobody inspects.
+    /// Drops a finished exec's record: Hangar's own, which nobody inspects.
     pub fn forget_exec(&self, exec_id: &str) {
         self.lock().execs.remove(exec_id);
     }
@@ -6350,7 +6350,7 @@ impl Engine {
 
     /// Remembers the op under which these containers are being stopped, so
     /// their exits are attributed to that operation (a restartvm, a recreate,
-    /// `kiri k8s set`) rather than a memory kill. Clears any earlier op when
+    /// `hangar k8s set`) rather than a memory kill. Clears any earlier op when
     /// stopped outside an op, so a stale entry cannot misattribute a later
     /// exit.
     fn note_stopping_op(&self, ids: &[&str]) {
@@ -6457,7 +6457,7 @@ impl Engine {
 /// The `--dns` servers a container uses, as with Docker.
 const MAX_DNS_SERVERS: usize = 3;
 
-/// A Docker event in Kiri's log: containers and images coming and going,
+/// A Docker event in Hangar's log: containers and images coming and going,
 /// with name, image and exit code; never labels (they can hold anything).
 /// A BuildKit container's exec is a build session (`docker build`).
 /// The `key=value` network settings the guest takes with `Run`.
@@ -6619,7 +6619,7 @@ fn shared_volume_gates(st: &State, id: &str, spec: &Spec) -> Vec<Arc<StartGate>>
 }
 
 /// Whether a start that waited for other starts must not run its container
-/// after all: Kiri began to stop meanwhile (not already when the start was
+/// after all: Hangar began to stop meanwhile (not already when the start was
 /// claimed: Stop's signals reach the guest only for containers it knows,
 /// which this one was not), or the VM is gone.
 fn refuse_after_wait(halted_at_claim: bool, halting: bool, vm_gone: bool) -> bool {
@@ -6659,16 +6659,16 @@ pub fn random_hex(bytes: usize) -> String {
 }
 
 /// The label a container chooses its local names with.
-pub const DOMAIN_LABEL: &str = "dev.kiri.domain";
+pub const DOMAIN_LABEL: &str = "dev.hangar.domain";
 
-/// `api.myapp`, from any of `api.myapp`, `api.myapp.kiri.local` or
-/// `api.myapp.kiri.localhost`.
+/// `api.myapp`, from any of `api.myapp`, `api.myapp.hangar.local` or
+/// `api.myapp.hangar.localhost`.
 fn own_name(d: &str) -> &str {
-    d.strip_suffix(".kiri.localhost").or_else(|| d.strip_suffix(".kiri.local")).unwrap_or(d)
+    d.strip_suffix(".hangar.localhost").or_else(|| d.strip_suffix(".hangar.local")).unwrap_or(d)
 }
 
 /// Docker's container-name rule: `[a-zA-Z0-9][a-zA-Z0-9_.-]*`. A name is a
-/// DNS label on user networks and part of `<name>.kiri.localhost`, so it
+/// DNS label on user networks and part of `<name>.hangar.localhost`, so it
 /// must not carry spaces, slashes or control characters, nor start with a
 /// dot, dash or underscore.
 fn valid_container_name(n: &str) -> bool {
@@ -6727,7 +6727,7 @@ mod refusal_tests {
         assert!(shutting.contains("again"), "{shutting}");
         assert_eq!(super::boot_refusal(true, false), Some(super::STOPPED));
         assert_eq!(super::boot_refusal(true, true), Some(super::STOPPED));
-        assert!(super::STOPPED.starts_with("Hangar is stopped") && super::STOPPED.contains("`kiri start`"), "{}", super::STOPPED);
+        assert!(super::STOPPED.starts_with("Hangar is stopped") && super::STOPPED.contains("`hangar start`"), "{}", super::STOPPED);
     }
 }
 
@@ -7116,7 +7116,7 @@ mod memory_target_tests {
         assert_eq!(next_memory_target(sample(used, mem_total, 0, None), policy, target + MEMORY_GROW), None);
     }
 
-    /// A ceiling below floor/headroom (e.g. a small KIRI_MEMORY_MIB) must
+    /// A ceiling below floor/headroom (e.g. a small HANGAR_MEMORY_MIB) must
     /// clamp cleanly instead of panicking in `u64::clamp`.
     #[test]
     fn ceiling_below_floor_does_not_panic() {
@@ -7424,7 +7424,7 @@ mod memory_target_tests {
         assert_eq!(settle_guest_with(clamped_ceiling, MEM_TOTAL, USED, 200 * MIB, None), CEILING);
     }
 
-    /// The VM's swap (#326): `KIRI_SWAP_MIB`, else `vm.json`, else 1 GiB
+    /// The VM's swap (#326): `HANGAR_SWAP_MIB`, else `vm.json`, else 1 GiB
     /// as in Docker Desktop, never above the most Settings offers.
     #[test]
     fn swap_is_the_environment_then_the_setting_then_one_gib() {
@@ -7437,7 +7437,7 @@ mod memory_target_tests {
         assert_eq!(swap_mib_for(None, Some(1 << 30)), MAX_SWAP_MIB);
     }
 
-    /// `"balloon": false` in `vm.json` and `KIRI_NO_BALLOON=1` disable
+    /// `"balloon": false` in `vm.json` and `HANGAR_NO_BALLOON=1` disable
     /// `vm.set_memory_target(...)` while keeping `vm.stats()` telemetry
     /// (`memory_used`, `mem_available_kib`, `memory_stall`, `oom_kills`) live.
     #[test]
@@ -7546,7 +7546,7 @@ fn error_text(e: &Error) -> String {
 const SHUTDOWN_WAIT_CAP: Duration = Duration::from_secs(120);
 
 /// Who stops every container: the daemon shutting down (each wait capped,
-/// no events), or Kiri's Stop (`docker stop`'s waits and events).
+/// no events), or Hangar's Stop (`docker stop`'s waits and events).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stopping {
     Shutdown,
@@ -7560,7 +7560,7 @@ impl Engine {
         stop_wait(self.with(key, |c| c.spec.stop_timeout).ok().flatten().unwrap_or(DEFAULT_STOP_TIMEOUT))
     }
 
-    /// Daemon shutdown and Kiri's Stop: every running container gets its
+    /// Daemon shutdown and Hangar's Stop: every running container gets its
     /// stop signal and its own stop timeout, as `docker stop` would, then
     /// SIGKILL, all at once. Returns the ones still running after SIGKILL.
     fn stop_together(&self, vm: &VmLink, ids: &[String], how: Stopping) -> Vec<String> {
@@ -7584,7 +7584,7 @@ impl Engine {
             pending.push((id.clone(), t0 + wait, None));
         }
         // A SIGKILLed container's exit is quick; don't hang on one that
-        // isn't. Kiri's Stop waits as long as `docker stop` does.
+        // isn't. Hangar's Stop waits as long as `docker stop` does.
         let grace = if engine { Duration::from_secs(10) } else { Duration::from_secs(2) };
         let mut exited = Vec::new();
         let mut st = self.lock();
@@ -7781,14 +7781,14 @@ impl Engine {
 mod vm_recovery_tests {
     use super::*;
 
-    /// Run only in an isolated HOME and KIRI_DATA_DIR containing an Alpine
+    /// Run only in an isolated HOME and HANGAR_DATA_DIR containing an Alpine
     /// image and no containers, with a signed test binary and guest assets.
     #[cfg(target_os = "macos")]
     #[test]
     #[ignore = "requires an isolated store, signed binary and a real VM"]
     fn vm_loss_live_recovers_without_a_request() {
-        assert_eq!(std::env::var("KIRI_LIVE_VM_RECOVERY").as_deref(), Ok("1"));
-        let root = PathBuf::from(std::env::var_os("KIRI_DATA_DIR").expect("isolated KIRI_DATA_DIR"));
+        assert_eq!(std::env::var("HANGAR_LIVE_VM_RECOVERY").as_deref(), Ok("1"));
+        let root = PathBuf::from(std::env::var_os("HANGAR_DATA_DIR").expect("isolated HANGAR_DATA_DIR"));
         let records = root.join("containers.json");
         if records.exists() {
             let saved: Vec<Saved> = serde_json::from_slice(&std::fs::read(records).unwrap()).unwrap();
@@ -7803,7 +7803,7 @@ mod vm_recovery_tests {
                 "image": image.name, "image_id": image.digest, "entrypoint": [], "cmd": ["sleep", "600"],
                 "env": [], "cwd": "/", "user": "", "auto_remove": false,
                 "network_mode": if name == "live-always" { "bridge" } else { "none" },
-                "labels": if name == "live-always" { serde_json::json!({"dev.kiri.k8s": "true"}) } else { serde_json::json!({}) },
+                "labels": if name == "live-always" { serde_json::json!({"dev.hangar.k8s": "true"}) } else { serde_json::json!({}) },
                 "restart": {"name": policy, "max_retries": 0}
             })).unwrap();
             let id = engine.create(Some(name.into()), spec, &image).unwrap();
@@ -8466,7 +8466,7 @@ mod vm_end_tests {
     use super::{VmEnd, vm_end};
 
     /// A stop that was asked for (the daemon's shutdown, `systemctl stop
-    /// kiri`) is no error; only a VM that ended on its own is.
+    /// hangar`) is no error; only a VM that ended on its own is.
     #[test]
     fn only_an_unrequested_vm_end_is_an_error() {
         assert_eq!(vm_end(false, true), VmEnd::ShutDown);
@@ -9018,7 +9018,7 @@ mod start_wait_tests {
     /// An engine that never boots a VM, with one container that reads as
     /// Running, as during its start.
     fn engine(name: &str) -> (Arc<Engine>, String, PathBuf) {
-        let dir = std::env::temp_dir().join(format!("kiri-start-wait-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-start-wait-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let engine = Engine::boot(Store::open(&dir).unwrap()).unwrap();
         engine.stopped.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -9126,7 +9126,7 @@ mod start_wait_tests {
         let (engine, id, dir) = engine("copy-mounts");
         let mut s = engine.lock().containers[&id].spec.clone();
         s.mounts = vec![
-            "/var/lib/kiri/volumes/pg/_data\t/var/lib/postgresql/data\tcreate,copyup".into(),
+            "/var/lib/hangar/volumes/pg/_data\t/var/lib/postgresql/data\tcreate,copyup".into(),
             "tmpfs\t/tmp\ttmpfs,noexec,nosuid,nodev".into(),
         ];
         s.readonly_rootfs = true;
@@ -9421,7 +9421,7 @@ mod start_wait_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// A start that waited ends instead of running when Kiri began to stop
+    /// A start that waited ends instead of running when Hangar began to stop
     /// meanwhile or the VM went; not when it was stopping already at the
     /// claim (its signals did not reach it, as before), and not when it had
     /// nothing to wait for (the caller does not look).
@@ -9447,10 +9447,10 @@ mod start_wait_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// A start by the restart policy that waited and is refused because Kiri
+    /// A start by the restart policy that waited and is refused because Hangar
     /// began to stop stays pending, so Stop's hold keeps it and Start
     /// brings it back; a user start is not made pending; nothing is refused
-    /// when Kiri was stopping at the claim, or is not stopping.
+    /// when Hangar was stopping at the claim, or is not stopping.
     #[test]
     fn a_refused_policy_start_stays_pending_for_stop_to_hold() {
         let (engine, id, dir) = engine("refused");
@@ -9472,7 +9472,7 @@ mod start_wait_tests {
             let c = &st.containers[&id];
             (c.status == Status::Running || c.restart_pending) && comes_back(c)
         };
-        // (1) Kiri began to stop during the wait (the engine's stopped flag is set).
+        // (1) Hangar began to stop during the wait (the engine's stopped flag is set).
         for reason in [Start::Restart, Start::DaemonRestart, Start::Held] {
             claimed(&engine, false);
             let guard = shut(&engine, &id);
@@ -10289,7 +10289,7 @@ mod exit_log_tests {
     #[test]
     fn op_stop_attributes_to_op_while_ordinary_sigkill_is_not_misattributed() {
         let (engine, id, dir) = engine_with_container("ops");
-        // Kiri-initiated stops under `restartvm-...` and `k8s-...` attribute to that op.
+        // Hangar-initiated stops under `restartvm-...` and `k8s-...` attribute to that op.
         for (op, expected_kind) in [("restartvm-a1b2", "restartvm"), ("k8s-c3d4", "k8s"), ("k8sset-e5f6", "k8sset")] {
             {
                 let _guard = crate::diag::enter_op(op.into());
@@ -10450,7 +10450,7 @@ mod volume_remove_tests {
             auto_remove: false,
             network_mode: "frontend".into(),
             labels: serde_json::json!({
-                "com.docker.compose.project": "kiri",
+                "com.docker.compose.project": "hangar",
                 "com.docker.compose.service": "api",
             }),
             tty: true,
@@ -10809,11 +10809,11 @@ mod exit_forwards_tests {
         assert!(!super::is_missing_unpacked_layer_error("the VM stopped"));
     }
 
-    /// Regression test for #989: `kiri-k8s` (`dev.kiri.k8s`) bind-mounts `/Users`
+    /// Regression test for #989: `hangar-k8s` (`dev.hangar.k8s`) bind-mounts `/Users`
     /// and `/Volumes` on macOS (and `/mnt` on Linux/WSL) for pod `hostPath`
     /// access, which must NOT cause `mac_bind_sources` or `wsl_bind_sources` to
     /// watch the entire host filesystem, while ordinary containers keep theirs;
-    /// and `k8s_timer_slack_opt` sets 10 ms timer coalescing only for `kiri-k8s`.
+    /// and `k8s_timer_slack_opt` sets 10 ms timer coalescing only for `hangar-k8s`.
     #[test]
     fn k8s_node_skips_host_bind_watchers_and_gets_timer_slack() {
         let (engine, app_id, dir) = engine_running("k8s-bind-watch");
@@ -10831,7 +10831,7 @@ mod exit_forwards_tests {
                 names_sync: Arc::default(),
                 start_gate: Arc::default(),
                 id: "k8s00000000000000000000000000000".into(),
-                name: "kiri-k8s".into(),
+                name: "hangar-k8s".into(),
                 layers: Vec::new(),
                 spec: app.spec.clone(),
                 created: SystemTime::now(),
@@ -10865,7 +10865,7 @@ mod exit_forwards_tests {
                 ))),
                 attached: Vec::new(),
             };
-            k8s.spec.labels = serde_json::json!({"dev.kiri.k8s": "1"});
+            k8s.spec.labels = serde_json::json!({"dev.hangar.k8s": "1"});
             k8s.spec.mounts = vec![
                 "/mnt/mac/Users\t/Users\t".into(),
                 "/mnt/mac/Volumes\t/Volumes\t".into(),
@@ -10882,7 +10882,7 @@ mod exit_forwards_tests {
         assert_eq!(engine.mac_bind_sources(), vec!["/Users/alice/app".to_owned()]);
         assert_eq!(engine.wsl_bind_sources("/mnt/"), vec!["/mnt/c/Users/alice/app".to_owned()]);
 
-        // When only `kiri-k8s` runs, no host bind watcher roots remain at all.
+        // When only `hangar-k8s` runs, no host bind watcher roots remain at all.
         engine.lock().containers.get_mut(&app_id).unwrap().status = Status::Exited;
         #[cfg(target_os = "macos")]
         assert!(engine.mac_bind_sources().is_empty());
@@ -10893,13 +10893,13 @@ mod exit_forwards_tests {
     }
 }
 
-/// 10 ms timer slack applied to `kiri-k8s` (`dev.kiri.k8s`) so `k3s`'s dozens of
+/// 10 ms timer slack applied to `hangar-k8s` (`dev.hangar.k8s`) so `k3s`'s dozens of
 /// staggered 100 ms `watch_progress` / `kine` / `cAdvisor` timers coalesce
 /// cleanly instead of waking virtual CPUs thousands of times per second (#989).
 const K8S_TIMER_SLACK_NS: u64 = 10_000_000;
 
 fn is_k8s_node(spec: &Spec) -> bool {
-    spec.labels.get("dev.kiri.k8s").is_some()
+    spec.labels.get("dev.hangar.k8s").is_some()
 }
 
 fn watches_host_binds(c: &Container) -> bool {
@@ -10911,7 +10911,7 @@ fn k8s_timer_slack_opt(spec: &Spec) -> Option<String> {
 }
 
 /// Whether a guest `Run` error reports that an image layer was missing under
-/// `/var/lib/kiri/layers` (`kiri-init`'s `roots::acquire` formats this as
+/// `/var/lib/hangar/layers` (`kiri-init`'s `roots::acquire` formats this as
 /// `"layer <digest> is not unpacked"`).
 fn is_missing_unpacked_layer_error(msg: &str) -> bool {
     msg.contains("layer sha256:") && msg.ends_with(" is not unpacked")

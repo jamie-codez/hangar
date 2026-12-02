@@ -14,8 +14,8 @@ pub const UPLINK: &str = "eth0";
 /// What `host.docker.internal` resolves to inside containers in the VM.
 /// Connections to it are redirected to the agent and relayed to the Mac's localhost.
 pub const HOST_ADDR: [u8; 4] = [198, 19, 248, 254];
-/// What `host.docker.internal`, `host.kiri.internal`, and `host-gateway`
-/// resolve to on Windows (WSL 2) when `kiri hostrelay` is active, matching
+/// What `host.docker.internal`, `host.hangar.internal`, and `host-gateway`
+/// resolve to on Windows (WSL 2) when `hangar hostrelay` is active, matching
 /// Docker Desktop.
 pub const WSL_HOST_ADDR: [u8; 4] = [192, 168, 65, 254];
 /// Where the redirect lands: the agent's listener for host-bound connections.
@@ -26,10 +26,10 @@ pub fn is_wsl() -> bool {
     sys::is_wsl()
 }
 
-const HOST_RELAY_PID_FILE: &str = "/run/kiri-hostrelay.pid";
+const HOST_RELAY_PID_FILE: &str = "/run/hangar-hostrelay.pid";
 
 /// Checks whether a Linux `/proc/<pid>/cmdline` (NUL-separated argv) belongs
-/// to `kiri hostrelay` (empty cmdline also excludes unreaped zombies).
+/// to `hangar hostrelay` (empty cmdline also excludes unreaped zombies).
 fn is_hostrelay_cmdline(cmdline: &[u8]) -> bool {
     let mut args = cmdline.split(|&b| b == 0);
     let Some(argv0) = args.next() else { return false };
@@ -63,14 +63,14 @@ fn hostrelay_pid_matches(pid: u32) -> bool {
     std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| is_hostrelay_cmdline(&c))
 }
 
-/// True when running on WSL 2 with a live `kiri hostrelay` process owning
-/// `192.168.65.254` (verified via `/run/kiri-hostrelay.pid`, `kill(pid, 0)`,
+/// True when running on WSL 2 with a live `hangar hostrelay` process owning
+/// `192.168.65.254` (verified via `/run/hangar-hostrelay.pid`, `kill(pid, 0)`,
 /// and `/proc/<pid>/cmdline`, catching unclean exits without `getifaddrs()`).
 pub fn wsl_host_relay_active() -> bool {
     is_wsl() && pid_file_alive(std::path::Path::new(HOST_RELAY_PID_FILE), hostrelay_pid_matches)
 }
 
-/// Address answered for `host.docker.internal` / `host.kiri.internal` /
+/// Address answered for `host.docker.internal` / `host.hangar.internal` /
 /// `gateway.docker.internal` in the embedded DNS: `192.168.65.254` on WSL 2
 /// when the Windows host relay is active, else `HOST_ADDR`.
 pub fn effective_host_addr() -> [u8; 4] {
@@ -240,7 +240,7 @@ fn default_route_ifaces() -> Vec<String> {
     netlink::default_route_ifindices().unwrap_or_default().into_iter().filter_map(netlink::name_of).collect()
 }
 
-/// Scans `sys_net` (`/sys/class/net`) for non-Kiri Linux bridges that are not
+/// Scans `sys_net` (`/sys/class/net`) for non-Hangar Linux bridges that are not
 /// themselves holding a default route (e.g. Proxmox `vmbr0`), returning a
 /// sorted list of local bridges (`docker0`, `br-*`, `virbr*`, etc.) to isolate.
 fn collect_foreign_bridges(sys_net: &std::path::Path, default_ifaces: &[String]) -> Vec<String> {
@@ -249,7 +249,7 @@ fn collect_foreign_bridges(sys_net: &std::path::Path, default_ifaces: &[String])
         .filter_map(|e| e.ok())
         .filter_map(|e| {
             let name = e.file_name().to_str()?.to_owned();
-            if name.starts_with("kiri") || default_ifaces.iter().any(|u| u == &name) {
+            if name.starts_with("hangar") || default_ifaces.iter().any(|u| u == &name) {
                 return None;
             }
             e.path().join("bridge").is_dir().then_some(name)
@@ -273,8 +273,8 @@ fn update_foreign_bridges() -> bool {
     }
 }
 
-/// Abstract Unix-domain socket name guarding Kiri's host networking (`kiri0`
-/// and `nft table ip/ip6 kiri`) within a Linux network namespace (#443).
+/// Abstract Unix-domain socket name guarding Hangar's host networking (`hangar0`
+/// and `nft table ip/ip6 hangar`) within a Linux network namespace (#443).
 /// Abstract socket addresses are scoped per network namespace and released by
 /// the kernel automatically when the agent exits or crashes.
 const HOST_NETNS_LOCK_NAME: &[u8] = b"kiri-engine-netns";
@@ -406,10 +406,10 @@ fn netns_slot_name(base: &[u8], idx: usize) -> Vec<u8> {
     }
 }
 
-/// Claims ownership of Kiri's bridge and firewall tables in the current Linux
+/// Claims ownership of Hangar's bridge and firewall tables in the current Linux
 /// network namespace (#443). All WSL 2 distributions share one network
 /// namespace; refusing early prevents a second engine from overwriting
-/// `nft table ip kiri` or deleting `kiri0` when stopping.
+/// `nft table ip hangar` or deleting `hangar0` when stopping.
 pub fn claim_host_netns() -> io::Result<()> {
     claim_host_netns_on(HOST_NETNS_LOCK_NAME, &HOST_NETNS_LOCK, &HOST_NETNS_CLAIMED)
 }
@@ -462,7 +462,7 @@ fn claim_host_netns_on(
 }
 
 /// On a Linux host: claims the network namespace, enables IPv4 forwarding,
-/// detects foreign local bridges, installs Kiri's nftables table, and adapts
+/// detects foreign local bridges, installs Hangar's nftables table, and adapts
 /// to any host firewall. Does not require a main-table default route at boot
 /// (policy-routed VPNs such as Tailscale or delayed interfaces work as routes
 /// appear).
@@ -487,13 +487,13 @@ pub fn firewall_events() -> Option<OwnedFd> {
 
 /// Linux host: a socket that hears of link and route changes so dynamic
 /// foreign bridges (`docker0`, `br-*`, `virbr*`) and default-route bridges
-/// stay current in Kiri's forward filters.
+/// stay current in Hangar's forward filters.
 pub fn link_route_events() -> Option<OwnedFd> {
     netlink::link_route_events().inspect_err(|e| eprintln!("kiri-init: not watching host links/routes: {e}")).ok()
 }
 
 /// `firewall_events` heard of a change: reads it and brings the host's
-/// firewall, and Kiri's own tables, in line.
+/// firewall, and Hangar's own tables, in line.
 pub fn firewall_changed(events: &OwnedFd) {
     netlink::drain(events);
     let foreign_changed = update_foreign_bridges();
@@ -504,7 +504,7 @@ pub fn firewall_changed(events: &OwnedFd) {
 }
 
 /// `link_route_events` heard a link or route change: updates foreign-bridge
-/// isolation and rebuilds Kiri's forward filters when the bridge set changed.
+/// isolation and rebuilds Hangar's forward filters when the bridge set changed.
 pub fn link_route_changed(events: &OwnedFd) {
     netlink::drain(events);
     if update_foreign_bridges() {
@@ -524,7 +524,7 @@ fn rebuild_nat_all() {
     }
 }
 
-/// `firewall::sync`, with Kiri's own tables built again as last built when
+/// `firewall::sync`, with Hangar's own tables built again as last built when
 /// it asks: a flush of the whole ruleset (`nft flush ruleset`, as
 /// nftables.service runs it) took them, and containers had no masquerade,
 /// no published ports and no forward filter keeping the LAN off their
@@ -549,12 +549,12 @@ fn through_firewall(why: firewall::Why) {
     });
 }
 
-/// What Kiri's IPv6 table was last built from (`install_nat6`), to build it
+/// What Hangar's IPv6 table was last built from (`install_nat6`), to build it
 /// again after a flush.
 #[allow(clippy::type_complexity)]
 static NAT6: std::sync::Mutex<(Vec<([u8; 16], u8)>, Vec<String>)> = std::sync::Mutex::new((Vec::new(), Vec::new()));
 
-/// Rebuilds Kiri's IPv6 table from `subnets`/`bridges` and, in the VM, the
+/// Rebuilds Hangar's IPv6 table from `subnets`/`bridges` and, in the VM, the
 /// loopback redirect and input guard for `HOST_RELAY_PORT`.
 fn refresh_nat6(subnets: &[([u8; 16], u8)], bridges: &[String]) -> io::Result<()> {
     let (redirect, dnat) = NAT
@@ -565,7 +565,7 @@ fn refresh_nat6(subnets: &[([u8; 16], u8)], bridges: &[String]) -> io::Result<()
     netlink::install_nat6(subnets, bridges, HOST_RELAY_PORT, redirect, &dnat)
 }
 
-/// What Kiri's IPv4 table was last built from, so it can be rebuilt when a
+/// What Hangar's IPv4 table was last built from, so it can be rebuilt when a
 /// bridge comes or goes (the forward filter has a rule per bridge).
 struct Nat {
     uplink: i32,
@@ -611,7 +611,7 @@ pub fn egress_prefers_dns_relay(routes: &[([u8; 4], u8)]) -> bool {
 }
 
 /// Updates the IPv4 CIDR prefixes redirected to the host egress dialer and
-/// rebuilds Kiri's IPv4 nftables table.
+/// rebuilds Hangar's IPv4 nftables table.
 pub fn set_egress_routes(routes: Vec<([u8; 4], u8)>) -> io::Result<()> {
     *EGRESS_ROUTES.lock().unwrap_or_else(|e| e.into_inner()) = routes;
     refresh_nat()
@@ -636,7 +636,7 @@ fn egress_skip_subnets() -> Vec<([u8; 4], u8)> {
     skip
 }
 
-/// Builds Kiri's IPv4 table from `nat` and the bridges made so far, and
+/// Builds Hangar's IPv4 table from `nat` and the bridges made so far, and
 /// keeps `nat` for `refresh_nat`. In the VM (`nat.redirect`), also installs
 /// the IPv6 `::1` loopback redirect and input guard on a best-effort basis.
 fn install_nat(nat: Nat) -> io::Result<()> {
@@ -693,7 +693,7 @@ fn install_nat(nat: Nat) -> io::Result<()> {
     r
 }
 
-/// Rebuilds Kiri's IPv4 table as last built, for the bridges there are now.
+/// Rebuilds Hangar's IPv4 table as last built, for the bridges there are now.
 fn refresh_nat() -> io::Result<()> {
     let nat = NAT.lock().unwrap_or_else(|e| e.into_inner()).take();
     match nat {
@@ -813,9 +813,9 @@ pub fn lab_link(name: &str, master: &str, parent: &str, kind: netlink::LabLinkKi
     }
     let mut nl = Netlink::open(libc::NETLINK_ROUTE)?;
     // A network's bridge is made when its first container joins; a segment's
-    // link can come first, so the bridge is made here, under Kiri's own name.
+    // link can come first, so the bridge is made here, under Hangar's own name.
     if !master.is_empty() && netlink::index_of(master).is_err() {
-        if !master.starts_with("kiri") || master.len() > 15 {
+        if !master.starts_with("hangar") || master.len() > 15 {
             return Err(io::Error::other(format!("{master} is not a bridge Hangar makes")));
         }
         netlink::create_bridge(&mut nl, master)?;
@@ -841,7 +841,7 @@ pub fn publish(dnat: &[netlink::Dnat]) -> io::Result<()> {
     install_nat(Nat { uplink: index, redirect: false, dnat: dnat.to_vec(), gateway: [0; 4] })
 }
 
-/// Linux host: updates Kiri's nftables table after unpublishing a container's
+/// Linux host: updates Hangar's nftables table after unpublishing a container's
 /// ports, even while `firewall::forwarding_blocked()` is true, so exiting
 /// containers never leave stale `output` DNAT rules behind when other
 /// containers remain published.
@@ -1203,7 +1203,7 @@ impl Bridges {
     }
 
     /// Creates the bridge (once) with its gateway address (and IPv6 one)
-    /// and brings it up, with its rules in Kiri's tables. All or nothing: on
+    /// and brings it up, with its rules in Hangar's tables. All or nothing: on
     /// an error the bridge is gone again and not recorded, so the next
     /// container tries afresh rather than starting with half the rules.
     pub fn ensure(&mut self, name: &str, gateway: Option<[u8; 4]>, prefix: u8, v6: Option<Ip6>) -> io::Result<i32> {
@@ -1353,7 +1353,7 @@ fn ipv6_forwarding(on: bool) -> io::Result<()> {
         let mut raised = Vec::new();
         for entry in std::fs::read_dir(conf)?.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if matches!(name.as_str(), "all" | "default" | "lo") || name.starts_with("kiri") || name.starts_with("kv") {
+            if matches!(name.as_str(), "all" | "default" | "lo") || name.starts_with("hangar") || name.starts_with("kv") {
                 continue;
             }
             let path = format!("{conf}/{name}/accept_ra");
@@ -1378,7 +1378,7 @@ fn ipv6_forwarding(on: bool) -> io::Result<()> {
 static MADE_BRIDGES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// Linux host, stopping: removes the bridges this agent brought up (only
-/// those: another engine's may share the network namespace) and Kiri's
+/// those: another engine's may share the network namespace) and Hangar's
 /// nftables table, so nothing of the engine is left in the host's network.
 pub fn remove_host_network() {
     if !HOST_NETNS_CLAIMED.load(std::sync::atomic::Ordering::Acquire) {
@@ -1573,7 +1573,7 @@ mod tests {
     #[test]
     fn ipv6_settings_come_from_the_options() {
         let mut buf = Vec::new();
-        kiri_proto::encode_net_attach(&mut buf, "c1", "eth1", "kiri2", [10, 5, 0, 2], 24, [10, 5, 0, 1], &["web"], &["ip6=fd00:1::2/64", "gw6=fd00:1::1"]);
+        kiri_proto::encode_net_attach(&mut buf, "c1", "eth1", "hangar2", [10, 5, 0, 2], 24, [10, 5, 0, 1], &["web"], &["ip6=fd00:1::2/64", "gw6=fd00:1::1"]);
         let Ok(kiri_proto::Msg::NetAttach { net, .. }) = kiri_proto::decode(&buf) else { panic!() };
         let v = Ip6::from_opts(net.opts).unwrap();
         assert_eq!(ip6_str(v.ip), "fd00:1::2");
@@ -1581,7 +1581,7 @@ mod tests {
         assert_eq!(v.prefix, 64);
         assert_eq!(ip6_str(v.subnet()), "fd00:1::");
         let mut buf = Vec::new();
-        kiri_proto::encode_net_attach::<&str>(&mut buf, "c1", "eth1", "kiri2", [10, 5, 0, 2], 24, [10, 5, 0, 1], &[], &[]);
+        kiri_proto::encode_net_attach::<&str>(&mut buf, "c1", "eth1", "hangar2", [10, 5, 0, 2], 24, [10, 5, 0, 1], &[], &[]);
         let Ok(kiri_proto::Msg::NetAttach { net, .. }) = kiri_proto::decode(&buf) else { panic!() };
         assert_eq!(Ip6::from_opts(net.opts), None);
     }
@@ -1590,7 +1590,7 @@ mod tests {
     fn collect_foreign_bridges_skips_kiri_non_bridges_and_default_route_bridges() {
         let dir = std::env::temp_dir().join(format!("kiri-net-foreign-bridges-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        for dev in ["kiri0", "kiri1", "docker0", "br-1234", "virbr0", "vmbr0"] {
+        for dev in ["hangar0", "hangar1", "docker0", "br-1234", "virbr0", "vmbr0"] {
             std::fs::create_dir_all(dir.join(dev).join("bridge")).unwrap();
         }
         for dev in ["eth0", "tailscale0", "wg0", "lo"] {
@@ -1688,24 +1688,24 @@ mod tests {
         let v6 = Ip6 { ip: gw6, prefix: 64, gateway: gw6 };
 
         let mut bridges = Bridges::default();
-        assert_eq!(bridges.plan("kiri0", Some(gw4), 16, None), BridgePlan::Create);
+        assert_eq!(bridges.plan("hangar0", Some(gw4), 16, None), BridgePlan::Create);
 
-        // Once kiri0 is brought up IPv4-only (e.g. by host-network DNS on a fresh VM),
+        // Once hangar0 is brought up IPv4-only (e.g. by host-network DNS on a fresh VM),
         // a repeat ensure reuses it without touching netlink, and a later IPv6 attach
         // upgrades it in place rather than tearing it down.
-        bridges.made.insert("kiri0".into(), (42, Some(gw4), 16, None));
-        assert_eq!(bridges.ensure("kiri0", Some(gw4), 16, None).unwrap(), 42);
-        assert_eq!(bridges.plan("kiri0", Some(gw4), 16, Some((gw6, 64))), BridgePlan::AddV6(42));
-        assert_eq!(bridges.plan("kiri0", Some([172, 18, 0, 1]), 16, None), BridgePlan::Recreate);
-        assert_eq!(bridges.plan("kiri0", Some(gw4), 24, None), BridgePlan::Recreate);
-        assert_eq!(bridges.plan("kiri0", None, 16, Some((gw6, 64))), BridgePlan::Recreate);
+        bridges.made.insert("hangar0".into(), (42, Some(gw4), 16, None));
+        assert_eq!(bridges.ensure("hangar0", Some(gw4), 16, None).unwrap(), 42);
+        assert_eq!(bridges.plan("hangar0", Some(gw4), 16, Some((gw6, 64))), BridgePlan::AddV6(42));
+        assert_eq!(bridges.plan("hangar0", Some([172, 18, 0, 1]), 16, None), BridgePlan::Recreate);
+        assert_eq!(bridges.plan("hangar0", Some(gw4), 24, None), BridgePlan::Recreate);
+        assert_eq!(bridges.plan("hangar0", None, 16, Some((gw6, 64))), BridgePlan::Recreate);
 
-        // Once IPv6 is configured on kiri0, both matching IPv6 callers and IPv4-only
+        // Once IPv6 is configured on hangar0, both matching IPv6 callers and IPv4-only
         // callers reuse the existing bridge; a different IPv6 subnet recreates it.
-        bridges.made.insert("kiri0".into(), (42, Some(gw4), 16, Some((gw6, 64))));
-        assert_eq!(bridges.ensure("kiri0", Some(gw4), 16, Some(v6)).unwrap(), 42);
-        assert_eq!(bridges.ensure("kiri0", Some(gw4), 16, None).unwrap(), 42);
-        assert_eq!(bridges.plan("kiri0", Some(gw4), 16, Some((other6, 64))), BridgePlan::Recreate);
+        bridges.made.insert("hangar0".into(), (42, Some(gw4), 16, Some((gw6, 64))));
+        assert_eq!(bridges.ensure("hangar0", Some(gw4), 16, Some(v6)).unwrap(), 42);
+        assert_eq!(bridges.ensure("hangar0", Some(gw4), 16, None).unwrap(), 42);
+        assert_eq!(bridges.plan("hangar0", Some(gw4), 16, Some((other6, 64))), BridgePlan::Recreate);
     }
 
     fn test_dhcp() -> Dhcp {

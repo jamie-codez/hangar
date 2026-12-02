@@ -1,7 +1,7 @@
 //! A Mach-O executable's UUID (its `LC_UUID` load command), rewritten for one
 //! `app-dev` copy. macOS keeps an app's Local Network permission against the
 //! UUIDs of its executable, not its bundle id alone: every app-dev copy of
-//! one build (Kiri Repro, Kiri Gate, ...) shares the binary's UUID, so a copy
+//! one build (Hangar Repro, Hangar Gate, ...) shares the binary's UUID, so a copy
 //! that was never allowed takes local-network access away from one that
 //! was, and its pulls from a registry on the LAN fail with "No route to
 //! host" (os error 65). Each copy gets a UUID of its own, derived from the

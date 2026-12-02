@@ -1,4 +1,4 @@
-//! A running Kiri guest: the VM plus the agent connection, with boot timings.
+//! A running Hangar guest: the VM plus the agent connection, with boot timings.
 
 // Parts of this serve only the Mac (the window, boot timings).
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -71,10 +71,10 @@ pub struct BootOptions {
     /// The VM's CPUs; 2 if not set.
     pub cpus: Option<usize>,
     /// The VM's persistent data disk size in GiB (`vm.json`'s `disk_gb`);
-    /// `KIRI_DISK_GB` overrides this when set.
+    /// `HANGAR_DISK_GB` overrides this when set.
     pub disk_gb: Option<u64>,
     /// Whether to attach `VZNATNetworkDeviceAttachment` (`InternetSharing`) on
-    /// macOS (`None` reads `KIRI_SHARED_NAT` / `vm.json`'s `shared_nat`).
+    /// macOS (`None` reads `HANGAR_SHARED_NAT` / `vm.json`'s `shared_nat`).
     pub shared_nat: Option<bool>,
     /// The swap file the guest keeps on the data disk, in MiB; 0 removes
     /// it, and `None` leaves it as it is.
@@ -147,7 +147,7 @@ impl Guest {
         }
         if !Vm::is_supported() {
             return Err(io::Error::other(if cfg!(target_os = "linux") {
-                "on Linux, Hangar runs containers on this machine's kernel and needs root: sudo kiri daemon"
+                "on Linux, Hangar runs containers on this machine's kernel and needs root: sudo hangar daemon"
             } else {
                 "this Mac does not support virtualization"
             }));
@@ -186,7 +186,7 @@ impl Guest {
         }
         // How much swap the agent keeps on the data disk (#326).
         if let Some(mib) = opts.swap_mib.filter(|_| opts.data_disk) {
-            cmdline.push_str(&format!(" kiri.swap={mib}"));
+            cmdline.push_str(&format!(" hangar.swap={mib}"));
         }
         let shared_nat = opts.shared_nat.unwrap_or_else(crate::daemon::engine::shared_nat);
         let cfg = Config {
@@ -240,7 +240,7 @@ impl Guest {
             other => return Err(io::Error::other(format!("expected Hello, got {other:?}"))),
         };
         // The agent comes from the same install, so another version means the
-        // files changed under a running Kiri: stop rather than misread it.
+        // files changed under a running Hangar: stop rather than misread it.
         if guest.hello.protocol != kiri_proto::PROTOCOL {
             return Err(io::Error::other(format!(
                 "the VM agent speaks protocol {}, this Hangar speaks {}: quit Hangar and open it again",
@@ -394,10 +394,10 @@ fn unexpected(wanted: &str, got: &Msg<'_>) -> io::Error {
 
 /// The agent's data folder on a Linux host when Settings → Storage moved it
 /// off the default location: `<root>/agent`, which `kiri-init` bind-mounts
-/// onto `/var/lib/kiri`. None when using the default folder or `KIRI_DATA_DIR`.
+/// onto `/var/lib/hangar`. None when using the default folder or `HANGAR_DATA_DIR`.
 #[cfg(target_os = "linux")]
 fn linux_agent_data() -> io::Result<Option<PathBuf>> {
-    if std::env::var_os("KIRI_DATA_DIR").is_some() {
+    if std::env::var_os("HANGAR_DATA_DIR").is_some() {
         return Ok(None);
     }
     let root = kiri_image::Store::default_root()?;
@@ -405,10 +405,10 @@ fn linux_agent_data() -> io::Result<Option<PathBuf>> {
     Ok((root != default).then(|| root.join("agent")))
 }
 
-/// The agent on a Linux host: `KIRI_AGENT`, else `kiri-init` beside `kiri`.
+/// The agent on a Linux host: `HANGAR_AGENT`, else `kiri-init` beside `hangar`.
 #[cfg(target_os = "linux")]
 fn agent_binary() -> PathBuf {
-    if let Some(p) = std::env::var_os("KIRI_AGENT") {
+    if let Some(p) = std::env::var_os("HANGAR_AGENT") {
         return PathBuf::from(p);
     }
     std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("kiri-init"))).unwrap_or_else(|| PathBuf::from("kiri-init"))
@@ -497,21 +497,21 @@ fn translated() -> bool {
 fn missing_kernel(kernel: &std::path::Path, exe: Option<&std::path::Path>) -> io::Error {
     let msg = match exe {
         Some(exe) if !exe.exists() => format!("{} was deleted or moved while it ran: open Hangar again from where it is now", crate::flavor::APP),
-        // The whole path, so it shows where Kiri looked.
+        // The whole path, so it shows where Hangar looked.
         _ => format!("the guest kernel {} is missing: reinstall Hangar", std::path::absolute(kernel).unwrap_or_else(|_| kernel.to_owned()).display()),
     };
     io::Error::new(io::ErrorKind::NotFound, msg)
 }
 
 #[cfg(target_os = "macos")]
-/// Where the kernel and initramfs live: `KIRI_GUEST_DIR`, else
+/// Where the kernel and initramfs live: `HANGAR_GUEST_DIR`, else
 /// `Hangar.app/Contents/Resources/guest` when running from the app, else the
 /// in-repo build output (development).
 pub fn guest_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("KIRI_GUEST_DIR") {
+    if let Some(d) = std::env::var_os("HANGAR_GUEST_DIR") {
         return PathBuf::from(d);
     }
-    // Through its links: `kiri` on the PATH is one (~/.kiri/bin/kiri), and
+    // Through its links: `hangar` on the PATH is one (~/.hangar/bin/hangar), and
     // the guest is beside the binary it leads to, not beside the link.
     let exe = std::env::current_exe().ok().map(|e| e.canonicalize().unwrap_or(e));
     let bundled = exe.as_ref().and_then(|e| e.parent().map(|d| d.join("../Resources/guest"))).filter(|d| d.join(KERNEL).is_file());

@@ -1,6 +1,6 @@
 //! Docker networks and address assignment (IPAM).
 //!
-//! `bridge` (the default, `kiri0`, 172.17.0.0/16), `host` and `none` always
+//! `bridge` (the default, `hangar0`, 172.17.0.0/16), `host` and `none` always
 //! exist. User-defined bridge networks get their own bridge and a /16 from
 //! 172.18.0.0 up, as Docker picks them, and are saved to `networks.json`.
 //! `IPAM.Config` (`--subnet`, `--gateway`, `--ip-range`, `--aux-address`)
@@ -11,7 +11,7 @@
 //! subnet one of them takes later moves, or is refused (`Network::settle`).
 //!
 //! `--ipv6` (Compose `enable_ipv6`) adds an IPv6 subnet beside the IPv4 one:
-//! an IPv6 `IPAM.Config` entry, or a /64 from Kiri's own ULA pool (a /48
+//! an IPv6 `IPAM.Config` entry, or a /64 from Hangar's own ULA pool (a /48
 //! under fd00::/8 per engine), as Docker's default address pools hand out.
 //! The default `bridge` stays IPv4-only, as Docker's does.
 
@@ -56,7 +56,7 @@ pub struct Network {
     #[serde(default)]
     pub attachable: bool,
     /// An IPv6-only network (`--ipv4=false --ipv6`). It still has an IPv4
-    /// subnet, inside Kiri only: each container's address there is the
+    /// subnet, inside Hangar only: each container's address there is the
     /// name the guest keeps it by (DNS, MAC), but nothing is given it, the
     /// bridge or the container, and inspect shows none, as with Docker.
     #[serde(default)]
@@ -316,7 +316,7 @@ fn ula_prefix(root: &std::path::Path) -> [u8; 6] {
 
 /// The /64 an `--ipv6` network without a subnet gets: subnet ID from a hash
 /// of the name, so a network made again gets the same one, moved on past
-/// any taken one (by Kiri, or routed on a Linux host).
+/// any taken one (by Hangar, or routed on a Linux host).
 fn free_subnet6(ula: [u8; 6], name: &str, taken: &[([u8; 16], u8)]) -> Option<([u8; 16], u8)> {
     use sha2::Digest;
     let h = sha2::Sha256::digest(name.as_bytes());
@@ -364,8 +364,8 @@ fn builtin(name: &str, driver: &str, bridge: &str, subnet: [u8; 4], gateway: [u8
     }
 }
 
-/// `--opt com.docker.network.bridge.name=…`. Kiri names each bridge itself
-/// (`kiri0`, `kiri1`, …) and the guest's firewall recognises its bridges by
+/// `--opt com.docker.network.bridge.name=…`. Hangar names each bridge itself
+/// (`hangar0`, `hangar1`, …) and the guest's firewall recognises its bridges by
 /// that prefix (the forward filter, masquerading, the host.docker.internal
 /// and DNS redirects, the loopback guard), so another name is refused rather
 /// than reported and not applied.
@@ -382,7 +382,7 @@ fn checked_options(options: serde_json::Value) -> Result<serde_json::Value, Stri
         }
         Some(name) => {
             return Err(format!(
-                "Hangar does not support the network option {BRIDGE_NAME_OPT} ({name}): Hangar names each network's bridge itself (kiri1, kiri2, …), and its firewall rules depend on those names. Create the network without it"
+                "Hangar does not support the network option {BRIDGE_NAME_OPT} ({name}): Hangar names each network's bridge itself (hangar1, hangar2, …), and its firewall rules depend on those names. Create the network without it"
             ));
         }
     }
@@ -390,15 +390,15 @@ fn checked_options(options: serde_json::Value) -> Result<serde_json::Value, Stri
 }
 
 /// A network's options as inspect shows them: a bridge name that is not the
-/// bridge's own (kept by a Kiri that did not refuse it) is left out.
+/// bridge's own (kept by a Hangar that did not refuse it) is left out.
 pub fn shown_options(n: &Network) -> serde_json::Value {
     let mut o = if n.options.is_object() { n.options.clone() } else { serde_json::json!({}) };
     if let Some(map) = o.as_object_mut() {
         if map.get(BRIDGE_NAME_OPT).is_some_and(|v| v.as_str() != Some(n.bridge.as_str())) {
             map.remove(BRIDGE_NAME_OPT);
         }
-        // Docker's inspect names a bridge network's bridge here; Kiri's own
-        // name is the one a virtual network's guest link joins (kiri network).
+        // Docker's inspect names a bridge network's bridge here; Hangar's own
+        // name is the one a virtual network's guest link joins (hangar network).
         if !n.bridge.is_empty() {
             map.insert(BRIDGE_NAME_OPT.to_owned(), serde_json::Value::String(n.bridge.clone()));
         }
@@ -618,7 +618,7 @@ impl Networks {
             Err(e) => return Err(e),
         };
         // A saved network whose subnet the host has taken since (Docker
-        // started while Kiri was stopped), or Docker will take back when it
+        // started while Hangar was stopped), or Docker will take back when it
         // starts, moves off it; one whose subnet the user gave is refused at
         // its next container if the host holds it (#489).
         let host = host_networks();
@@ -637,18 +637,18 @@ impl Networks {
             }
         }
         // 172.17.0.0/16 as Docker uses, unless the host is already on it
-        // (Kiri on a Linux host inside another engine's container), Docker
+        // (Hangar on a Linux host inside another engine's container), Docker
         // here will take it back when it starts, or a saved network has it.
         // Chosen afresh at each start: never saved, as Docker's own default
         // bridge is not.
         let taken: Vec<([u8; 4], u8)> = saved.iter().map(|n| (n.subnet, n.prefix)).collect();
         let (subnet, prefix) = default_bridge_subnet(&taken, &host)?;
-        let mut bridge = builtin("bridge", "bridge", "kiri0", subnet, [subnet[0], subnet[1], subnet[2], 1]);
+        let mut bridge = builtin("bridge", "bridge", "hangar0", subnet, [subnet[0], subnet[1], subnet[2], 1]);
         bridge.prefix = prefix;
-        // `KIRI_BRIDGE_IPV6=1`, as Docker's daemon.json `"ipv6": true`: the
+        // `HANGAR_BRIDGE_IPV6=1`, as Docker's daemon.json `"ipv6": true`: the
         // default bridge gets an IPv6 /64 too. Off by default, as Docker's.
         let ula = ula_prefix(root);
-        if std::env::var("KIRI_BRIDGE_IPV6").is_ok_and(|v| v == "1" || v == "true") {
+        if std::env::var("HANGAR_BRIDGE_IPV6").is_ok_and(|v| v == "1" || v == "true") {
             let taken6: Vec<([u8; 16], u8)> = saved.iter().filter_map(|n| n.v6.as_ref()).map(|v| (v.subnet, v.prefix)).collect();
             if let Some((s6, p6)) = free_subnet6(ula, "bridge", &taken6) {
                 let gateway = (u128::from_be_bytes(s6) + 1).to_be_bytes();
@@ -667,10 +667,10 @@ impl Networks {
     /// Before a network's first container: its subnet checked against the
     /// host's once more (`Network::settle`), as the host may have taken it
     /// since it was chosen. Bridges are made at a network's first container,
-    /// so Docker started after Kiri, or at boot before Kiri's containers
+    /// so Docker started after Hangar, or at boot before Hangar's containers
     /// came back, may hold it by then. Nothing to do while containers are
     /// on it (their bridge, and its route, came first), off a Linux host
-    /// (Kiri's VM has its own network), or for host and none.
+    /// (Hangar's VM has its own network), or for host and none.
     pub fn settle(&mut self, key: &str) -> Result<(), String> {
         if self.find(key).is_none_or(|n| n.bridge.is_empty() || !n.used.is_empty()) {
             return Ok(());
@@ -781,12 +781,12 @@ impl Networks {
             // An IPv6 IPAM entry without --ipv6 is ignored, as Docker does (#433).
             None
         };
-        let index = (1..).find(|i| !self.list.iter().any(|n| n.bridge == format!("kiri{i}"))).expect("unbounded");
+        let index = (1..).find(|i| !self.list.iter().any(|n| n.bridge == format!("hangar{i}"))).expect("unbounded");
         let n = Network {
             id: super::engine::random_hex(32),
             name: name.into(),
             driver: "bridge".into(),
-            bridge: format!("kiri{index}"),
+            bridge: format!("hangar{index}"),
             subnet: subnet.0,
             prefix: subnet.1,
             gateway,
@@ -876,7 +876,7 @@ fn default_bridge_subnet(taken: &[([u8; 4], u8)], host: &[HostNet]) -> io::Resul
 const NO_FREE_SUBNET: &str = "no free subnet for the default bridge: 172.17.0.0/16 … 172.31.0.0/16 and 10.89.0.0/24 … 10.89.255.0/24 are all routed on this host or used by another network";
 
 /// The first free subnet: 172.17.0.0/16 (only for the default bridge), then
-/// 172.18.0.0/16 … 172.31.0.0/16, then 10.89.N.0/24, skipping ones Kiri
+/// 172.18.0.0/16 … 172.31.0.0/16, then 10.89.N.0/24, skipping ones Hangar
 /// already uses and ones on the host's own links and interfaces.
 fn free_subnet(taken: &[([u8; 4], u8)], default_bridge: bool) -> Option<([u8; 4], u8)> {
     free_subnet_with(taken, default_bridge, &host_networks())
@@ -892,7 +892,7 @@ fn free_subnet_with(taken: &[([u8; 4], u8)], default_bridge: bool, host: &[HostN
         .find(|(s, p)| !taken.iter().any(|t| overlaps(*t, (*s, *p))) && !host.iter().any(|h| h.overlaps(*s, *p)))
 }
 
-/// A subnet the host itself is on, outside Kiri's bridges: an on-link route
+/// A subnet the host itself is on, outside Hangar's bridges: an on-link route
 /// or an interface's address, and the interface it is on. Or one Docker
 /// will take back when it starts (`docker_saved`): not on the host now.
 #[derive(Debug, Clone, Eq)]
@@ -927,9 +927,9 @@ impl HostNet {
     }
 
     /// Lies inside `subnet` (or is it), so the host routes that part of it,
-    /// `gateway` included when it is in it, to `dev` and not to Kiri's
+    /// `gateway` included when it is in it, to `dev` and not to Hangar's
     /// bridge: the kernel picks the more specific route, and of two equal
-    /// ones the older. A host network around Kiri's leaves it working.
+    /// ones the older. A host network around Hangar's leaves it working.
     fn inside(&self, subnet: [u8; 4], prefix: u8) -> bool {
         self.mask >= mask4(prefix) && (self.net & mask4(prefix)) == u32::from_be_bytes(subnet)
     }
@@ -945,7 +945,7 @@ impl HostNet {
 
 impl Network {
     /// A subnet a host network has taken since it was chosen (#489): Docker
-    /// started while Kiri was stopped, or before this network's first
+    /// started while Hangar was stopped, or before this network's first
     /// container, and its docker0 or br-… holds it now. A subnet from the
     /// pool (the default bridge's, or one made without `--subnet`) moves to
     /// a free one: no container can have asked for an address on it, and
@@ -996,8 +996,8 @@ impl Network {
 }
 
 /// The host's own networks: its on-link routes plus the subnets its
-/// interfaces have addresses on, outside Kiri's bridges. Only a Linux host
-/// shares its routing table and interfaces with Kiri.
+/// interfaces have addresses on, outside Hangar's bridges. Only a Linux host
+/// shares its routing table and interfaces with Hangar.
 #[cfg(target_os = "linux")]
 fn host_networks() -> Vec<HostNet> {
     let mut out = on_link_routes(&std::fs::read_to_string("/proc/net/route").unwrap_or_default());
@@ -1011,8 +1011,8 @@ fn host_networks() -> Vec<HostNet> {
 /// each with its saved address and never looks at what else is on the host
 /// then (moby daemon/libnetwork/drivers/bridge/bridge_store.go,
 /// populateNetworks; for docker0, daemon/daemon_unix.go, selectBIP, takes
-/// the address docker0 has). A Kiri network on one of them while Docker is
-/// stopped would break Docker's, or Kiri's, when Docker starts. Only its
+/// the address docker0 has). A Hangar network on one of them while Docker is
+/// stopped would break Docker's, or Hangar's, when Docker starts. Only its
 /// very first start picks a subnet around what the host has.
 #[cfg(target_os = "linux")]
 fn docker_saved() -> Vec<HostNet> {
@@ -1034,7 +1034,7 @@ fn docker_saved() -> Vec<HostNet> {
                     out.extend(docker_bridges(&b));
                 }
             }
-            // A store Kiri can't read (not root): Docker's default.
+            // A store Hangar can't read (not root): Docker's default.
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied => out.push(HostNet { saved: true, ..HostNet::new("docker0", [172, 17, 0, 1], mask4(16)) }),
             Err(_) => {}
         }
@@ -1124,7 +1124,7 @@ fn host_addrs() -> Vec<HostNet> {
 fn interface_networks(entries: Vec<(String, [u8; 4], [u8; 4])>) -> Vec<HostNet> {
     entries
         .into_iter()
-        .filter(|(name, a, _)| !name.starts_with("kiri") && name != "lo" && a[0] != 127)
+        .filter(|(name, a, _)| !name.starts_with("hangar") && name != "lo" && a[0] != 127)
         .map(|(name, a, m)| HostNet::new(&name, a, u32::from_be_bytes(m)))
         .collect()
 }
@@ -1139,7 +1139,7 @@ fn host_routes6() -> Vec<([u8; 16], u8)> {
         .filter_map(|l| {
             // dest prefix src srcprefix next-hop metric ref use flags iface, in hex
             let f: Vec<&str> = l.split_whitespace().collect();
-            if f.len() < 10 || f[9].starts_with("kiri") || f[9] == "lo" {
+            if f.len() < 10 || f[9].starts_with("hangar") || f[9] == "lo" {
                 return None;
             }
             let dest = u128::from_str_radix(f[0], 16).ok()?.to_be_bytes();
@@ -1169,7 +1169,7 @@ fn on_link_routes(text: &str) -> Vec<HostNet> {
         .filter_map(|l| {
             let f: Vec<&str> = l.split_whitespace().collect();
             // A blackhole or unreachable route has no interface: "*".
-            if f.len() < 8 || f[0].starts_with("kiri") || f[0] == "*" || u32::from_str_radix(f[3], 16).ok()? & RTF_GATEWAY != 0 {
+            if f.len() < 8 || f[0].starts_with("hangar") || f[0] == "*" || u32::from_str_radix(f[3], 16).ok()? & RTF_GATEWAY != 0 {
                 return None;
             }
             // Little-endian hex, as the kernel prints them.
@@ -1185,7 +1185,7 @@ mod tests {
     use super::*;
 
     fn net(ipam: Option<Ipam>) -> Network {
-        let mut n = builtin("x", "bridge", "kiri9", [10, 5, 0, 0], [10, 5, 0, 1]);
+        let mut n = builtin("x", "bridge", "hangar9", [10, 5, 0, 0], [10, 5, 0, 1]);
         n.name = "app".into();
         n.prefix = 24;
         if let Some(i) = ipam {
@@ -1365,7 +1365,7 @@ mod tests {
     }
 
     /// A bridge name of the user's own is refused: Hangar's firewall knows
-    /// its bridges by their `kiri` prefix. An empty one is Docker's unset;
+    /// its bridges by their `hangar` prefix. An empty one is Docker's unset;
     /// one kept by an older Hangar is not shown in inspect.
     #[test]
     fn a_bridge_name_of_ones_own_is_refused_not_reported() {
@@ -1530,7 +1530,7 @@ mod tests {
             ("docker0".into(), [172, 17, 0, 1], [255, 255, 0, 0]),
             ("lo".into(), [127, 0, 0, 1], [255, 0, 0, 0]),
             ("lo".into(), [10, 255, 255, 254], [255, 255, 255, 255]),
-            ("kiri0".into(), [172, 18, 0, 1], [255, 255, 0, 0]),
+            ("hangar0".into(), [172, 18, 0, 1], [255, 255, 0, 0]),
         ]);
         assert_eq!(host, [self::host("docker0", [172, 17, 0, 0], 16)]);
         assert_eq!(default_bridge_subnet(&[], &host).unwrap(), ([172, 18, 0, 0], 16));
@@ -1582,7 +1582,7 @@ mod tests {
         assert!(default_bridge_subnet(&[], &host).is_err());
     }
 
-    /// Docker started after the default bridge was chosen (while Kiri was
+    /// Docker started after the default bridge was chosen (while Hangar was
     /// stopped, or before its first container) and its docker0 holds
     /// 172.17.0.0/16 now: the default bridge moves before its first
     /// container, and stays while containers are on it (#489).
@@ -1603,7 +1603,7 @@ mod tests {
         n.settle_with("default", &[host("docker0", b.gateway, b.prefix)]).unwrap();
         assert_eq!(n.find("bridge").unwrap().subnet, b.subnet);
         // Not saved: chosen afresh at each start, as Docker's.
-        assert!(!std::fs::read_to_string(dir.join("networks.json")).unwrap_or_default().contains("kiri0"));
+        assert!(!std::fs::read_to_string(dir.join("networks.json")).unwrap_or_default().contains("hangar0"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1669,7 +1669,7 @@ mod tests {
             *\t0000000A\t00000000\t0201\t0\t0\t0\t000000FF\t0\t0\t0\n\
             *\t000010AC\t00000000\t0001\t0\t0\t0\t0000F0FF\t0\t0\t0\n\
             eth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n\
-            kiri1\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n";
+            hangar1\t000012AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n";
         assert_eq!(on_link_routes(text), [host("tun0", [10, 8, 0, 0], 24), host("eth0", [192, 168, 1, 0], 24)]);
     }
 

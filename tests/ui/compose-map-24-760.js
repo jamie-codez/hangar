@@ -13,9 +13,9 @@ const D = { db: [], auth: ["db"], payments: ["db"], billing: ["db", "payments"],
   api: ["auth", "billing", "cache", "cart", "catalog", "checkout", "db", "queue", "search"], admin: ["api"], analytics: ["cache", "db"], web: ["api"], gateway: ["admin", "api", "web"], inventory: ["db"],
   mailer: ["queue"], metrics: [], notifier: ["queue"], reports: ["cache", "db"], worker: ["queue"], scheduler: ["worker"], shipping: ["db"] };
 const names = Object.keys(D);
-kiri.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n, Names: [`/${P}-${n}-1`], Image: "x", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n, Names: [`/${P}-${n}-1`], Image: "x", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
 const svc = (name) => ({ name, image: "alpine:3.20", build: "", ports: [], volumes: [], depends: D[name], networks: ["default"], kinds: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: P, dir: "/w/p", files: ["/w/p/compose.yaml"], readable: true, updated: 1,
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: P, dir: "/w/p", files: ["/w/p/compose.yaml"], readable: true, updated: 1,
   services: names.map(svc), containers: names.map((n) => ({ service: n, id: "id-" + n, name: `${P}-${n}-1`, image: "x", state: "running", status: "Up" })) }] });
 show("compose"); cmpOpen(P);
 document.querySelector('[data-cmpz="fit"]').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

@@ -7,7 +7,7 @@
 //!   for `-p 0.0.0.0:port:cport` or `-p <WinLANIP>:port:cport` (`#218`).
 //!
 //! This module pushes the Windows host's interface IPs to the WSL daemon via
-//! `POST /kiri/win-ports` (so `-p <WinLANIP>:port:cport` binds WSL's internal
+//! `POST /hangar/win-ports` (so `-p <WinLANIP>:port:cport` binds WSL's internal
 //! `eth0` IP without leaking `127.0.0.1:port` on Windows, while bogus IPs still
 //! fail with `Address not available (os error 99)`), and maintains Windows-side
 //! UDP and non-loopback TCP forwarders to `<wsl_eth0_ip>:<port>`.
@@ -166,7 +166,7 @@ pub fn plan_forwards(
     specs.into_iter().collect()
 }
 
-/// Whether the initial bytes of an HTTP request on Kiri's pipe represent a
+/// Whether the initial bytes of an HTTP request on Hangar's pipe represent a
 /// container or engine lifecycle mutation that can create, start, stop, or
 /// update published ports.
 pub fn is_port_affecting_request(head: &[u8]) -> bool {
@@ -186,7 +186,7 @@ pub fn is_port_affecting_request(head: &[u8]) -> bool {
     }
     let path = path.split('?').next().unwrap_or(path);
     path.contains("/containers")
-        || matches!(path, "/kiri/stop" | "/kiri/sleep" | "/kiri/wake")
+        || matches!(path, "/hangar/stop" | "/hangar/sleep" | "/hangar/wake")
 }
 
 fn wake_connect_addr(bound: SocketAddr) -> SocketAddr {
@@ -708,7 +708,7 @@ mod runtime {
         }
         let (all_ips, win_v4, win_v6) = query_windows_host_ips();
         let body = json!({ "host_ips": all_ips });
-        let resp = match crate::client::request_within("POST", "/kiri/win-ports", Some(&body), true, Some(Duration::from_secs(3))) {
+        let resp = match crate::client::request_within("POST", "/hangar/win-ports", Some(&body), true, Some(Duration::from_secs(3))) {
             Ok(r) => r,
             // Do not tear down active port forwarders on a transient HTTP
             // read timeout when WSL is still running and busy.
@@ -926,15 +926,15 @@ mod tests {
 
     #[test]
     fn detects_port_affecting_http_requests() {
-        assert!(is_port_affecting_request(b"POST /v1.47/containers/create HTTP/1.1\r\nHost: kiri\r\n\r\n"));
+        assert!(is_port_affecting_request(b"POST /v1.47/containers/create HTTP/1.1\r\nHost: hangar\r\n\r\n"));
         assert!(is_port_affecting_request(b"POST /containers/abc123/start HTTP/1.1\r\n"));
         assert!(is_port_affecting_request(b"POST /containers/abc123/stop?t=10 HTTP/1.1\r\n"));
         assert!(is_port_affecting_request(b"DELETE /v1.47/containers/abc123?force=1 HTTP/1.1\r\n"));
-        assert!(is_port_affecting_request(b"POST /kiri/containers/abc123/ports HTTP/1.1\r\n"));
-        assert!(is_port_affecting_request(b"POST /kiri/stop HTTP/1.1\r\n"));
+        assert!(is_port_affecting_request(b"POST /hangar/containers/abc123/ports HTTP/1.1\r\n"));
+        assert!(is_port_affecting_request(b"POST /hangar/stop HTTP/1.1\r\n"));
         assert!(!is_port_affecting_request(b"GET /containers/json?all=1 HTTP/1.1\r\n"));
         assert!(!is_port_affecting_request(b"GET /_ping HTTP/1.1\r\n"));
-        assert!(!is_port_affecting_request(b"POST /kiri/win-ports HTTP/1.1\r\n"));
+        assert!(!is_port_affecting_request(b"POST /hangar/win-ports HTTP/1.1\r\n"));
     }
 
     #[test]

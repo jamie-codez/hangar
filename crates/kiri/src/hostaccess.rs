@@ -1,10 +1,10 @@
-//! `kiri host-access <user>`: everything the window's onboarding on a Linux
+//! `hangar host-access <user>`: everything the window's onboarding on a Linux
 //! host needs root for, in one go, so the system asks for a password once.
-//! The window runs it through pkexec (the polkit action dev.kiri.host-access,
-//! packaging/linux/dev.kiri.host-access.policy); `sudo kiri host-access $USER`
+//! The window runs it through pkexec (the polkit action dev.hangar.host-access,
+//! packaging/linux/dev.hangar.host-access.policy); `sudo hangar host-access $USER`
 //! does the same from a terminal.
 //!
-//! 1. The `kiri` group, if the package's install didn't make it.
+//! 1. The `hangar` group, if the package's install didn't make it.
 //! 2. `user` in it.
 //! 3. The engine: started (and started at boot) if it isn't running,
 //!    restarted if it is but doesn't answer.
@@ -15,7 +15,7 @@
 //! engine, after the package was upgraded), and waits for it to answer.
 //!
 //! Exit status: 0 done; 10 done, but this system keeps no access lists, so
-//! `user` must log out and back in once before Kiri lets them in.
+//! `user` must log out and back in once before Hangar lets them in.
 
 use std::io;
 use std::os::unix::net::UnixStream;
@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-const GROUP: &str = "kiri";
+const GROUP: &str = "hangar";
 const SOCKET: &str = crate::client::SERVICE_SOCKET;
 /// The exit status that says: done, but sign in again before it applies.
 pub const SIGN_IN_AGAIN: u8 = 10;
@@ -127,7 +127,7 @@ fn run_with(
     }
 }
 
-const USAGE: &str = "usage: kiri host-access [--restart] USER";
+const USAGE: &str = "usage: hangar host-access [--restart] USER";
 
 pub fn run(args: &[String]) -> io::Result<u8> {
     if args.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
@@ -146,7 +146,7 @@ pub fn run(args: &[String]) -> io::Result<u8> {
     }
     // SAFETY: geteuid has no preconditions.
     if unsafe { libc::geteuid() } != 0 {
-        return Err(io::Error::other(format!("needs root: sudo kiri host-access {}{user}", if restart { "--restart " } else { "" })));
+        return Err(io::Error::other(format!("needs root: sudo hangar host-access {}{user}", if restart { "--restart " } else { "" })));
     }
     run_with(
         user,
@@ -171,11 +171,11 @@ fn engine(restart: bool) -> io::Result<()> {
         return Ok(());
     }
     let systemctl = find_tool("systemctl").ok_or_else(|| io::Error::other("systemctl not found in system directories"))?;
-    let active = tool_cmd(&systemctl).args(["is-active", "--quiet", "kiri"]).stdin(Stdio::null()).status().is_ok_and(|s| s.success());
+    let active = tool_cmd(&systemctl).args(["is-active", "--quiet", "hangar"]).stdin(Stdio::null()).status().is_ok_and(|s| s.success());
     if active {
-        must(tool_cmd(&systemctl).args(["restart", "kiri"]), "systemctl restart kiri")?;
+        must(tool_cmd(&systemctl).args(["restart", "hangar"]), "systemctl restart hangar")?;
     } else {
-        must(tool_cmd(&systemctl).args(["enable", "--now", "kiri"]), "systemctl enable --now kiri")?;
+        must(tool_cmd(&systemctl).args(["enable", "--now", "hangar"]), "systemctl enable --now hangar")?;
     }
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
@@ -184,7 +184,7 @@ fn engine(restart: bool) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    Err(io::Error::other("Hangar's engine didn't start: journalctl -u kiri says why"))
+    Err(io::Error::other("Hangar's engine didn't start: journalctl -u hangar says why"))
 }
 
 fn answers() -> bool {
@@ -256,8 +256,8 @@ mod tests {
                 args_dump.display(),
             ),
         );
-        add_member_with("alice", "kiri", Some(&usermod_ok), None).unwrap();
-        assert_eq!(std::fs::read_to_string(&args_dump).unwrap(), "-aG\nkiri\n--\nalice\n");
+        add_member_with("alice", "hangar", Some(&usermod_ok), None).unwrap();
+        assert_eq!(std::fs::read_to_string(&args_dump).unwrap(), "-aG\nhangar\n--\nalice\n");
         let env_text = std::fs::read_to_string(&env_dump).unwrap();
         let mut saw_path = false;
         let mut saw_lc_all = false;
@@ -280,18 +280,18 @@ mod tests {
         assert!(saw_path && saw_lc_all, "missing PATH or LC_ALL in {env_text}");
 
         let usermod_locked = write_script(&dir, "usermod-locked", "#!/bin/sh\necho 'cannot lock /etc/group' >&2\nexit 10\n");
-        let gpasswd_ok = write_script(&dir, "gpasswd-ok", "#!/bin/sh\n[ \"$1\" = '-a' ] && [ \"$2\" = 'alice' ] && [ \"$3\" = 'kiri' ]\n");
+        let gpasswd_ok = write_script(&dir, "gpasswd-ok", "#!/bin/sh\n[ \"$1\" = '-a' ] && [ \"$2\" = 'alice' ] && [ \"$3\" = 'hangar' ]\n");
         let gpasswd_fail = write_script(&dir, "gpasswd-fail", "#!/bin/sh\necho 'read-only /etc/group' >&2\nexit 1\n");
 
         // On hosts without gpasswd, usermod stderr is surfaced in the error.
-        let err = add_member_with("alice", "kiri", Some(&usermod_locked), None).unwrap_err().to_string();
+        let err = add_member_with("alice", "hangar", Some(&usermod_locked), None).unwrap_err().to_string();
         assert!(err.contains("cannot lock /etc/group"), "missing usermod stderr: {err}");
 
         // When gpasswd succeeds (e.g. directory account), add succeeds cleanly.
-        add_member_with("alice", "kiri", Some(&usermod_locked), Some(&gpasswd_ok)).unwrap();
+        add_member_with("alice", "hangar", Some(&usermod_locked), Some(&gpasswd_ok)).unwrap();
 
         // When both fail, both diagnostics are surfaced.
-        let err = add_member_with("alice", "kiri", Some(&usermod_locked), Some(&gpasswd_fail)).unwrap_err().to_string();
+        let err = add_member_with("alice", "hangar", Some(&usermod_locked), Some(&gpasswd_fail)).unwrap_err().to_string();
         assert!(err.contains("read-only /etc/group") && err.contains("cannot lock /etc/group"), "missing diagnostics: {err}");
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -305,7 +305,7 @@ mod tests {
         let mut lines = Vec::<String>::new();
         let status = run_with(
             "KCanon349",
-            "kiri",
+            "hangar",
             |_| Ok(Some("kcanon349@corp.example".into())),
             |_| Ok(vec![]),
             |_| Ok(()),
@@ -319,14 +319,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(status, 0);
-        assert_eq!(*added.lock().unwrap(), vec![("kcanon349@corp.example".into(), "kiri".into())]);
-        assert_eq!(lines, vec!["KCanon349 is in the kiri group", "KCanon349 can use Hangar now"]);
+        assert_eq!(*added.lock().unwrap(), vec![("kcanon349@corp.example".into(), "hangar".into())]);
+        assert_eq!(lines, vec!["KCanon349 is in the hangar group", "KCanon349 can use Hangar now"]);
 
         for (err_no, expected_substr) in [(libc::EOPNOTSUPP, "keeps no access lists"), (libc::ENOSPC, "too many members")] {
             let mut out = Vec::<String>::new();
             let code = run_with(
                 "KCanon349",
-                "kiri",
+                "hangar",
                 |_| Ok(Some("kcanon349@corp.example".into())),
                 |_| Ok(vec!["kcanon349@corp.example".into()]),
                 |_| Ok(()),
@@ -345,7 +345,7 @@ mod tests {
 
         let err = run_with(
             "KCanon349",
-            "kiri",
+            "hangar",
             |_| Ok(Some("kcanon349@corp.example".into())),
             |_| Ok(vec!["kcanon349@corp.example".into()]),
             |_| Ok(()),

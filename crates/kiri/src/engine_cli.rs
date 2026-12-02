@@ -1,9 +1,9 @@
-//! `kiri engine start | stop | restart | status [--json]`: start, stop, restart
-//! and inspect Kiri's engine from the terminal (#983).
+//! `hangar engine start | stop | restart | status [--json]`: start, stop, restart
+//! and inspect Hangar's engine from the terminal (#983).
 //!
-//! `status` uses background requests (`X-Kiri-Background: 1`, and on Windows
-//! checks `%LOCALAPPDATA%\Kiri\stopped` and `wsl --list --running --quiet`
-//! before querying WSL without `kiri-start`), so inspecting engine status never
+//! `status` uses background requests (`X-Hangar-Background: 1`, and on Windows
+//! checks `%LOCALAPPDATA%\Hangar\stopped` and `wsl --list --running --quiet`
+//! before querying WSL without `hangar-start`), so inspecting engine status never
 //! wakes a sleeping VM or boots a stopped WSL distro. Exits 0 when the engine
 //! is `running` or `asleep`, and exits 1 when `stopped` or `not_running`.
 
@@ -15,10 +15,10 @@ use serde_json::Value;
 use crate::client;
 
 pub const USAGE: &str = "\
-usage: kiri engine start              start Hangar's engine (waking the VM and held containers)
-       kiri engine stop               stop containers and Hangar's engine until `kiri engine start`
-       kiri engine restart            restart Hangar's engine (applying updated VM settings)
-       kiri engine status [--json]    inspect engine state without waking a sleeping VM (exit 1 when stopped or not running)";
+usage: hangar engine start              start Hangar's engine (waking the VM and held containers)
+       hangar engine stop               stop containers and Hangar's engine until `hangar engine start`
+       hangar engine restart            restart Hangar's engine (applying updated VM settings)
+       hangar engine status [--json]    inspect engine state without waking a sleeping VM (exit 1 when stopped or not running)";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Action {
@@ -156,8 +156,8 @@ impl StatusReport {
         let mut head = format!("Hangar engine: {}", self.state.label());
         match self.state {
             EngineState::Asleep => head.push_str(" (VM idle; wakes on next request)"),
-            EngineState::Stopped => head.push_str(" (run `kiri engine start` to start)"),
-            EngineState::NotRunning => head.push_str(" (run `kiri engine start` or open Hangar)"),
+            EngineState::Stopped => head.push_str(" (run `hangar engine start` to start)"),
+            EngineState::NotRunning => head.push_str(" (run `hangar engine start` or open Hangar)"),
             EngineState::Running => {}
         }
         let mut lines = vec![head];
@@ -232,7 +232,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     }
 }
 
-/// `kiri start`: keeps the existing `"Hangar is started"` message for compatibility.
+/// `hangar start`: keeps the existing `"Hangar is started"` message for compatibility.
 #[cfg(unix)]
 pub fn start_legacy() -> io::Result<()> {
     start_silent()?;
@@ -246,7 +246,7 @@ pub fn start_legacy() -> io::Result<()> {
 fn start_not_running_message() -> &'static str {
     #[cfg(target_os = "macos")]
     {
-        "Hangar's engine isn't running. Open Hangar, or start it with `kiri daemon`"
+        "Hangar's engine isn't running. Open Hangar, or start it with `hangar daemon`"
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -264,14 +264,14 @@ fn start_silent() -> io::Result<()> {
         crate::update::start_engine()?;
     }
     client::check_alive_with(start_not_running_message())?;
-    let r = client::request("POST", "/kiri/wake", None)?;
+    let r = client::request("POST", "/hangar/wake", None)?;
     if !r.ok() && r.status != 404 {
         return Err(io::Error::other(r.error()));
     }
     Ok(())
 }
 
-/// Stops containers and Kiri's engine. Returns `Ok(true)` when a running/active
+/// Stops containers and Hangar's engine. Returns `Ok(true)` when a running/active
 /// engine was stopped, or `Ok(false)` when it was already stopped/not running.
 #[cfg(unix)]
 fn stop_silent() -> io::Result<bool> {
@@ -292,9 +292,9 @@ fn stop_silent() -> io::Result<bool> {
         .ok()
         .and_then(|v| v["KiriStopped"].as_bool())
         .unwrap_or(false);
-    let mut r = client::request("POST", "/kiri/stop", None)?;
+    let mut r = client::request("POST", "/hangar/stop", None)?;
     if r.status == 404 {
-        r = client::request("POST", "/kiri/sleep", None)?;
+        r = client::request("POST", "/hangar/sleep", None)?;
     }
     if !r.ok() {
         return Err(io::Error::other(r.error()));
@@ -309,11 +309,11 @@ fn restart_silent() -> io::Result<()> {
         return start_silent();
     }
     client::check_alive_with(start_not_running_message())?;
-    let sleep = client::request("POST", "/kiri/sleep", None)?;
+    let sleep = client::request("POST", "/hangar/sleep", None)?;
     if !sleep.ok() && sleep.status != 404 {
         return Err(io::Error::other(sleep.error()));
     }
-    let wake = client::request("POST", "/kiri/wake", None)?;
+    let wake = client::request("POST", "/hangar/wake", None)?;
     if !wake.ok() && wake.status != 404 {
         return Err(io::Error::other(wake.error()));
     }
@@ -384,7 +384,7 @@ fn parse_wsl_list(out: &[u8]) -> Vec<String> {
 }
 
 /// Checks whether a Windows named pipe server exists without opening a client
-/// handle (opening `\\.\pipe\kiri` while not stopped would spawn `wsl.exe`).
+/// handle (opening `\\.\pipe\hangar` while not stopped would spawn `wsl.exe`).
 #[cfg(windows)]
 fn pipe_server_listening(pipe_name: &str) -> bool {
     use std::os::windows::ffi::OsStrExt;
@@ -462,10 +462,10 @@ fn stop_silent() -> io::Result<bool> {
             "-e",
             "sh",
             "-c",
-            "export HOME=/var/lib/kiri-daemon; /usr/local/bin/kiri engine stop >/dev/null 2>&1 || true",
+            "export HOME=/var/lib/hangar-daemon; /usr/local/bin/hangar engine stop >/dev/null 2>&1 || true",
         ])
         .status();
-    if distro == "kiri" {
+    if distro == "hangar" {
         let _ = std::process::Command::new(wsl_exe()).args(["--terminate", &distro]).status();
     }
     Ok(!was_marked_stopped)
@@ -518,7 +518,7 @@ fn collect_status() -> io::Result<StatusReport> {
             "-e",
             "sh",
             "-c",
-            "export HOME=/var/lib/kiri-daemon; exec /usr/local/bin/kiri engine status --json",
+            "export HOME=/var/lib/hangar-daemon; exec /usr/local/bin/hangar engine status --json",
         ])
         .output()
         .map_err(|e| io::Error::other(format!("could not run wsl.exe ({e})")))?;
@@ -589,7 +589,7 @@ mod tests {
 
         // 1. Running (awake VM).
         let running = StatusReport::from_daemon(
-            "/Users/test/.kiri/run/docker.sock",
+            "/Users/test/.hangar/run/docker.sock",
             &json!({
                 "KiriStopped": false,
                 "KiriVmAwake": true,
@@ -617,7 +617,7 @@ mod tests {
 
         // 2. Asleep (daemon up, VM idle-sleeping): healthy (exit 0).
         let asleep = StatusReport::from_daemon(
-            "/Users/test/.kiri/run/docker.sock",
+            "/Users/test/.hangar/run/docker.sock",
             &json!({
                 "KiriStopped": false,
                 "KiriVmAwake": false,
@@ -636,7 +636,7 @@ mod tests {
 
         // 3. Explicitly stopped: unhealthy (exit 1).
         let stopped = StatusReport::from_daemon(
-            "/Users/test/.kiri/run/docker.sock",
+            "/Users/test/.hangar/run/docker.sock",
             &json!({
                 "KiriStopped": true,
                 "KiriVmAwake": false,
@@ -653,7 +653,7 @@ mod tests {
         assert_eq!(j["awake"], false);
 
         // 4. Not running: unhealthy (exit 1).
-        let down = StatusReport::not_running("/run/kiri/docker.sock");
+        let down = StatusReport::not_running("/run/hangar/docker.sock");
         assert_eq!(down.state, EngineState::NotRunning);
         assert!(!down.state.is_healthy());
         let j_down: Value = serde_json::to_value(&down).unwrap();
@@ -662,12 +662,12 @@ mod tests {
 
     #[test]
     fn parses_utf16_and_utf8_wsl_running_lists() {
-        let utf16: Vec<u8> = "\u{feff}Ubuntu\r\nkiri\r\n"
+        let utf16: Vec<u8> = "\u{feff}Ubuntu\r\nhangar\r\n"
             .encode_utf16()
             .flat_map(u16::to_le_bytes)
             .collect();
-        assert_eq!(parse_wsl_list(&utf16), vec!["Ubuntu", "kiri"]);
-        assert_eq!(parse_wsl_list(b"Debian\nkiri\n"), vec!["Debian", "kiri"]);
+        assert_eq!(parse_wsl_list(&utf16), vec!["Ubuntu", "hangar"]);
+        assert_eq!(parse_wsl_list(b"Debian\nhangar\n"), vec!["Debian", "hangar"]);
     }
 
     #[cfg(unix)]
@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(offline_stopped.state, EngineState::Stopped);
         assert!(offline_stopped.stopped);
 
-        // Live mock socket: every request (`/_ping`, `/info`, `/version`) must carry `X-Kiri-Background: 1`.
+        // Live mock socket: every request (`/_ping`, `/info`, `/version`) must carry `X-Hangar-Background: 1`.
         let sock = dir.join("docker.sock");
         let listener = UnixListener::bind(&sock).unwrap();
         let handle = std::thread::spawn(move || {
@@ -704,7 +704,7 @@ mod tests {
                 }
                 let text = String::from_utf8_lossy(&req);
                 assert!(text.starts_with(&format!("GET {expected} HTTP/1.1\r\n")), "unexpected request: {text}");
-                assert!(text.to_ascii_lowercase().contains("\r\nx-kiri-background: 1\r\n"), "missing background header: {text}");
+                assert!(text.to_ascii_lowercase().contains("\r\nx-hangar-background: 1\r\n"), "missing background header: {text}");
                 let body = match expected {
                     "/_ping" => "OK".to_owned(),
                     "/info" => json!({"KiriStopped": false, "KiriVmAwake": false, "KiriVersion": "0.2.3", "NCPU": 6, "KiriMemoryCeiling": 12_884_901_888u64, "ContainersRunning": 0, "ContainersStopped": 1}).to_string(),

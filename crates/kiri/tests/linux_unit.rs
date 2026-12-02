@@ -26,7 +26,7 @@ fn service(rel: &str) -> Vec<(String, String)> {
 
 #[test]
 fn the_units_give_containers_dockers_limits() {
-    for unit in ["contrib/linux/kiri.service", "packaging/linux/kiri.service"] {
+    for unit in ["contrib/linux/hangar.service", "packaging/linux/hangar.service"] {
         let s = service(unit);
         let get = |k: &str| s.iter().rev().find(|(key, _)| key == k).map(|(_, v)| v.as_str());
         for (k, want) in [("LimitNPROC", "infinity"), ("LimitCORE", "infinity"), ("TasksMax", "infinity"), ("Delegate", "yes")] {

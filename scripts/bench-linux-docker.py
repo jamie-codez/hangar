@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Head-to-head Linux benchmark: Kiri Engine vs Docker Engine (`dockerd`).
+"""Head-to-head Linux benchmark: Hangar Engine vs Docker Engine (`dockerd`).
 
 Measures real-world container lifecycle and developer-workflow workloads on the
 same Linux machine (alternating iterations so scheduler noise affects both
@@ -229,12 +229,12 @@ def http_burst_ms(port, count=250):
 
 def run_benchmark(args):
     docker = Client("docker", args.docker_sock)
-    kiri = Client("kiri", args.kiri_sock)
-    engines = [("docker", docker), ("kiri", kiri)]
+    hangar = Client("hangar", args.kiri_sock)
+    engines = [("docker", docker), ("hangar", hangar)]
 
     d_ver = json.loads(docker.call("GET", "/version"))
-    if "kiri" in json.dumps(d_ver).lower():
-        raise RuntimeError(f"--docker-sock ({args.docker_sock}) answered as Kiri ({d_ver.get('Platform')}); start dockerd first")
+    if "hangar" in json.dumps(d_ver).lower():
+        raise RuntimeError(f"--docker-sock ({args.docker_sock}) answered as Hangar ({d_ver.get('Platform')}); start dockerd first")
 
     for _, c in engines:
         c.call("GET", "/_ping")
@@ -245,23 +245,23 @@ def run_benchmark(args):
 
     time.sleep(1.0)
     docker_pids = pidof_names({"dockerd", "containerd"})
-    kiri_pids = [args.kiri_pid] if args.kiri_pid else pidof_names({"kiri", "kiri-init"})
+    kiri_pids = [args.kiri_pid] if args.kiri_pid else pidof_names({"hangar", "kiri-init"})
 
     res = {
         "kiri_version": args.version or "HEAD",
         "docker": {"rss_idle_kib": proc_tree_rss_kib(docker_pids)},
-        "kiri": {"rss_idle_kib": proc_tree_rss_kib(kiri_pids)},
+        "hangar": {"rss_idle_kib": proc_tree_rss_kib(kiri_pids)},
     }
 
     # 1. Alternating `docker run --rm alpine true`
-    ephemeral = {"docker": [], "kiri": []}
+    ephemeral = {"docker": [], "hangar": []}
     for i in range(args.ephemeral_runs):
         pair = engines if i % 2 == 0 else list(reversed(engines))
         for name, c in pair:
             t0 = time.perf_counter()
             c.run_ephemeral()
             ephemeral[name].append((time.perf_counter() - t0) * 1000.0)
-    for name in ("docker", "kiri"):
+    for name in ("docker", "hangar"):
         res[name]["ephemeral_run_ms"] = summary(ephemeral[name])
 
     # Prepare 1,000-file PHP fixture app (matching Xilonz/lando-engine-kiri)
@@ -274,8 +274,8 @@ def run_benchmark(args):
             with open(os.path.join(fixtures, f"file_{i}.php"), "w") as f:
                 f.write(f"<?php return 'fixture_data_{i}';\n")
 
-        cold = {"docker": [], "kiri": []}
-        destroy = {"docker": [], "kiri": []}
+        cold = {"docker": [], "hangar": []}
+        destroy = {"docker": [], "hangar": []}
         active = {}
 
         # 2. Cold start & teardown (alternating)
@@ -293,7 +293,7 @@ def run_benchmark(args):
                     active[name] = (cid, port)
 
         # 3. Warm restart (alternating)
-        warm = {"docker": [], "kiri": []}
+        warm = {"docker": [], "hangar": []}
         for i in range(args.app_runs):
             pair = engines if i % 2 == 0 else list(reversed(engines))
             for name, c in pair:
@@ -341,13 +341,13 @@ def run_benchmark(args):
             destroy_php_app(c, cid)
             destroy[name].append((time.perf_counter() - t1) * 1000.0)
 
-        for name in ("docker", "kiri"):
+        for name in ("docker", "hangar"):
             res[name]["app_cold_start_ms"] = summary(cold[name])
             res[name]["app_warm_restart_ms"] = summary(warm[name])
             res[name]["app_teardown_ms"] = summary(destroy[name])
 
     res["docker"]["rss_after_kib"] = proc_tree_rss_kib(pidof_names({"dockerd", "containerd"}))
-    res["kiri"]["rss_after_kib"] = proc_tree_rss_kib([args.kiri_pid] if args.kiri_pid else pidof_names({"kiri", "kiri-init"}))
+    res["hangar"]["rss_after_kib"] = proc_tree_rss_kib([args.kiri_pid] if args.kiri_pid else pidof_names({"hangar", "kiri-init"}))
     return res
 
 
@@ -360,13 +360,13 @@ def format_diff(d_val, k_val, unit="ms", decimals=2):
 
 
 def render_markdown(res):
-    d, k = res["docker"], res["kiri"]
+    d, k = res["docker"], res["hangar"]
     lines = [
-        f"## Linux Benchmark: Kiri (`{res.get('kiri_version', 'HEAD')}`) vs Docker Engine",
+        f"## Linux Benchmark: Hangar (`{res.get('kiri_version', 'HEAD')}`) vs Docker Engine",
         "",
         "Alternating head-to-head runs on the same Linux host (ephemeral `alpine:3.21` + `php:8.2-cli-alpine` app stack with 1,000 bind-mounted files and published HTTP port).",
         "",
-        "| Workload | Docker Engine | Kiri Engine | Comparison |",
+        "| Workload | Docker Engine | Hangar Engine | Comparison |",
         "| :--- | ---: | ---: | :--- |",
         f"| `docker run --rm alpine true` (median) | {d['ephemeral_run_ms']['median']:.2f} ms | {k['ephemeral_run_ms']['median']:.2f} ms | {format_diff(d['ephemeral_run_ms']['median'], k['ephemeral_run_ms']['median'])} |",
         f"| `docker run --rm alpine true` (p95) | {d['ephemeral_run_ms']['p95']:.2f} ms | {k['ephemeral_run_ms']['p95']:.2f} ms | {format_diff(d['ephemeral_run_ms']['p95'], k['ephemeral_run_ms']['p95'])} |",

@@ -206,7 +206,7 @@ pub fn terminal(name: &str) -> io::Result<()> {
         return Err(io::Error::other("not a container name"));
     }
     let docker = client::docker_cli().ok_or_else(|| io::Error::other("no docker CLI found"))?;
-    let line = format!("'{}' --context kiri exec -it {name} sh -c 'exec $(command -v bash || command -v sh)'", docker.display());
+    let line = format!("'{}' --context hangar exec -it {name} sh -c 'exec $(command -v bash || command -v sh)'", docker.display());
     // A .command file Terminal opens, rather than scripting Terminal, which
     // would make macOS ask for permission to control it. It removes itself.
     let dir = super::state_dir().ok_or_else(|| io::Error::other("HOME is not set"))?.join("run");
@@ -239,7 +239,7 @@ fn linux_terminal(file: &std::path::Path) -> io::Result<()> {
 
 /// The container's root on the Mac (the Finder view), and `path` inside it.
 /// Only plain components are allowed, so nothing outside the container is read.
-/// `host_path`, once the engine's files are really at `~/Kiri`. On the Mac
+/// `host_path`, once the engine's files are really at `~/Hangar`. On the Mac
 /// they are there only while the engine's Finder mount is: it is skipped
 /// when the folder already holds the person's own files, and those must
 /// never be listed as the container's.
@@ -338,10 +338,10 @@ pub fn reveal(name: &str, path: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     /// Against a running daemon with a running `myapp` nginx container:
-    /// `KIRI_LIVE=1 cargo test -p kiri live_container_page -- --nocapture`.
+    /// `HANGAR_LIVE=1 cargo test -p kiri live_container_page -- --nocapture`.
     #[test]
     fn live_container_page() {
-        if std::env::var_os("KIRI_LIVE").is_none() {
+        if std::env::var_os("HANGAR_LIVE").is_none() {
             return;
         }
         let mut s = crate::client::Stream::open("/containers/myapp/logs?follow=1&stdout=1&stderr=1").unwrap();

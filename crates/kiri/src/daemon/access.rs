@@ -1,13 +1,13 @@
 //! Who may use the engine's socket on a Linux host, without signing in again.
 //!
-//! The socket is 0660 root:kiri, so members of the `kiri` group may use it, as
+//! The socket is 0660 root:hangar, so members of the `hangar` group may use it, as
 //! the docker group may use dockerd's. But a group someone was just added to
 //! only applies to sessions that start after: until they log out and back in,
 //! the window and every terminal they have open are refused. So each member
 //! also gets their own entry in the socket's access list (a POSIX ACL), which
 //! applies at once, to every session they have.
 //!
-//! The daemon writes the list when it makes the socket, and `kiri host-access`
+//! The daemon writes the list when it makes the socket, and `hangar host-access`
 //! (run as root, from the window's onboarding through pkexec) writes it again
 //! after adding someone.
 //!
@@ -94,7 +94,7 @@ unsafe fn nss<T>(mut call: impl FnMut(*mut T, *mut c_char, usize, *mut *mut T) -
 }
 
 /// Trusted locations for `getent`: never searched through `PATH` because this
-/// code runs as root in the daemon and in `kiri host-access`.
+/// code runs as root in the daemon and in `hangar host-access`.
 const GETENT_PATHS: &[&str] = &["/usr/bin/getent", "/bin/getent", "/run/current-system/sw/bin/getent"];
 
 fn find_getent() -> Option<&'static Path> {
@@ -1147,7 +1147,7 @@ impl AclState {
 enum PeerSubject {
     HostUser(u32),
     /// Containerized client on `docker.container.sock` verified to belong to a
-    /// live Kiri container cgroup and holding `gid`, whose numeric `uid` had no
+    /// live Hangar container cgroup and holding `gid`, whose numeric `uid` had no
     /// host account at connect time (#127). Retains `uid` so sweeps re-verify
     /// both group GID validity (with `DIRECTORY_MISS_GRACE`) and host user
     /// absence.
@@ -1594,7 +1594,7 @@ impl Gate {
 
     /// Checks a new connection on `docker.container.sock`: admits host group
     /// members as usual, and also admits containerized clients inside a live
-    /// Kiri container cgroup holding the access group's GID whose numeric UID
+    /// Hangar container cgroup holding the access group's GID whose numeric UID
     /// has no host account (#127).
     pub fn admit_container(
         self: &Arc<Self>,
@@ -1857,7 +1857,7 @@ pub fn set(socket: &Path, uids: &[u32]) -> io::Result<()> {
 }
 
 /// Best-effort grants a single non-root `uid` (such as `SUDO_UID` when running
-/// `sudo kiri daemon`) read-write POSIX ACL access on each socket, keeping
+/// `sudo hangar daemon`) read-write POSIX ACL access on each socket, keeping
 /// owner/group rw and other `---`. Ignores filesystems without ACL support.
 pub fn grant_uid(sockets: &[&Path], uid: u32) {
     if uid == 0 || uid == u32::MAX {
@@ -1961,7 +1961,7 @@ mod tests {
 
     #[test]
     fn membership_includes_names_and_primary_group() {
-        let group = Group { name: c"kiri".to_owned(), gid: 100, members: vec![c"alice".to_owned()] };
+        let group = Group { name: c"hangar".to_owned(), gid: 100, members: vec![c"alice".to_owned()] };
         assert!(group_member(c"alice", 1, &group));
         assert!(group_member(c"bob", 100, &group));
         assert!(!group_member(c"bob", 1, &group));
@@ -2013,7 +2013,7 @@ mod tests {
     }
 
     fn gate() -> Arc<Gate> {
-        let mut g = Gate::new(&[Path::new("/nonexistent")], OsStr::new("kiri")).unwrap();
+        let mut g = Gate::new(&[Path::new("/nonexistent")], OsStr::new("hangar")).unwrap();
         Arc::get_mut(&mut g).unwrap().owner = u32::MAX;
         g
     }
@@ -2215,18 +2215,18 @@ mod tests {
 
     #[test]
     fn getent_lines_read_as_groups() {
-        let g = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"alice".to_owned(), c"bob@corp.example".to_owned()] };
-        assert_eq!(group_line(b"kiri:x:998:alice,bob@corp.example\n"), Some(g));
-        assert_eq!(group_line(b"kiri:x:998:\n"), Some(Group { name: c"kiri".to_owned(), gid: 998, members: vec![] }));
+        let g = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"alice".to_owned(), c"bob@corp.example".to_owned()] };
+        assert_eq!(group_line(b"hangar:x:998:alice,bob@corp.example\n"), Some(g));
+        assert_eq!(group_line(b"hangar:x:998:\n"), Some(Group { name: c"hangar".to_owned(), gid: 998, members: vec![] }));
         for bad in [
             &b""[..],
             b"\n",
             b":x:998:alice",
-            b"kiri:x:abc:alice",
-            b"kiri:x:+998:alice",
-            b"kiri:x:998",
-            b"kiri:x:998:alice:extra",
-            b"kiri:x:998:alice\nother:x:999:bob\n",
+            b"hangar:x:abc:alice",
+            b"hangar:x:+998:alice",
+            b"hangar:x:998",
+            b"hangar:x:998:alice:extra",
+            b"hangar:x:998:alice\nother:x:999:bob\n",
         ] {
             assert_eq!(group_line(bad), None, "{bad:?}");
         }
@@ -2325,7 +2325,7 @@ mod tests {
 
     #[test]
     fn member_and_uids_enforce_configured_group_only() {
-        let group = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"local".to_owned(), c"alice".to_owned(), c"ghost".to_owned()] };
+        let group = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"local".to_owned(), c"alice".to_owned(), c"ghost".to_owned()] };
         let accounts = |uid: u32| -> io::Result<Option<Account>> {
             Ok(match uid {
                 1001 => Some(Account { name: c"local".to_owned(), uid: 1001, gid: 1001 }),
@@ -2460,24 +2460,24 @@ mod tests {
 
     #[test]
     fn group_by_name_prefers_getent_for_nss_merge_and_override() {
-        let local = Group { name: c"kiri".to_owned(), gid: 100, members: vec![c"local".to_owned()] };
-        let merged = Group { name: c"kiri".to_owned(), gid: 100, members: vec![c"local".to_owned(), c"diralice".to_owned()] };
-        let overridden = Group { name: c"kiri".to_owned(), gid: 200, members: vec![c"sssonly".to_owned()] };
+        let local = Group { name: c"hangar".to_owned(), gid: 100, members: vec![c"local".to_owned()] };
+        let merged = Group { name: c"hangar".to_owned(), gid: 100, members: vec![c"local".to_owned(), c"diralice".to_owned()] };
+        let overridden = Group { name: c"hangar".to_owned(), gid: 200, members: vec![c"sssonly".to_owned()] };
 
         // Merged local + NSS members are preserved when getent is available.
-        let g = group_by_name_with(c"kiri", |_| Ok(Some(LookupResult::Found(merged.clone()))), |_| Ok(Some(local.clone()))).unwrap();
+        let g = group_by_name_with(c"hangar", |_| Ok(Some(LookupResult::Found(merged.clone()))), |_| Ok(Some(local.clone()))).unwrap();
         assert_eq!(g, LookupResult::Found(merged));
 
         // NSS-first GID and membership override /etc/group when getent is available.
-        let g = group_by_name_with(c"kiri", |_| Ok(Some(LookupResult::Found(overridden.clone()))), |_| Ok(Some(local.clone()))).unwrap();
+        let g = group_by_name_with(c"hangar", |_| Ok(Some(LookupResult::Found(overridden.clone()))), |_| Ok(Some(local.clone()))).unwrap();
         assert_eq!(g, LookupResult::Found(overridden));
 
         // Exit 2 from getent does not silently override NSS policy with /etc/group.
-        let g = group_by_name_with(c"kiri", |_| Ok(Some(LookupResult::UnavailableOrNotFound)), |_| Ok(Some(local.clone()))).unwrap();
+        let g = group_by_name_with(c"hangar", |_| Ok(Some(LookupResult::UnavailableOrNotFound)), |_| Ok(Some(local.clone()))).unwrap();
         assert_eq!(g, LookupResult::UnavailableOrNotFound);
 
         // Only when no getent binary exists do we fall back to static getgrnam_r.
-        let g = group_by_name_with(c"kiri", |_| Ok(None), |_| Ok(Some(local.clone()))).unwrap();
+        let g = group_by_name_with(c"hangar", |_| Ok(None), |_| Ok(Some(local.clone()))).unwrap();
         assert_eq!(g, LookupResult::Found(local));
     }
 
@@ -2581,7 +2581,7 @@ mod tests {
         );
 
         let group = Group {
-            name: c"kiri".to_owned(),
+            name: c"hangar".to_owned(),
             gid: 998,
             members: vec![c"local".to_owned(), c"dir1".to_owned(), c"dir2".to_owned(), c"dir3".to_owned(), c"dir4".to_owned(), c"dir5".to_owned(), c"ghost".to_owned()],
         };
@@ -2631,8 +2631,8 @@ mod tests {
         let mut state = AclState::default();
         let t0 = Instant::now();
         let stamp = Some(FileStamp { dev: 1, ino: 1, len: 10, mtime_sec: 1, mtime_nsec: 0 });
-        let grp_big = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"u1".to_owned(), c"u2".to_owned(), c"u3".to_owned()] };
-        let grp_small = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"u1".to_owned()] };
+        let grp_big = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"u1".to_owned(), c"u2".to_owned(), c"u3".to_owned()] };
+        let grp_small = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"u1".to_owned()] };
 
         let resolve_calls = AtomicU64::new(0);
         let writes: Mutex<Vec<Vec<u32>>> = Mutex::default();
@@ -2745,7 +2745,7 @@ mod tests {
         let t0 = Instant::now();
         let stamp1 = Some(FileStamp { dev: 1, ino: 1, len: 100, mtime_sec: 10, mtime_nsec: 0 });
         let stamp2 = Some(FileStamp { dev: 1, ino: 1, len: 110, mtime_sec: 11, mtime_nsec: 0 });
-        let grp = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"local".to_owned()] };
+        let grp = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"local".to_owned()] };
         let group_fetches = AtomicU64::new(0);
 
         // Initial tick initializes local-only group state.
@@ -2845,7 +2845,7 @@ mod tests {
         let (a, _b) = UnixStream::pair().unwrap();
         let _seat = g_dir.admit_with(&a, |_| Ok(true)).unwrap();
         let mut dir_state = AclState::default();
-        let dir_grp = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"alice".to_owned()] };
+        let dir_grp = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"alice".to_owned()] };
         let dir_resolves = AtomicU64::new(0);
         for step in 0..=3u32 {
             g_dir.tick_with(
@@ -2870,7 +2870,7 @@ mod tests {
         let mut state = AclState::default();
         let t0 = Instant::now();
         let stamp = Some(FileStamp { dev: 1, ino: 1, len: 100, mtime_sec: 1, mtime_nsec: 0 });
-        let grp = Group { name: c"kiri".to_owned(), gid: 998, members: vec![c"local".to_owned(), c"alice".to_owned()] };
+        let grp = Group { name: c"hangar".to_owned(), gid: 998, members: vec![c"local".to_owned(), c"alice".to_owned()] };
         let writes: Mutex<Vec<Vec<u32>>> = Mutex::default();
 
         // 1. Boot before sssd: alice is unresolved (exit 2); local uid is written, state does not freeze.
@@ -3190,7 +3190,7 @@ mod tests {
         let mut t = Instant::now();
         let stamp = Some(FileStamp { dev: 1, ino: 1, len: 100, mtime_sec: 1, mtime_nsec: 0 });
         let grp = Group {
-            name: c"kiri".to_owned(),
+            name: c"hangar".to_owned(),
             gid: 998,
             members: vec![c"local".to_owned(), c"alice".to_owned(), c"bob".to_owned(), c"stale".to_owned()],
         };

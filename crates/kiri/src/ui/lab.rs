@@ -1,4 +1,4 @@
-//! The page's virtual networks and devices (`kiri network`'s functions, from
+//! The page's virtual networks and devices (`hangar network`'s functions, from
 //! the window): an action runs, then the lists are sent again, so the page
 //! shows the result. A failure goes as a notice the page can say.
 

@@ -1,5 +1,5 @@
 //! The window talks to the daemon the way the docker CLI does: HTTP over
-//! `\\.\pipe\kiri`, which kiri-win itself serves and carries into WSL. As
+//! `\\.\pipe\hangar`, which kiri-win itself serves and carries into WSL. As
 //! crates/kiri/src/client.rs over the unix socket: one short connection
 //! per request, and long-lived ones for `/events`, logs and stats.
 
@@ -77,12 +77,12 @@ pub fn set_pipe(name: &str) {
 
 /// The pipe the daemon is served on.
 pub fn pipe() -> String {
-    PIPE.get().cloned().unwrap_or_else(|| r"\\.\pipe\kiri".to_owned())
+    PIPE.get().cloned().unwrap_or_else(|| r"\\.\pipe\hangar".to_owned())
 }
 
 #[cfg(windows)]
 fn connect() -> io::Result<Arc<Pipe>> {
-    Pipe::open(PIPE.get().map_or(r"\\.\pipe\kiri", String::as_str)).map(Arc::new)
+    Pipe::open(PIPE.get().map_or(r"\\.\pipe\hangar", String::as_str)).map(Arc::new)
 }
 
 /// A connection as a byte stream. With `timeout`, a read that gets nothing
@@ -218,7 +218,7 @@ pub fn request(method: &str, path: &str, body: Option<&Value>) -> io::Result<Res
 /// The header that marks a request as the window's own (`background`):
 /// refreshing a list never counts as use of the engine.
 fn background_header(background: bool) -> &'static str {
-    if background { "X-Kiri-Background: 1\r\n" } else { "" }
+    if background { "X-Hangar-Background: 1\r\n" } else { "" }
 }
 
 /// One request, marked as the window's own when `background`.
@@ -244,7 +244,7 @@ pub fn request_within(method: &str, path: &str, body: Option<&Value>, background
     let payload = body.map(Value::to_string).unwrap_or_default();
     write!(
         s,
-        "{method} {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
+        "{method} {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{payload}",
         background_header(background),
         payload.len()
     )?;
@@ -273,7 +273,7 @@ fn answer(s: impl Read) -> io::Result<Response> {
 }
 
 /// A POST whose body `write` streams, chunked, so its length need not be
-/// known first: `kiri import`'s copy of a container's writable layer, as
+/// known first: `hangar import`'s copy of a container's writable layer, as
 /// crates/kiri/src/client.rs sends it. A body `write` gives up on is never
 /// ended, so the daemon sees it cut short, not as a whole one; if the daemon
 /// stopped reading first (it refused the request), its answer is returned,
@@ -282,7 +282,7 @@ pub fn post_stream(path: &str, content_type: &str, write: impl FnOnce(&mut dyn W
     line_safe(path)?;
     line_safe(content_type)?;
     let mut s = open_conn(None)?;
-    write!(s, "POST {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\nContent-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n")?;
+    write!(s, "POST {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\nContent-Type: {content_type}\r\nTransfer-Encoding: chunked\r\n\r\n")?;
     match stream_body(&mut s, write) {
         Ok(()) => answer(s),
         Err(e) if matches!(e.kind(), io::ErrorKind::BrokenPipe | io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionAborted) => match answer(s) {
@@ -322,8 +322,8 @@ impl<W: Write> Write for Chunked<W> {
     }
 }
 
-/// Kiri's own version from a `/version` answer: `KiriVersion`, or `Version`
-/// from an engine older than that field (it reported Kiri's version there;
+/// Hangar's own version from a `/version` answer: `KiriVersion`, or `Version`
+/// from an engine older than that field (it reported Hangar's version there;
 /// it is now the Docker Engine version clients gate on).
 pub fn kiri_version(version: &Value) -> Option<&str> {
     version["KiriVersion"].as_str().or_else(|| version["Version"].as_str())
@@ -357,7 +357,7 @@ pub fn get_background(path: &str) -> io::Result<Value> {
     Ok(r.json())
 }
 
-/// The docker CLI Kiri ships, as the Mac's `docker_cli` (for builds.rs).
+/// The docker CLI Hangar ships, as the Mac's `docker_cli` (for builds.rs).
 #[cfg(windows)]
 pub fn docker_cli() -> Option<String> {
     Some(crate::detail::docker_cli())
@@ -390,7 +390,7 @@ pub fn post_lines_closable(path: &str, auth: Option<&str>, opened: impl FnOnce(C
     let pipe = connect()?;
     opened(Closer(pipe.clone()));
     let mut s = Conn::Pipe(pipe, None);
-    write!(s, "POST {path} HTTP/1.1\r\nHost: kiri\r\nConnection: close\r\n{auth}Content-Type: application/json\r\nContent-Length: 0\r\n\r\n")?;
+    write!(s, "POST {path} HTTP/1.1\r\nHost: hangar\r\nConnection: close\r\n{auth}Content-Type: application/json\r\nContent-Length: 0\r\n\r\n")?;
     let mut r = BufReader::new(s);
     let (status, len, chunked) = head(&mut r)?;
     let mut pending = Vec::new();
@@ -427,17 +427,17 @@ pub fn alive() -> bool {
 }
 
 /// Probes the engine pipe for CLI-shared callers (`import.rs`), surfacing the
-/// pipe's refusal message when Kiri is stopped or setup is unfinished.
+/// pipe's refusal message when Hangar is stopped or setup is unfinished.
 #[allow(dead_code)]
 pub fn check_alive() -> io::Result<()> {
     match request_within("GET", "/_ping", None, true, Some(PING_WAIT)) {
         Ok(r) if r.ok() => Ok(()),
         Ok(r) => {
             let err = r.error();
-            let msg = if err.trim().is_empty() { "Hangar isn't running. Open Hangar, or start it with `kiri start`" } else { err.trim() };
+            let msg = if err.trim().is_empty() { "Hangar isn't running. Open Hangar, or start it with `hangar start`" } else { err.trim() };
             Err(io::Error::new(io::ErrorKind::NotConnected, msg.to_owned()))
         }
-        Err(_) => Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar isn't running. Open Hangar, or start it with `kiri start`")),
+        Err(_) => Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar isn't running. Open Hangar, or start it with `hangar start`")),
     }
 }
 
@@ -527,7 +527,7 @@ impl Stream {
             #[cfg(test)]
             Conn::Mock(_) => None,
         };
-        write!(s, "GET {path} HTTP/1.1\r\nHost: kiri\r\n{}\r\n", background_header(background))?;
+        write!(s, "GET {path} HTTP/1.1\r\nHost: hangar\r\n{}\r\n", background_header(background))?;
         let mut reader = BufReader::new(ConnReader(s));
         let (status, _, chunked) = head(&mut reader)?;
         if status != 200 || !chunked {
@@ -620,7 +620,7 @@ pub fn exec_start(container: &str, cmd: &[&str], background: bool) -> io::Result
     let body = r#"{"Detach":false,"Tty":true}"#;
     write!(
         s,
-        "POST /exec/{id}/start HTTP/1.1\r\nHost: kiri\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        "POST /exec/{id}/start HTTP/1.1\r\nHost: hangar\r\nConnection: Upgrade\r\nUpgrade: tcp\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
         background_header(background),
         body.len()
     )?;
@@ -670,35 +670,35 @@ mod tests {
         assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "get_quick lists must mark background: {req}");
 
         let proxy_get = mock_reply(OK_JSON);
-        get_background("/kiri/proxy").unwrap();
+        get_background("/hangar/proxy").unwrap();
         let req = wire_text(&proxy_get);
-        assert!(req.starts_with("GET /kiri/proxy HTTP/1.1\r\n"), "{req}");
+        assert!(req.starts_with("GET /hangar/proxy HTTP/1.1\r\n"), "{req}");
         assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "get_background must mark background: {req}");
 
         let proxy_put = mock_reply(OK_JSON);
         let body = json!({"http": null, "https": null});
-        request_with("PUT", "/kiri/proxy/system", Some(&body), true).unwrap();
+        request_with("PUT", "/hangar/proxy/system", Some(&body), true).unwrap();
         let req = wire_text(&proxy_put);
-        assert!(req.starts_with("PUT /kiri/proxy/system HTTP/1.1\r\n"), "{req}");
+        assert!(req.starts_with("PUT /hangar/proxy/system HTTP/1.1\r\n"), "{req}");
         assert!(req.contains("\r\nX-Hangar-Background: 1\r\n"), "background proxy push must mark background: {req}");
     }
 
     #[test]
     fn a_streamed_body_is_chunked_and_ended_only_when_whole() {
         let sent = mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
-        let r = post_stream("/kiri/containers/db/upper", "application/x-tar", |w| {
+        let r = post_stream("/hangar/containers/db/upper", "application/x-tar", |w| {
             w.write_all(b"hello")?;
             w.write_all(b" world")
         })
         .unwrap();
         assert_eq!(r.status, 204);
         let req = wire_text(&sent);
-        assert!(req.starts_with("POST /kiri/containers/db/upper HTTP/1.1\r\n"), "{req}");
+        assert!(req.starts_with("POST /hangar/containers/db/upper HTTP/1.1\r\n"), "{req}");
         assert!(req.contains("\r\nTransfer-Encoding: chunked\r\n") && req.contains("\r\nContent-Type: application/x-tar\r\n"), "{req}");
         assert!(req.ends_with("\r\n\r\nb\r\nhello world\r\n0\r\n\r\n"), "{req}");
 
         let cut = mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
-        let e = post_stream("/kiri/containers/db/upper", "application/x-tar", |w| {
+        let e = post_stream("/hangar/containers/db/upper", "application/x-tar", |w| {
             w.write_all(b"part")?;
             Err(io::Error::other("the source failed"))
         })
@@ -784,23 +784,23 @@ mod tests {
         get("/info").unwrap();
         let req = wire_text(&fg_get);
         assert!(req.starts_with("GET /info HTTP/1.1\r\n"), "{req}");
-        assert!(!req.contains("X-Kiri-Background"), "foreground get must not mark background: {req}");
+        assert!(!req.contains("X-Hangar-Background"), "foreground get must not mark background: {req}");
 
         let wake = mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
-        request("POST", "/kiri/wake", None).unwrap();
+        request("POST", "/hangar/wake", None).unwrap();
         let req = wire_text(&wake);
-        assert!(req.starts_with("POST /kiri/wake HTTP/1.1\r\n"), "{req}");
-        assert!(!req.contains("X-Kiri-Background"), "POST /kiri/wake must not mark background: {req}");
+        assert!(req.starts_with("POST /hangar/wake HTTP/1.1\r\n"), "{req}");
+        assert!(!req.contains("X-Hangar-Background"), "POST /hangar/wake must not mark background: {req}");
 
         let start = mock_reply(b"HTTP/1.1 204 No Content\r\n\r\n");
         request("POST", "/containers/c1/start", None).unwrap();
         let req = wire_text(&start);
-        assert!(!req.contains("X-Kiri-Background"), "foreground POST must not mark background: {req}");
+        assert!(!req.contains("X-Hangar-Background"), "foreground POST must not mark background: {req}");
 
         let logs = mock_reply(OK_CHUNKED);
         let _ = Stream::open("/containers/c1/logs?follow=1").unwrap();
         let req = wire_text(&logs);
         assert!(req.starts_with("GET /containers/c1/logs?follow=1 HTTP/1.1\r\n"), "{req}");
-        assert!(!req.contains("X-Kiri-Background"), "foreground Stream::open must not mark background: {req}");
+        assert!(!req.contains("X-Hangar-Background"), "foreground Stream::open must not mark background: {req}");
     }
 }

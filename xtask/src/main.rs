@@ -1,34 +1,34 @@
-//! Build tasks for Kiri. Run with `cargo xtask <task>`.
+//! Build tasks for Hangar. Run with `cargo xtask <task>`.
 //!
 //!   guest    build kiri-init for the guest and pack guest/out/initramfs.cpio
 //!   kernel   build the guest kernel into guest/out/Image (needs a Docker engine)
 //!   disk     make the empty data disk template guest/out/data.img (needs a Docker engine)
-//!   host     build the `kiri` binary and sign it with the virtualization entitlement
+//!   host     build the `hangar` binary and sign it with the virtualization entitlement
 //!   app      host + target/Hangar.app: the guest, the icon and a bundled docker CLI,
 //!            Compose and buildx
-//!   app-dev  app + target/dev/Hangar Dev.app: the same app as a second Kiri, with
+//!   app-dev  app + target/dev/Hangar Dev.app: the same app as a second Hangar, with
 //!            its own engine, containers and settings (crates/kiri/src/flavor.rs)
 //!            and a DEV band on its icon; never notarized. `app-dev builds`
 //!            makes Hangar Builds.app instead: one more, for one feature
-//!   release  app + target/Kiri-<version>-arm64.tar.gz and its update feed
+//!   release  app + target/Hangar-<version>-arm64.tar.gz and its update feed
 //!            (latest-mac-arm64.json)
-//!   linux    `kiri` and `kiri-init` for a Linux host, in target/linux/release
-//!            (built in a Linux container: needs a Docker engine, Kiri works)
+//!   linux    `hangar` and `kiri-init` for a Linux host, in target/linux/release
+//!            (built in a Linux container: needs a Docker engine, Hangar works)
 //!   windows  target/kiri-windows-x86_64: the x86-64 Linux engine for WSL2,
-//!            kiri-win.exe, the docker CLI, Compose and buildx, and the
-//!            scripts (contrib/windows: kiri.ps1, setup-tools.ps1, kiri-admin.ps1)
-//!   windows-dev  the same bundle with a debug kiri-win.exe for development
-//!   msi      windows + target/Kiri-<version>-x86_64.msi, the per-user installer
-//!            (installer/windows/kiri.wxs; needs the wix dotnet tool)
+//!            hangar-win.exe, the docker CLI, Compose and buildx, and the
+//!            scripts (contrib/windows: hangar.ps1, setup-tools.ps1, hangar-admin.ps1)
+//!   windows-dev  the same bundle with a debug hangar-win.exe for development
+//!   msi      windows + target/Hangar-<version>-x86_64.msi, the per-user installer
+//!            (installer/windows/hangar.wxs; needs the wix dotnet tool)
 //!   msi-pack the MSI from the bundle already in target/kiri-windows-x86_64
 //!            The four Windows tasks take `--arch arm64` for Windows on Arm:
-//!            target/kiri-windows-aarch64 and Kiri-<version>-arm64.msi
+//!            target/kiri-windows-aarch64 and Hangar-<version>-arm64.msi
 //!   docker-win-arm64  only the arm64 docker.exe, built from docker/cli's
 //!            source (Docker publishes none), checked against its pin
 //!   all      guest + host
 //!
 //! `--arch x86_64` (or `intel`) makes guest, kernel, host, app, app-lite,
-//! dmg, release and pack build Kiri for Intel Macs instead: an x86-64 guest
+//! dmg, release and pack build Hangar for Intel Macs instead: an x86-64 guest
 //! in guest/out/x86_64, the host binary for x86_64-apple-darwin, and
 //! target/intel/Hangar.app with Intel builds of the docker CLI, Compose and
 //! buildx; its DMG, tarball and feed carry `-x86_64` in their names
@@ -65,7 +65,7 @@ impl Profile {
     }
 }
 
-/// Which Mac a build is for. Kiri ships one app per architecture rather
+/// Which Mac a build is for. Hangar ships one app per architecture rather
 /// than a universal one: the bundled docker CLI, Compose and buildx are most
 /// of the download, and a universal app would carry both builds of each.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -119,7 +119,7 @@ impl Arch {
     /// were), target/<triple>/<profile> when cross-built.
     fn host_bin(self, root: &Path, profile: Profile) -> PathBuf {
         let p = profile.dir();
-        if self.native() { root.join("target").join(p).join("kiri") } else { root.join("target").join(self.host_target()).join(p).join("kiri") }
+        if self.native() { root.join("target").join(p).join("hangar") } else { root.join("target").join(self.host_target()).join(p).join("hangar") }
     }
 
     fn native(self) -> bool {
@@ -176,7 +176,7 @@ fn main() -> ExitCode {
         "docker-win-arm64" => docker_cli_arm64(&root.join("target/cli-cache")).map(|p| println!("{}", p.display())),
         "app" => app(&root, arch, false, Profile::Release).map(drop),
         "app-lite" => app(&root, arch, true, Profile::Release).map(drop),
-        // `app-dev builds`: Hangar Builds.app, a Kiri Dev of its own for one feature.
+        // `app-dev builds`: Hangar Builds.app, a Hangar Dev of its own for one feature.
         "app-dev" => match std::env::args().nth(2) {
             Some(f) if f.is_empty() || !f.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) || f == "dev" => {
                 eprintln!("a feature name is lower-case letters and digits, not `dev`");
@@ -284,7 +284,7 @@ fn disk(root: &Path) -> io::Result<()> {
         "-c",
         "set -e; apt-get update -qq >/dev/null && apt-get install -y -qq e2fsprogs >/dev/null; \
          rm -f /out/data.img; truncate -s 64G /out/data.img; \
-         mkfs.ext4 -q -F -m 0 -L kiri-data -E lazy_itable_init=1,lazy_journal_init=1 /out/data.img",
+         mkfs.ext4 -q -F -m 0 -L hangar-data -E lazy_itable_init=1,lazy_journal_init=1 /out/data.img",
     ]))?;
     let meta = fs::metadata(out.join("data.img"))?;
     println!("{} ({} GiB sparse)", out.join("data.img").display(), meta.len() >> 30);
@@ -336,7 +336,7 @@ fn linux_build(root: &Path, amd64: bool, profile: Profile) -> io::Result<()> {
         "-c",
         &format!("apk add -q musl-dev && cargo build --profile {} -p kiri -p kiri-init", profile.dir()),
     ]))?;
-    for b in ["kiri", "kiri-init"] {
+    for b in ["hangar", "kiri-init"] {
         let p = root.join("target").join(out).join(profile.dir()).join(b);
         println!("{} ({} KiB)", p.display(), fs::metadata(&p)?.len() / 1024);
     }
@@ -376,7 +376,7 @@ impl WinArch {
         }
     }
 
-    /// The MSI's name, as Windows says it (Kiri-<version>-arm64.msi).
+    /// The MSI's name, as Windows says it (Hangar-<version>-arm64.msi).
     fn msi(self) -> &'static str {
         match self {
             WinArch::X64 => "x86_64",
@@ -409,13 +409,13 @@ impl WinArch {
 }
 
 /// The Windows bundle, in target/kiri-windows-x86_64 (or -aarch64): what
-/// contrib/windows/kiri.ps1 installs. On Windows the Linux half is built
+/// contrib/windows/hangar.ps1 installs. On Windows the Linux half is built
 /// with cargo in WSL (the default distro, with Rust installed); elsewhere
-/// as `linux --arch amd64` is, and kiri-win.exe needs the
+/// as `linux --arch amd64` is, and hangar-win.exe needs the
 /// x86_64-pc-windows-gnu target and MinGW.
 fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
-    // The static (musl) engine, which runs in Kiri Linux and in Ubuntu, and
-    // Kiri Linux itself (scripts/kiri-linux.sh), built in WSL: on Windows,
+    // The static (musl) engine, which runs in Hangar Linux and in Ubuntu, and
+    // Hangar Linux itself (scripts/hangar-linux.sh), built in WSL: on Windows,
     // the default distro, with Rust installed. zig cross-compiles, so
     // either architecture builds in either WSL. `windows-dev` builds the
     // engine with the fast profile; the release bundle with the release one.
@@ -431,15 +431,15 @@ fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
     let (src, out_dir) = (wsl(root)?, wsl(&linux)?);
     let profile = if debug { Profile::Fast } else { Profile::Release };
     run(Command::new("wsl.exe").args(["--", "bash", &format!("{src}/scripts/windows-engine.sh"), &src, &out_dir, arch.linux(), profile.dir()]))?;
-    run(Command::new("wsl.exe").args(["--", "sh", &format!("{src}/scripts/kiri-linux.sh"), &src, &out_dir, &format!("{out_dir}/kiri-linux.tar.gz"), arch.linux()]))?;
-    // Assemble the bundle first: the engine, Kiri Linux, the docker CLI,
+    run(Command::new("wsl.exe").args(["--", "sh", &format!("{src}/scripts/hangar-linux.sh"), &src, &out_dir, &format!("{out_dir}/hangar-linux.tar.gz"), arch.linux()]))?;
+    // Assemble the bundle first: the engine, Hangar Linux, the docker CLI,
     // Compose and buildx (pinned, checked, as Hangar.app bundles them) and the
     // install scripts. kiri-win is built last, with the SHA-256 of each of
     // these embedded, so setup can refuse a bundle file that was tampered
     // with in the unzipped folder.
     let out = root.join(format!("target/kiri-windows-{}", arch.linux()));
     fs::create_dir_all(out.join("bin/cli-plugins"))?;
-    for b in ["kiri", "kiri-init", "kiri-linux.tar.gz"] {
+    for b in ["hangar", "kiri-init", "hangar-linux.tar.gz"] {
         fs::copy(linux.join(b), out.join(b))?;
     }
     let cache = root.join("target/cli-cache");
@@ -469,30 +469,30 @@ fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
     }
     fs::copy(root.join("contrib/wsl/install.sh"), out.join("install.sh"))?;
     // The PowerShell scripts kiri-win runs, from their files beside it with
-    // -File: kiri.ps1 (update, uninstall), setup-tools.ps1 (setup's tools
-    // step) and kiri-admin.ps1 (the elevated steps: WSL, the DNS rule). Never
-    // script text inside kiri-win.exe, which Defender's heuristics take for
+    // -File: hangar.ps1 (update, uninstall), setup-tools.ps1 (setup's tools
+    // step) and hangar-admin.ps1 (the elevated steps: WSL, the DNS rule). Never
+    // script text inside hangar-win.exe, which Defender's heuristics take for
     // a dropper (crates/kiri-win/src/win.rs).
-    for s in ["kiri.ps1", "setup-tools.ps1", "kiri-admin.ps1"] {
+    for s in ["hangar.ps1", "setup-tools.ps1", "hangar-admin.ps1"] {
         fs::copy(root.join("contrib/windows").join(s), out.join(s))?;
     }
     fs::copy(root.join("LICENSE"), out.join("LICENSE"))?;
     fs::copy(root.join("NOTICE"), out.join("NOTICE"))?;
-    // bin\kiri.exe, the `kiri` command: Share on Windows itself, docker's
-    // commands through docker.exe, the engine's own by the `kiri` in WSL
+    // bin\hangar.exe, the `hangar` command: Share on Windows itself, docker's
+    // commands through docker.exe, the engine's own by the `hangar` in WSL
     // (crates/kiri/src/wsl.rs). Built before kiri-win, so its hash goes in
     // the manifest too.
-    fs::copy(windows_exe(root, debug, arch, "kiri", None)?, out.join("bin/kiri.exe"))?;
+    fs::copy(windows_exe(root, debug, arch, "kiri", None)?, out.join("bin/hangar.exe"))?;
 
-    // `name=sha256;…` for every file setup uses or kiri-win runs, embedded in kiri-win.exe.
-    let hashed = ["kiri", "kiri-init", "kiri-linux.tar.gz", "install.sh", "kiri.ps1", "setup-tools.ps1", "kiri-admin.ps1", "bin/docker.exe", "bin/kiri.exe", "bin/cli-plugins/docker-compose.exe", "bin/cli-plugins/docker-buildx.exe"];
+    // `name=sha256;…` for every file setup uses or kiri-win runs, embedded in hangar-win.exe.
+    let hashed = ["hangar", "kiri-init", "hangar-linux.tar.gz", "install.sh", "hangar.ps1", "setup-tools.ps1", "hangar-admin.ps1", "bin/docker.exe", "bin/hangar.exe", "bin/cli-plugins/docker-compose.exe", "bin/cli-plugins/docker-buildx.exe"];
     let mut manifest = Vec::new();
     for f in hashed {
         manifest.push(format!("{f}={}", sha256(&out.join(f))?));
     }
     let manifest = manifest.join(";");
     let exe = windows_exe(root, debug, arch, "kiri-win", Some(&manifest))?;
-    fs::copy(&exe, out.join("kiri-win.exe"))?;
+    fs::copy(&exe, out.join("hangar-win.exe"))?;
     println!("{}", out.display());
     Ok(())
 }
@@ -600,22 +600,24 @@ fn dir_size(dir: &Path) -> io::Result<u64> {
     Ok(total)
 }
 
-/// target/Kiri-<version>-x86_64.msi (or -arm64.msi): the per-user Windows
-/// installer (installer/windows/kiri.wxs) around the bundle in
+/// target/Hangar-<version>-x86_64.msi (or -arm64.msi): the per-user Windows
+/// installer (installer/windows/hangar.wxs) around the bundle in
 /// target/kiri-windows-x86_64 (or -aarch64). Both share one UpgradeCode, so
-/// either replaces the other (kiri.wxs says why); each has its own feed.
+/// either replaces the other (hangar.wxs says why); each has its own feed.
 /// Needs WiX 5 (`dotnet tool install -g wix`, with the UI and Util
 /// extensions: `wix extension add -g WixToolset.UI.wixext/5.0.2`,
 /// `WixToolset.Util.wixext/5.0.2`).
-/// Builds `package` (kiri-win, or kiri for bin\kiri.exe) for Windows on
+/// Builds `package` (kiri-win, or hangar for bin\hangar.exe) for Windows on
 /// `arch` and returns its exe: natively on Windows, or the x86-64 one with
 /// MinGW elsewhere. `manifest` is the bundle's hashes, embedded in a
-/// release kiri-win.exe.
+/// release hangar-win.exe.
 fn windows_exe(root: &Path, debug: bool, arch: WinArch, package: &str, manifest: Option<&str>) -> io::Result<PathBuf> {
     let mut build = Command::new(env!("CARGO"));
-    build.current_dir(root).args(["build", "-p", package, "--bin", package]);
+    // The CLI is package kiri with the binary hangar; kiri-win is both.
+    let bin = match package { "kiri" => "hangar", "kiri-win" => "hangar-win", other => other };
+    build.current_dir(root).args(["build", "-p", package, "--bin", bin]);
     if let Some(m) = manifest.filter(|_| !debug) {
-        build.env("KIRI_BUNDLE_SHA256", m);
+        build.env("HANGAR_BUNDLE_SHA256", m);
     }
     if !debug {
         build.arg("--release");
@@ -630,22 +632,22 @@ fn windows_exe(root: &Path, debug: bool, arch: WinArch, package: &str, manifest:
             dir = dir.join(arch.msvc());
         }
     } else if arch == WinArch::Arm64 {
-        return Err(io::Error::other("the arm64 kiri-win.exe is built on Windows (or checked from here with cargo xwin)"));
+        return Err(io::Error::other("the arm64 hangar-win.exe is built on Windows (or checked from here with cargo xwin)"));
     } else {
         build.args(["--target", "x86_64-pc-windows-gnu"]);
         dir = dir.join("x86_64-pc-windows-gnu");
     }
     run(&mut build)?;
-    Ok(dir.join(if debug { "debug" } else { "release" }).join(format!("{package}.exe")))
+    Ok(dir.join(if debug { "debug" } else { "release" }).join(format!("{bin}.exe")))
 }
 
 fn msi(root: &Path, arch: WinArch) -> io::Result<()> {
     let bundle = root.join(format!("target/kiri-windows-{}", arch.linux()));
-    if !bundle.join("kiri-win.exe").is_file() {
+    if !bundle.join("hangar-win.exe").is_file() {
         return Err(io::Error::other(format!("no bundle in {}: run cargo xtask windows (or msi) first", bundle.display())));
     }
     let version = env!("CARGO_PKG_VERSION");
-    let name = format!("Kiri-{version}-{}.msi", arch.msi());
+    let name = format!("Hangar-{version}-{}.msi", arch.msi());
     let out = root.join("target").join(&name);
     // The dialog art (brand/installer/windows, committed) gets this build's
     // version stamped onto a copy in target/wix-assets, with System.Drawing
@@ -681,12 +683,12 @@ fn msi(root: &Path, arch: WinArch) -> io::Result<()> {
     if drawn {
         wix.arg("-d").arg(format!("Assets={}", assets.display()));
     }
-    run(wix.args(["-loc", "kiri.wxl", "-o"]).arg(&out).arg("kiri.wxs"))?;
+    run(wix.args(["-loc", "hangar.wxl", "-o"]).arg(&out).arg("hangar.wxs"))?;
     // The update feed entry kiri-win reads (crates/kiri-win/src/update.rs),
     // as `release` writes the Mac's.
     let size = fs::metadata(&out)?.len();
     let sum = sha256(&out)?;
-    let base = std::env::var("KIRI_RELEASE_BASE").unwrap_or_else(|_| "https://download.runkiri.com".to_owned());
+    let base = std::env::var("HANGAR_RELEASE_BASE").unwrap_or_else(|_| "https://download.runkiri.com".to_owned());
     let extra = feed_notes()?;
     let feed = format!("{{\"version\":\"{version}\",\"url\":\"{base}/{name}\",\"sha256\":\"{sum}\",\"size\":{size}{extra}}}\n");
     let feed_path = root.join("target").join(arch.feed());
@@ -717,11 +719,11 @@ fn fetch(cache: &Path, name: &str, url: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// The download cache all checkouts share: `KIRI_CLI_CACHE`, else the user's
+/// The download cache all checkouts share: `HANGAR_CLI_CACHE`, else the user's
 /// cache folder (~/Library/Caches/kiri-build/cli on a Mac,
 /// $XDG_CACHE_HOME or ~/.cache/kiri-build/cli elsewhere), else target/cli-cache.
 fn shared_cli_cache(root: &Path) -> PathBuf {
-    if let Some(dir) = std::env::var_os("KIRI_CLI_CACHE").filter(|d| !d.is_empty()) {
+    if let Some(dir) = std::env::var_os("HANGAR_CLI_CACHE").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from);
@@ -756,7 +758,7 @@ fn verify(file: &Path, want: &str) -> io::Result<()> {
 
 /// target/Hangar.app, signed with the virtualization entitlement. `lite`:
 /// target/lite/Hangar.app, without the docker CLI, Compose and buildx, which
-/// Kiri Lite downloads on first launch (src/tools.rs).
+/// Hangar Lite downloads on first launch (src/tools.rs).
 fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<PathBuf> {
     host(root, arch, profile)?;
     let version = env!("CARGO_PKG_VERSION");
@@ -772,7 +774,7 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
     if !lite {
         fs::create_dir_all(res.join("bin/cli-plugins"))?;
     }
-    fs::copy(arch.host_bin(root, profile), macos.join("kiri"))?;
+    fs::copy(arch.host_bin(root, profile), macos.join("hangar"))?;
     // In Resources, not loose in Contents: codesign refuses a file there
     // ("code object is not signed at all ... In subcomponent: Contents/LICENSE").
     fs::copy(root.join("LICENSE"), res.join("LICENSE"))?;
@@ -784,7 +786,7 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
     }
     // The disk template is 64 GiB sparse. Packed as a sparse tarball it is a
     // few hundred KB, and zips, notarization and downloads never see the
-    // 64 GiB; Kiri unpacks it on first boot.
+    // 64 GiB; Hangar unpacks it on first boot.
     run(Command::new("tar").args(["-cSzf"]).arg(res.join("guest/data.img.tgz")).arg("-C").arg(Arch::Arm64.guest_out(root)?).arg("data.img"))?;
 
     if !lite {
@@ -836,7 +838,7 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
   <key>CFBundleName</key><string>Hangar</string>
   <key>CFBundleDisplayName</key><string>Hangar</string>
   <key>CFBundleIdentifier</key><string>dev.hangar.app</string>
-  <key>CFBundleExecutable</key><string>kiri</string>
+  <key>CFBundleExecutable</key><string>hangar</string>
   <key>CFBundleIconFile</key><string>Hangar</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{plain}</string>
@@ -862,14 +864,14 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
 }
 
 /// target/dev/Hangar Dev.app, from the app just built: its own name and
-/// bundle identifier, which make the binary Kiri Dev, and the icon with a
+/// bundle identifier, which make the binary Hangar Dev, and the icon with a
 /// DEV band. Signed again without the hardened runtime or a timestamp: it
 /// is never notarized, and the timestamp asks Apple's server on every build.
 /// With a feature, `builds`: target/dev/Hangar Builds.app, `dev.hangar.app.builds`,
-/// a BUILDS band, and its own engine beside Kiri's and Kiri Dev's.
+/// a BUILDS band, and its own engine beside Hangar's and Hangar Dev's.
 fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     let (name, id, band, state) = match feature {
-        None => ("Hangar Dev".to_owned(), "dev.hangar.app.dev".to_owned(), "DEV".to_owned(), "kiri-dev".to_owned()),
+        None => ("Hangar Dev".to_owned(), "dev.hangar.app.dev".to_owned(), "DEV".to_owned(), "hangar-dev".to_owned()),
         Some(f) => (format!("Hangar {}{}", f[..1].to_ascii_uppercase(), &f[1..]), format!("dev.hangar.app.{f}"), f.to_ascii_uppercase(), format!("kiri-{f}")),
     };
     let dir = root.join("target/dev");
@@ -892,7 +894,7 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     if modified(&icns).is_none_or(|i| [&script, &source].iter().any(|p| modified(p).is_none_or(|m| m > i))) {
         let png = root.join("target/dev-icon.png");
         run(Command::new("swift").arg(&script).arg(&source).arg(&png).arg(&band))?;
-        let iconset = root.join("target/KiriDev.iconset");
+        let iconset = root.join("target/HangarDev.iconset");
         let _ = fs::remove_dir_all(&iconset);
         fs::create_dir_all(&iconset)?;
         for (size, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
@@ -907,7 +909,7 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
 
     // An executable UUID of its own (macho.rs): macOS's Local Network
     // permission follows it, and the copies of one build would share it.
-    let exe = contents.join("MacOS/kiri");
+    let exe = contents.join("MacOS/hangar");
     let mut bin = fs::read(&exe)?;
     macho::restamp_uuid(&mut bin, &id)?;
     fs::write(&exe, &bin)?;
@@ -922,10 +924,10 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     Ok(())
 }
 
-/// `KIRI_SIGN_IDENTITY`, else the keychain's Developer ID Application
+/// `HANGAR_SIGN_IDENTITY`, else the keychain's Developer ID Application
 /// identity, else ad hoc ("-"), which runs only on this Mac.
 fn signing_identity() -> String {
-    if let Ok(id) = std::env::var("KIRI_SIGN_IDENTITY") {
+    if let Ok(id) = std::env::var("HANGAR_SIGN_IDENTITY") {
         return id;
     }
     let out = Command::new("security").args(["find-identity", "-v", "-p", "codesigning"]).output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
@@ -948,20 +950,20 @@ fn sign(identity: &str, entitlements: Option<&Path>) -> Command {
     c
 }
 
-/// target/Kiri-<version>-arm64.dmg (-x86_64 for Intel): the app and an Applications shortcut, signed,
+/// target/Hangar-<version>-arm64.dmg (-x86_64 for Intel): the app and an Applications shortcut, signed,
 /// then notarized by Apple in one submission, with the ticket stapled to the
-/// DMG and the app so Gatekeeper opens both offline. `KIRI_NOTARY_PROFILE`
+/// DMG and the app so Gatekeeper opens both offline. `HANGAR_NOTARY_PROFILE`
 /// names credentials stored with `xcrun notarytool store-credentials`;
 /// unset or empty (as CI sets it when not notarizing) skips this.
 /// The drag-to-install disk image: a fixed
-/// Finder window with Kiri on the left, Applications on the right and an
+/// Finder window with Hangar on the left, Applications on the right and an
 /// arrow between them (scripts/dmg-background.swift draws it,
 /// scripts/dmg-settings.py places the icons). dmgbuild writes the window's
 /// .DS_Store directly, with no Finder or AppleScript; it is installed,
 /// pinned, in a throwaway virtualenv under target/. Signed, not notarized.
 /// Signs an app `app` built (here, or on a Mac without the Developer ID
 /// identity, such as the Intel CI Mac), and notarizes it if
-/// KIRI_NOTARY_PROFILE names a profile.
+/// HANGAR_NOTARY_PROFILE names a profile.
 fn sign_app(root: &Path, app: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<()> {
     let (macos, res) = (app.join("Contents/MacOS"), app.join("Contents/Resources"));
     // Inside out: the helper binaries first, then the app with the
@@ -975,14 +977,14 @@ fn sign_app(root: &Path, app: &Path, arch: Arch, lite: bool, profile: Profile) -
             run(sign(&identity, None).arg(res.join(f)))?;
         }
     }
-    run(sign(&identity, Some(&root.join("crates/kiri/kiri.entitlements"))).arg(macos.join("kiri")))?;
+    run(sign(&identity, Some(&root.join("crates/kiri/kiri.entitlements"))).arg(macos.join("hangar")))?;
     run(sign(&identity, Some(&root.join("crates/kiri/kiri.entitlements"))).arg(app))?;
     run(Command::new("codesign").args(["--verify", "--deep", "--strict"]).arg(app))?;
     if profile == Profile::Fast {
         return Ok(());
     }
     println!("signed: {}", if identity == "-" { "ad hoc (no Developer ID identity found)" } else { identity.as_str() });
-    if let Some(profile) = std::env::var("KIRI_NOTARY_PROFILE").ok().filter(|p| !p.is_empty()) {
+    if let Some(profile) = std::env::var("HANGAR_NOTARY_PROFILE").ok().filter(|p| !p.is_empty()) {
         notarize(root, app, &profile, arch, lite)?;
     }
     Ok(())
@@ -1001,7 +1003,7 @@ fn dmg(root: &Path, app: &Path, arch: Arch, lite: bool) -> io::Result<PathBuf> {
     let bg = root.join("target/dmg-background");
     fs::create_dir_all(&bg)?;
     run(Command::new("swift").arg(root.join("scripts/dmg-background.swift")).arg(bg.join("background")))?;
-    let dmg = root.join(format!("target/Kiri-{}{version}{}.dmg", if lite { "Lite-" } else { "" }, arch.suffix()));
+    let dmg = root.join(format!("target/Hangar-{}{version}{}.dmg", if lite { "Lite-" } else { "" }, arch.suffix()));
     let _ = fs::remove_file(&dmg);
     run(Command::new(&dmgbuild)
         .arg("-s")
@@ -1011,7 +1013,7 @@ fn dmg(root: &Path, app: &Path, arch: Arch, lite: bool) -> io::Result<PathBuf> {
         .arg("-D")
         .arg(format!("background={}", bg.join("background.png").display()))
         .arg(match (lite, arch) {
-            (false, Arch::Arm64) => "Kiri",
+            (false, Arch::Arm64) => "Hangar",
             (true, Arch::Arm64) => "Hangar Lite",
             (false, Arch::X86_64) => "Hangar for Intel",
             (true, Arch::X86_64) => "Hangar Lite for Intel",
@@ -1047,32 +1049,32 @@ fn json_escape(s: &str) -> String {
     out
 }
 
-/// What's new, for a feed (Mac's and Windows'): KIRI_RELEASE_NOTES names a
+/// What's new, for a feed (Mac's and Windows'): HANGAR_RELEASE_NOTES names a
 /// Markdown file ("## New", "- a line") shown in the window's What's new;
-/// KIRI_RELEASE_NOTES_URL a runkiri.com page. Empty when neither is set.
+/// HANGAR_RELEASE_NOTES_URL a runkiri.com page. Empty when neither is set.
 fn feed_notes() -> io::Result<String> {
     let mut extra = String::new();
-    if let Ok(path) = std::env::var("KIRI_RELEASE_NOTES") {
+    if let Ok(path) = std::env::var("HANGAR_RELEASE_NOTES") {
         extra += &format!(",\"notes\":\"{}\"", json_escape(&fs::read_to_string(&path)?));
     }
-    if let Ok(url) = std::env::var("KIRI_RELEASE_NOTES_URL") {
+    if let Ok(url) = std::env::var("HANGAR_RELEASE_NOTES_URL") {
         extra += &format!(",\"notes_url\":\"{}\"", json_escape(&url));
     }
     Ok(extra)
 }
 
-/// target/Kiri-<version>-arm64.tar.gz (sparse-aware, so the disk template
+/// target/Hangar-<version>-arm64.tar.gz (sparse-aware, so the disk template
 /// stays small) and target/latest-mac-arm64.json, the feed that Mac's app
 /// reads (crates/kiri/src/update.rs); for Intel, -x86_64 in both.
 fn release(root: &Path, app: &Path, arch: Arch) -> io::Result<()> {
     let version = env!("CARGO_PKG_VERSION");
     let suffix = arch.suffix();
-    let tarball = root.join(format!("target/Kiri-{version}{suffix}.tar.gz"));
+    let tarball = root.join(format!("target/Hangar-{version}{suffix}.tar.gz"));
     run(Command::new("tar").args(["-cSzf"]).arg(&tarball).arg("-C").arg(app.parent().unwrap_or(root)).arg("Hangar.app"))?;
     let sum = sha256(&tarball)?;
-    let base = std::env::var("KIRI_RELEASE_BASE").unwrap_or_else(|_| "https://download.runkiri.com".to_owned());
+    let base = std::env::var("HANGAR_RELEASE_BASE").unwrap_or_else(|_| "https://download.runkiri.com".to_owned());
     let extra = feed_notes()?;
-    let feed = format!("{{\"version\":\"{version}\",\"url\":\"{base}/Kiri-{version}{suffix}.tar.gz\",\"sha256\":\"{sum}\"{extra}}}\n");
+    let feed = format!("{{\"version\":\"{version}\",\"url\":\"{base}/Hangar-{version}{suffix}.tar.gz\",\"sha256\":\"{sum}\"{extra}}}\n");
     let feed_path = root.join(format!("target/latest-mac{suffix}.json"));
     fs::write(&feed_path, &feed)?;
     println!("{} ({} KiB)\n{}", tarball.display(), fs::metadata(&tarball)?.len() / 1024, feed_path.display());

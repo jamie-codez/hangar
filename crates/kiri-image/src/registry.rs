@@ -1331,7 +1331,7 @@ impl Client {
             mirror,
         };
         // Keep the registry's exact manifest and multi-arch index bytes in the
-        // blob store so Kiri's build mirror can serve digest-pinned FROM
+        // blob store so Hangar's build mirror can serve digest-pinned FROM
         // references (`FROM repo:tag@sha256:…` and `FROM repo@sha256:…`) with
         // matching SHA-256 digests (#288, #330).
         let mut save_raw = |d: &str, bytes: &[u8]| -> Result<(), Error> {
@@ -1620,7 +1620,7 @@ impl Client {
         let creds = self.credentials.as_ref();
         let mut resp = if let Some(c) = creds.filter(|c| !c.identity_token.is_empty()) {
             // An identity token is an OAuth refresh token.
-            let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", c.identity_token.as_str()), ("service", service), ("client_id", "kiri")];
+            let mut form = vec![("grant_type", "refresh_token"), ("refresh_token", c.identity_token.as_str()), ("service", service), ("client_id", "hangar")];
             if let Some(s) = scope {
                 form.push(("scope", s));
             }
@@ -2093,7 +2093,7 @@ mod tests {
         let c = Credentials::from_header(&header(&auth)).unwrap();
         assert_eq!((c.username.as_str(), c.password.as_str()), ("me", "pw"));
 
-        // Fields Kiri does not know are ignored, nulls, objects and all.
+        // Fields Hangar does not know are ignored, nulls, objects and all.
         let extra = r#"{"username":"me","password":"pw","email":null,"stackOrchestrator":null,"x":{"y":[1,null]},"n":3}"#;
         assert_eq!(Credentials::from_header(&header(extra)).unwrap().username, "me");
     }
@@ -3901,7 +3901,7 @@ mod tests {
     /// moves on to the next, and the image is the next one's.
     #[test]
     fn a_mirror_that_fails_after_the_manifest_hands_the_pull_on() {
-        for (tag, mirror) in [("blob", image_server_with(200, "amd64", None)), ("arch", image_server_with(200, "arm64", Some(b"kiri registry mirror test layer".to_vec())))] {
+        for (tag, mirror) in [("blob", image_server_with(200, "amd64", None)), ("arch", image_server_with(200, "arm64", Some(b"hangar registry mirror test layer".to_vec())))] {
             let (mirror, mirror_seen) = mirror;
             let (origin, origin_seen) = image_server(200);
             let (image, said) = pull_through(&mirror, &origin, tag);
@@ -3937,7 +3937,7 @@ mod tests {
     /// A layer longer than its manifest says is refused, not written out.
     #[test]
     fn a_layer_longer_than_the_manifest_says_is_refused() {
-        let mut long = b"kiri registry mirror test layer".to_vec();
+        let mut long = b"hangar registry mirror test layer".to_vec();
         long.extend_from_slice(&[b'x'; 4096]);
         let (origin, _) = image_server_with(200, "amd64", Some(long));
         let root = std::env::temp_dir().join(format!("kiri-long-layer-{}", std::process::id()));
@@ -3955,7 +3955,7 @@ mod tests {
     /// read had (here none, and no length header).
     #[test]
     fn a_layer_of_the_wrong_length_never_reaches_the_store() {
-        let body = "kiri registry test layer, one byte longer than declared";
+        let body = "hangar registry test layer, one byte longer than declared";
         let (host, _) = recording_server(move |_| format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{body}\r\n0\r\n\r\n", body.len()));
         let root = std::env::temp_dir().join(format!("kiri-wrong-length-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -3992,13 +3992,13 @@ mod tests {
     /// before any of its layers is fetched.
     #[test]
     fn a_mirror_for_another_platform_is_left_before_its_layers() {
-        let (mirror, mirror_seen) = image_server_with(200, "arm64", Some(b"kiri registry mirror test layer".to_vec()));
+        let (mirror, mirror_seen) = image_server_with(200, "arm64", Some(b"hangar registry mirror test layer".to_vec()));
         let (origin, _) = image_server(200);
         let (image, _) = pull_through(&mirror, &origin, "platform-first");
         assert!(image.is_ok());
         quit(&mirror);
         quit(&origin);
-        let layer = sha256_digest(b"kiri registry mirror test layer");
+        let layer = sha256_digest(b"hangar registry mirror test layer");
         let asked = mirror_seen.join().unwrap();
         assert!(!asked.iter().any(|p| p.contains(&layer)), "{asked:?}");
     }
@@ -4078,13 +4078,13 @@ mod tests {
     /// `manifest_status` answers a manifest request instead of the image
     /// when it is not 200, for a mirror that does not have it.
     fn image_server(manifest_status: u16) -> (String, std::thread::JoinHandle<Vec<String>>) {
-        image_server_with(manifest_status, "amd64", Some(b"kiri registry mirror test layer".to_vec()))
+        image_server_with(manifest_status, "amd64", Some(b"hangar registry mirror test layer".to_vec()))
     }
 
     /// [`image_server`] serving its image for `arch`, and `layer` as the
     /// layer's bytes: `None` answers 404 for it (a mirror missing a blob).
     fn image_server_with(manifest_status: u16, arch: &str, layer: Option<Vec<u8>>) -> (String, std::thread::JoinHandle<Vec<String>>) {
-        let expected: Vec<u8> = b"kiri registry mirror test layer".to_vec();
+        let expected: Vec<u8> = b"hangar registry mirror test layer".to_vec();
         let layer_digest = sha256_digest(&expected);
         let layer_bytes = layer;
         let config: Vec<u8> = format!(r#"{{"architecture":"{arch}","os":"linux","config":{{}}}}"#).into_bytes();

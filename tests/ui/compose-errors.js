@@ -8,23 +8,23 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const lastToast = () => [...document.querySelectorAll(".toast")].pop()?.textContent || "";
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, fresh: true, updated: null, services: [], containers: [] }] });
+hangar.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, fresh: true, updated: null, services: [], containers: [] }] });
 show("compose"); cmpOpen("shop");
 t("Discard with nothing to put back: said in German", () => {
-  kiri.on({ type: "composerestored", name: "shop", error: "Hangar has nothing to put back", errkey: "nothingToRestore", errargs: {} });
+  hangar.on({ type: "composerestored", name: "shop", error: "Hangar has nothing to put back", errkey: "nothingToRestore", errargs: {} });
   eq(lastToast().includes("Hangar hat nichts zum Zurücksetzen"), true, lastToast());
 });
 t("a name clash names the project and its folder, in German", () => {
-  kiri.on({ type: "composeopened", error: "A project named shop already runs from /w/other.", errkey: "nameClash", errargs: { name: "shop", dir: "/w/other" } });
+  hangar.on({ type: "composeopened", error: "A project named shop already runs from /w/other.", errkey: "nameClash", errargs: { name: "shop", dir: "/w/other" } });
   eq([lastToast().includes("Ein Projekt namens shop läuft bereits aus /w/other"), lastToast().includes("A project named")], [true, false], lastToast());
 });
 t("Docker's own words pass as they are; an unknown key or an object's own name falls back to them", () => {
-  kiri.on({ type: "composeaction", name: "shop", error: "Error response from daemon: boom" });
+  hangar.on({ type: "composeaction", name: "shop", error: "Error response from daemon: boom" });
   eq(lastToast().includes("Error response from daemon: boom"), true, lastToast());
-  kiri.on({ type: "composeaction", name: "shop", error: "plain words", errkey: "constructor" });
+  hangar.on({ type: "composeaction", name: "shop", error: "plain words", errkey: "constructor" });
   eq(lastToast().includes("plain words"), true, lastToast());
-  kiri.on({ type: "composeaction", name: "shop", error: "other words", errkey: "noSuchKey" });
+  hangar.on({ type: "composeaction", name: "shop", error: "other words", errkey: "noSuchKey" });
   eq(lastToast().includes("other words"), true, lastToast());
 });
 report(R);

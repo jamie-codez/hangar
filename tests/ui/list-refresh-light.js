@@ -13,13 +13,13 @@ const C = (id, project, service, i, state = "running") => ({ Id: id, ImageID: `s
   Status: state === "running" ? "Up 1 hour" : "Exited (0)", Created: now - i * 60, Ports: [], Labels: { "com.docker.compose.project": project, "com.docker.compose.service": service } });
 let ctrs = []; for (let p = 0; p < 12; p++) for (let s = 0; s < 6; s++) ctrs.push(C(`c${p}-${s}`, `proj${p}`, `svc${s}`, p * 6 + s));
 const imgs = Array.from({ length: 300 }, (_, i) => ({ Id: `sha256:${i}`, RepoTags: [`repo${i}:latest`], Size: 1e7 * (i % 50 + 1), Created: now - i * 3600, Containers: 0 }));
-const lists = () => kiri.on({ type: "lists", containers: ctrs, images: imgs, volumes: [{ Name: "v1", Driver: "local", Mountpoint: "/v/1" }], networks: [] });
+const lists = () => hangar.on({ type: "lists", containers: ctrs, images: imgs, volumes: [{ Name: "v1", Driver: "local", Mountpoint: "/v/1" }], networks: [] });
 const svc = (name) => ({ name, image: name + ":dev", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
-const projects = () => kiri.on({ type: "composeprojects", logos: {}, projects: Array.from({ length: 12 }, (_, p) => { const m = ctrs.filter((c) => c.Labels["com.docker.compose.project"] === `proj${p}`);
+const projects = () => hangar.on({ type: "composeprojects", logos: {}, projects: Array.from({ length: 12 }, (_, p) => { const m = ctrs.filter((c) => c.Labels["com.docker.compose.project"] === `proj${p}`);
   return { name: `proj${p}`, dir: `/w/p${p}`, files: [`/w/p${p}/compose.yaml`], readable: true, services: m.map((c) => svc(c.Labels["com.docker.compose.service"])),
     containers: m.map((c) => ({ service: c.Labels["com.docker.compose.service"], id: c.Id, name: c.Names[0].slice(1), image: c.Image, state: c.State, status: c.Status })) }; }) });
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
 lists(); projects();
 const content = $("content"), tbl = () => content.querySelector("table[data-view]");
 // What a refresh changes on screen, from a MutationObserver over the list.

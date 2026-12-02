@@ -15,14 +15,14 @@ show("settings");
 
 t("Bind-mount watcher toggle hidden on non-Windows without WSL or watchBindMounts state", () => {
   delete prefs.watchBindMounts;
-  kiri.on({ ...baseRes });
+  hangar.on({ ...baseRes });
   eq(!!document.querySelector("[data-watchbinds]"), false, "no watchbinds toggle");
 });
 
 t("Bind-mount watcher toggle renders from Windows prefs even when no other WSL distros exist", () => {
   sent.length = 0;
-  kiri.on({ type: "prefs", prefs: { watchBindMounts: false } });
-  kiri.on({ ...baseRes, wsl_distros: [] });
+  hangar.on({ type: "prefs", prefs: { watchBindMounts: false } });
+  hangar.on({ ...baseRes, wsl_distros: [] });
   const tabs = document.querySelector(".settings .tabs").getBoundingClientRect();
   const offBtn = document.querySelector('[data-watchbinds="0"]');
   const onBtn = document.querySelector('[data-watchbinds="1"]');
@@ -60,8 +60,8 @@ t("Clicking Off|On sends setpref('watchBindMounts', true/false), ignores no-ops,
   eq(document.querySelector('[data-watchbinds="0"]').getAttribute("aria-pressed"), "true", "Off pressed again");
 
   // Host round-trip prefs event reconciles toggle state alongside WSL distros.
-  kiri.on({ ...baseRes, wsl_distros: [{ name: "Ubuntu", on: true }] });
-  kiri.on({ type: "prefs", prefs: { watchBindMounts: true } });
+  hangar.on({ ...baseRes, wsl_distros: [{ name: "Ubuntu", on: true }] });
+  hangar.on({ type: "prefs", prefs: { watchBindMounts: true } });
   eq(document.querySelector('[data-watchbinds="1"]').getAttribute("aria-pressed"), "true", "reconciled On from host prefs");
   eq(document.querySelector('[data-wsldistro="Ubuntu"][data-wslon="1"]').getAttribute("aria-pressed"), "true", "distro row intact");
 });

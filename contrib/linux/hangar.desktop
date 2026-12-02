@@ -8,4 +8,4 @@ Icon=/usr/share/icons/hicolor/scalable/apps/kiri.svg
 Terminal=false
 Categories=Development;
 Keywords=docker;containers;kubernetes;
-StartupWMClass=kiri
+StartupWMClass=hangar

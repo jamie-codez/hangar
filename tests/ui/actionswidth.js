@@ -3,8 +3,8 @@
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const C = (id, name, img, proj, ports) => ({ Id: id, Names: ["/" + name], Image: img, State: "running", Status: "Up 1 hour", Created: Date.now() / 1000 - 60, Ports: ports || [], Labels: proj ? { "com.docker.compose.project": proj } : {} });
-kiri.on({ type: "lists", containers: [C("a", "hello-compose-backend-1", "hello-compose-backend", "hello-compose"), C("b", "hello-compose-frontend-1", "hello-compose-frontend", "hello-compose", [{ PublicPort: 8088, PrivatePort: 80 }]), C("c", "buildx_buildkit_builder0", "moby/buildkit:buildx-stable-1"), C("d", "web-1", "nginx:alpine", "", [{ PublicPort: 8090, PrivatePort: 80 }])], images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "hello-compose", dir: "/w/hc", files: ["/w/hc/compose.yaml"], readable: true, services: [], containers: [] }] });
+hangar.on({ type: "lists", containers: [C("a", "hello-compose-backend-1", "hello-compose-backend", "hello-compose"), C("b", "hello-compose-frontend-1", "hello-compose-frontend", "hello-compose", [{ PublicPort: 8088, PrivatePort: 80 }]), C("c", "buildx_buildkit_builder0", "moby/buildkit:buildx-stable-1"), C("d", "web-1", "nginx:alpine", "", [{ PublicPort: 8090, PrivatePort: 80 }])], images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "hello-compose", dir: "/w/hc", files: ["/w/hc/compose.yaml"], readable: true, services: [], containers: [] }] });
 document.body.style.width = "1600px";
 // Containers' rows, and in Compose a project's row and its containers'.
 for (const v of ["containers", "compose"]) t(`with saved widths, the buttons stay inside Actions (${v})`, () => {

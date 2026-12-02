@@ -8,9 +8,9 @@ const click = (sel) => { const el = document.querySelector(sel); if (!el) throw 
 const reset = () => {
   sent.length = 0;
   document.querySelectorAll(".scrim").forEach((x) => x.remove());
-  kiri.on({ type: "importsources", sources: [] });
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "kiri", pinned: null });
-  kiri.on({ type: "dockersock", path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock", owner: "kiri", engine: null, target: null, hint: WIN ? "DOCKER_HOST=npipe:////./pipe/kiri" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock", take: false });
+  hangar.on({ type: "importsources", sources: [] });
+  hangar.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "hangar", context: "hangar", pinned: null });
+  hangar.on({ type: "dockersock", path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock", owner: "hangar", engine: null, target: null, hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock", take: false });
   sent.length = 0;
 };
 
@@ -48,8 +48,8 @@ t("Docker socket and CLI rows render above loading or stopped engine error", () 
 t("Another engine owning the socket shows its name, DOCKER_HOST hint and copy button", () => {
   reset();
   ui.proxy = { error: "Hangar is not running" };
-  const hint = WIN ? "DOCKER_HOST=npipe:////./pipe/kiri" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
-  kiri.on({
+  const hint = WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
+  hangar.on({
     type: "dockersock",
     path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock",
     owner: "other",
@@ -67,7 +67,7 @@ t("Another engine owning the socket shows its name, DOCKER_HOST hint and copy bu
   click("#content [data-copy]");
   eq(sent.find((x) => x.type === "copy")?.name, hint, "copy hint");
   // Unknown owner (no engine name or target) never renders "null" or "undefined".
-  kiri.on({ type: "dockersock", path: "/var/run/docker.sock", owner: "other", engine: null, target: null, hint, take: false });
+  hangar.on({ type: "dockersock", path: "/var/run/docker.sock", owner: "other", engine: null, target: null, hint, take: false });
   const t2 = document.getElementById("content").textContent;
   eq(t2.includes("null") || t2.includes("undefined"), false, "no raw null");
 });
@@ -77,15 +77,15 @@ t("Free socket shows Use Hangar when take is true and Free badge when take is fa
   ui.proxy = { error: "stopped" };
   const path = "/var/run/docker.sock";
   const hint = "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
-  kiri.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: true });
+  hangar.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: true });
   sent.length = 0;
   click("#content [data-takesock]");
   eq(sent.some((x) => x.type === "takesocket"), true, "takesocket sent");
   eq(document.querySelector("#content [data-takesock]").disabled, true, "disabled while taking");
   // Cancel or update re-enables on fresh dockersock event.
-  kiri.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: true });
+  hangar.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: true });
   eq(document.querySelector("#content [data-takesock]").disabled, false, "re-enabled after event");
-  kiri.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: false });
+  hangar.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: false });
   eq(!!document.querySelector("#content [data-takesock]"), false, "no take button when take is false");
   eq(document.getElementById("content").textContent.includes("Free"), true, "Free badge");
 });
@@ -93,7 +93,7 @@ t("Free socket shows Use Hangar when take is true and Free badge when take is fa
 t("Another docker context (desktop-linux) reports honestly and switches from Settings", () => {
   reset();
   ui.proxy = { error: "stopped" };
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "desktop-linux", pinned: null });
+  hangar.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "hangar", context: "desktop-linux", pinned: null });
   show("containers");
   eq(document.querySelector("#statusbar").textContent.includes("docker → Docker Desktop"), true, "status bar says Docker Desktop");
   eq(!!document.querySelector("#impstrip [data-ctxswitch]"), true, "strip offers switch");
@@ -102,17 +102,17 @@ t("Another docker context (desktop-linux) reports honestly and switches from Set
   eq(document.getElementById("content").textContent.includes("The docker command uses Docker Desktop."), true, "Settings shows Docker Desktop");
   sent.length = 0;
   click("#content [data-usekiri]");
-  eq(sent.find((x) => x.type === "usecontext")?.name, "kiri", "switches to kiri");
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "kiri", pinned: null });
-  kiri.on({ type: "usedcontext", name: "kiri", error: null });
-  eq(!!document.querySelector("#content [data-usekiri]"), false, "switch button gone once on kiri");
+  eq(sent.find((x) => x.type === "usecontext")?.name, "hangar", "switches to hangar");
+  hangar.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "hangar", context: "hangar", pinned: null });
+  hangar.on({ type: "usedcontext", name: "hangar", error: null });
+  eq(!!document.querySelector("#content [data-usekiri]"), false, "switch button gone once on hangar");
   eq(document.querySelector("#statusbar").textContent.includes("docker → Hangar"), true, "status bar updated to Hangar");
 });
 
 t("Pinned DOCKER_HOST or DOCKER_CONTEXT never offers a context switch", () => {
   reset();
   ui.proxy = { error: "stopped" };
-  kiri.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "kiri", context: "default", pinned: "DOCKER_HOST" });
+  hangar.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "hangar", context: "default", pinned: "DOCKER_HOST" });
   show("containers");
   eq(document.querySelector("#statusbar").textContent.includes("docker → DOCKER_HOST"), true, "status bar names DOCKER_HOST");
   eq(!!document.querySelector("#impstrip [data-ctxswitch]"), false, "strip does not offer pointless switch");

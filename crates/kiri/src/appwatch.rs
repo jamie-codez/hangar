@@ -1,4 +1,4 @@
-//! Noticing that Kiri's own program is gone from where it started: the app
+//! Noticing that Hangar's own program is gone from where it started: the app
 //! dragged to the Trash, a development build's folder deleted, or (on
 //! Windows, where a running program can't be deleted) its folder renamed
 //! or moved. What's left running can't do its job any more (on the Mac the
@@ -7,7 +7,7 @@
 //! build` fails on it. The daemon (daemon/mod.rs) and kiri-win both watch,
 //! hand the builder back and stop.
 //!
-//! The same file serves the Mac and Linux (crates/kiri) and Windows
+//! The same file serves the Mac and Linux (crates/hangar) and Windows
 //! (kiri-win includes it).
 
 use std::path::{Path, PathBuf};
@@ -48,7 +48,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiri-appwatch-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("app")).unwrap();
-        let exe = dir.join("app").join("kiri");
+        let exe = dir.join("app").join("hangar");
         std::fs::write(&exe, b"program").unwrap();
         let (tx, rx) = mpsc::channel();
         super::watch_path(exe.clone(), Duration::from_millis(20), move |p| tx.send(p.to_owned()).unwrap());
@@ -65,7 +65,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kiri-appwatch-swap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("kiri");
+        let exe = dir.join("hangar");
         std::fs::write(&exe, b"old").unwrap();
         let (tx, rx) = mpsc::channel();
         super::watch_path(exe.clone(), Duration::from_millis(400), move |p| tx.send(p.to_owned()).unwrap());

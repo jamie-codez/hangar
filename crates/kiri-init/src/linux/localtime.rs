@@ -1,7 +1,7 @@
 //! Ensures `/etc/localtime` (and `/etc/timezone`) is a valid timezone file or
 //! symlink rather than missing or an empty directory (#938).
 //!
-//! Runs in `kiri-init` on WSL startup (self-healing upgraded pre-0.2.3 Kiri WSL
+//! Runs in `kiri-init` on WSL startup (self-healing upgraded pre-0.2.3 Hangar WSL
 //! distros where Alpine minirootfs lacked `tzdata`) and guards `parse_mounts`
 //! so bind-mount source creation never turns `/etc/localtime` or `/etc/timezone`
 //! into a directory.
@@ -145,7 +145,7 @@ fn zoneinfo_file_exists(root: &Path, tz: &str) -> bool {
 
 fn temp_path_in(dir: &Path, prefix: &str) -> PathBuf {
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    dir.join(format!(".{prefix}.kiri.{}.{seq}.tmp", std::process::id()))
+    dir.join(format!(".{prefix}.hangar.{}.{seq}.tmp", std::process::id()))
 }
 
 fn atomic_write_file(dest: &Path, bytes: &[u8]) -> io::Result<()> {

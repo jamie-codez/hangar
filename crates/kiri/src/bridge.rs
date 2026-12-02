@@ -1,4 +1,4 @@
-//! `kiri bridge`: the WSL2 end of kiri-win.exe. The Windows docker CLI's
+//! `hangar bridge`: the WSL2 end of hangar-win.exe. The Windows docker CLI's
 //! connections arrive multiplexed on stdin, each relayed to the daemon's
 //! unix socket, and the replies go back on stdout. A half-close travels as
 //! a frame of its own: WSL's localhost relay drops TCP half-closes, which
@@ -21,7 +21,7 @@
 //!
 //! A daemon that is not there (its socket missing or refusing: WSL
 //! restarted and nothing started it, or it crashed) is started here, by
-//! kiri-start in Kiri Linux or `systemctl start kiri`, once for all the
+//! hangar-start in Hangar Linux or `systemctl start hangar`, once for all the
 //! connections that come meanwhile (see `Starter`). A connection it still
 //! cannot reach is closed with the reason as the CLOSE's data, which
 //! kiri-win tells the docker client; a kiri-win from before this ignores
@@ -54,7 +54,7 @@ const CLOSE: u8 = 4;
 const ACK: u8 = 5;
 /// From the bridge, on connection 0: a line of what it did to reach the
 /// engine (a start and how it went), in UTF-8, for kiri-win's own log, so
-/// a wake shows in kiri-win.log and not only in /var/log/kiri.log. A
+/// a wake shows in hangar-win.log and not only in /var/log/kiri.log. A
 /// kiri-win from before this drops it: it has no connection 0.
 const NOTE: u8 = 6;
 /// On connection 0, from kiri-win: answered with the same, at once.
@@ -75,8 +75,8 @@ const ACK_EVERY: usize = WINDOW / 4;
 /// the daemon has stopped reading) is closed once this much is queued.
 const LIMIT: usize = 2 * WINDOW;
 
-/// The most a start may take: kiri-start (or systemctl), then the wait for
-/// the daemon's socket to take a connection. A plain kiri-start takes at
+/// The most a start may take: hangar-start (or systemctl), then the wait for
+/// the daemon's socket to take a connection. A plain hangar-start takes at
 /// most 20 s (15 s for a dying daemon to go, 5 s for the new one's
 /// socket), or about as long waiting on its lock behind another; 5 s more
 /// so one that would just make it is not killed.
@@ -95,15 +95,15 @@ const RETRY_MOST: Duration = Duration::from_secs(300);
 /// Why a start whose daemon took the connection and then answered nothing
 /// (it exited as it booted) is held as failed.
 const NO_ANSWER: &str = "it started, then stopped before answering; see /var/log/kiri.log";
-/// Kiri Linux's start script (contrib/wsl/kiri-linux).
-const KIRI_START: &str = "/usr/local/bin/kiri-start";
-/// Where the daemon's own output goes in Kiri Linux (kiri-start) and in a
+/// Hangar Linux's start script (contrib/wsl/hangar-linux).
+const HANGAR_START: &str = "/usr/local/bin/hangar-start";
+/// Where the daemon's own output goes in Hangar Linux (hangar-start) and in a
 /// distro without systemd (contrib/wsl/install.sh).
 const LOG: &str = "/var/log/kiri.log";
 
 type Out = Arc<Mutex<dyn Write + Send>>;
 
-const USAGE: &str = "usage: kiri bridge [--socket PATH]";
+const USAGE: &str = "usage: hangar bridge [--socket PATH]";
 
 pub fn run(args: &[String]) -> io::Result<()> {
     if args.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
@@ -463,10 +463,10 @@ impl Starter {
     }
 
     /// One line in the log, as the daemon's are stamped (UTC, to the ms),
-    /// and the same told to kiri-win for kiri-win.log.
+    /// and the same told to kiri-win for hangar-win.log.
     fn note(&self, msg: &str) {
         let t = crate::daemon::time::rfc3339(SystemTime::now());
-        let line = format!("{}Z kiri bridge: {msg}\n", t.get(..23).unwrap_or(&t));
+        let line = format!("{}Z hangar bridge: {msg}\n", t.get(..23).unwrap_or(&t));
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&self.log) {
             let _ = f.write_all(line.as_bytes());
         }
@@ -509,32 +509,32 @@ fn gone(e: &io::Error) -> bool {
     matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused)
 }
 
-/// Starts the daemon as this distro does: kiri-start in Kiri Linux,
-/// systemd's `kiri` service in a distro with systemd (contrib/wsl/install.sh).
-/// Killed at `until`. kiri-start's exit 1 (no socket yet) may still end
+/// Starts the daemon as this distro does: hangar-start in Hangar Linux,
+/// systemd's `hangar` service in a distro with systemd (contrib/wsl/install.sh).
+/// Killed at `until`. hangar-start's exit 1 (no socket yet) may still end
 /// with the daemon up, so it is not a failure here.
 fn start_engine(until: Instant) -> Result<(), String> {
-    let kiri_start = Path::new(KIRI_START).exists();
+    let kiri_start = Path::new(HANGAR_START).exists();
     let mut cmd = if kiri_start {
-        Command::new(KIRI_START)
+        Command::new(HANGAR_START)
     } else if Path::new("/run/systemd/system").exists() {
         let mut c = Command::new("systemctl");
-        c.args(["start", "kiri"]);
+        c.args(["start", "hangar"]);
         c
     } else {
-        return Err("nothing in this Linux starts it (no kiri-start, no systemd)".to_owned());
+        return Err("nothing in this Linux starts it (no hangar-start, no systemd)".to_owned());
     };
-    let what = if kiri_start { "kiri-start" } else { "systemctl start kiri" };
+    let what = if kiri_start { "hangar-start" } else { "systemctl start hangar" };
     // stdin and stdout are kiri-win's frames: never handed on. Its own
     // process group, so nothing sent to the bridge's reaches the daemon.
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| format!("could not run {what} ({e})"))?;
     // Read on a thread of its own: the daemon does not keep it open
-    // (kiri-start sends its output to the log), but nothing here may wait on that.
+    // (hangar-start sends its output to the log), but nothing here may wait on that.
     let (tx, rx) = channel();
     if let Some(mut err) = child.stderr.take() {
         // No thread to be had: its last line is not read, and the start goes on.
-        let _ = std::thread::Builder::new().name("kiri-start-err".into()).spawn(move || {
+        let _ = std::thread::Builder::new().name("hangar-start-err".into()).spawn(move || {
             let mut said = String::new();
             let _ = err.read_to_string(&mut said);
             let _ = tx.send(said);
@@ -761,7 +761,7 @@ mod tests {
         }
         assert_eq!(starts.load(Ordering::SeqCst), 1);
         let log = std::fs::read_to_string(dir.join("log")).unwrap();
-        assert!(log.contains("kiri bridge: engine not answering on its socket; starting it") && log.contains("kiri bridge: engine started"), "{log}");
+        assert!(log.contains("hangar bridge: engine not answering on its socket; starting it") && log.contains("hangar bridge: engine started"), "{log}");
         // Up now: a later connection starts nothing.
         frame(&mut to_bridge, OPEN, 5, &[1]);
         frame(&mut to_bridge, DATA, 5, b"again");
@@ -772,7 +772,7 @@ mod tests {
     }
 
     /// Each start and how it went is told to kiri-win too, as NOTE frames
-    /// on connection 0, for kiri-win.log (#93: a wake left no trace there).
+    /// on connection 0, for hangar-win.log (#93: a wake left no trace there).
     #[test]
     fn starts_are_told_to_kiri_win() {
         let dir = temp("tell");
@@ -826,14 +826,14 @@ mod tests {
             dir.join("none.sock"),
             Box::new(move |_| {
                 n.fetch_add(1, Ordering::SeqCst);
-                Err("kiri daemon exited as it started; see /var/log/kiri.log".to_owned())
+                Err("hangar daemon exited as it started; see /var/log/kiri.log".to_owned())
             }),
             dir.join("log"),
         ));
         let (mut to_bridge, mut from_bridge) = bridge_to(starter.clone());
         frame(&mut to_bridge, OPEN, 1, &[1]);
         frame(&mut to_bridge, DATA, 1, b"GET /_ping HTTP/1.1\r\n\r\n");
-        assert_eq!(outcomes(&mut from_bridge, 1)[&1], Err("kiri daemon exited as it started; see /var/log/kiri.log".to_owned()));
+        assert_eq!(outcomes(&mut from_bridge, 1)[&1], Err("hangar daemon exited as it started; see /var/log/kiri.log".to_owned()));
         for id in 2..=3 {
             frame(&mut to_bridge, OPEN, id, &[]);
         }
@@ -846,7 +846,7 @@ mod tests {
         assert!(outcomes(&mut from_bridge, 1)[&4].is_err());
         assert_eq!(starts.load(Ordering::SeqCst), 2);
         let log = std::fs::read_to_string(dir.join("log")).unwrap();
-        assert_eq!(log.matches("engine did not start: kiri daemon exited as it started").count(), 2, "{log}");
+        assert_eq!(log.matches("engine did not start: hangar daemon exited as it started").count(), 2, "{log}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -940,7 +940,7 @@ mod tests {
             Box::new(move |_| {
                 let _ = started_tx.send(());
                 let _ = finish_rx.lock().unwrap().recv();
-                Err("kiri-start failed".to_owned())
+                Err("hangar-start failed".to_owned())
             }),
             dir.join("log"),
         ));
@@ -953,7 +953,7 @@ mod tests {
         // The daemon comes up externally while the first start is failing.
         echo_daemon(&sock);
         let _ = finish_tx.send(());
-        assert_eq!(first.join().unwrap().unwrap_err(), "kiri-start failed");
+        assert_eq!(first.join().unwrap().unwrap_err(), "hangar-start failed");
         let mut conn = second.join().unwrap().expect("waiter should connect once daemon is up");
         conn.write_all(b"ok").unwrap();
         conn.shutdown(Shutdown::Write).unwrap();
@@ -969,7 +969,7 @@ mod tests {
     #[test]
     fn failed_starts_back_off_and_are_logged_boundedly() {
         let dir = temp("backoff");
-        let why = Arc::new(Mutex::new(Err::<(), String>("kiri daemon exited as it started".to_owned())));
+        let why = Arc::new(Mutex::new(Err::<(), String>("hangar daemon exited as it started".to_owned())));
         let (w, sock) = (why.clone(), dir.join("d.sock"));
         let s = sock.clone();
         let mut starter = Starter::new(
@@ -1000,17 +1000,17 @@ mod tests {
         }
         assert_eq!(backoffs, [5, 10, 20, 40, 80, 160, 300, 300, 300]);
         // Within the back-off: its reason, with no start.
-        assert_eq!(starter.connect().unwrap_err(), "kiri daemon exited as it started");
+        assert_eq!(starter.connect().unwrap_err(), "hangar daemon exited as it started");
         let log = std::fs::read_to_string(dir.join("log")).unwrap();
         // Seven tries logged, then the two at the longest back-off not.
         assert_eq!(log.matches("starting it").count(), 7, "{log}");
-        assert_eq!(log.matches("engine did not start: kiri daemon exited as it started").count(), 7, "{log}");
+        assert_eq!(log.matches("engine did not start: hangar daemon exited as it started").count(), 7, "{log}");
         assert_eq!(log.matches("trying again every 300 s").count(), 1, "{log}");
         // A new reason is logged.
-        *why.lock().unwrap() = Err("could not run kiri-start".to_owned());
+        *why.lock().unwrap() = Err("could not run hangar-start".to_owned());
         retry(&starter);
         assert!(starter.connect().is_err());
-        assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("engine did not start: could not run kiri-start"));
+        assert!(std::fs::read_to_string(dir.join("log")).unwrap().contains("engine did not start: could not run hangar-start"));
         // A start that works resets the back-off once the engine answers.
         *why.lock().unwrap() = Ok(());
         retry(&starter);
@@ -1032,7 +1032,7 @@ mod tests {
         let starter = Arc::new(Starter::new(sock.clone(), Box::new(|_| panic!("started a daemon that answers")), dir.join("log")));
         {
             let mut st = starter.state.lock().unwrap();
-            st.failed = Some((Instant::now(), "kiri daemon exited as it started".to_owned()));
+            st.failed = Some((Instant::now(), "hangar daemon exited as it started".to_owned()));
             st.backoff = RETRY_MOST;
         }
         echo_daemon(&sock);

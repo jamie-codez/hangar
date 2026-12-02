@@ -19,10 +19,10 @@ fn ssl_cert_file_replaces_the_platform_roots() {
     ));
     std::fs::write(&file, cert.pem()).unwrap();
     // SAFETY: the only test in this binary, so nothing else reads the
-    // environment meanwhile. KIRI_TLS_ROOTS=webpki would leave the file
+    // environment meanwhile. HANGAR_TLS_ROOTS=webpki would leave the file
     // out, and SSL_CERT_DIR would add its certificates to the file's.
     unsafe {
-        std::env::remove_var("KIRI_TLS_ROOTS");
+        std::env::remove_var("HANGAR_TLS_ROOTS");
         std::env::remove_var("SSL_CERT_DIR");
         std::env::set_var("SSL_CERT_FILE", &file);
     }

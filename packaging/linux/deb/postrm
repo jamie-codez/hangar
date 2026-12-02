@@ -1,6 +1,6 @@
 #!/bin/sh
 # kiri.deb: after the files are gone. Images, containers and volumes stay in
-# /var/lib/kiri and /var/lib/kiri-daemon unless the package is purged.
+# /var/lib/hangar and /var/lib/hangar-daemon unless the package is purged.
 set -e
 case "$1" in
   remove)
@@ -9,7 +9,7 @@ case "$1" in
     if [ -d /run/systemd/system ] && systemctl is-active -q NetworkManager.service; then
       nmcli general reload conf >/dev/null 2>&1 || true
     fi
-    echo "Kiri is removed; its images, containers and volumes stay in /var/lib/kiri (apt purge kiri deletes them)"
+    echo "Hangar is removed; its images, containers and volumes stay in /var/lib/hangar (apt purge hangar deletes them)"
     ;;
   purge)
     # Anything still mounted under the data directory (a container's rootfs
@@ -17,10 +17,10 @@ case "$1" in
     # first, deepest first, so rm does not reach through a mount into the
     # live filesystem it came from; --one-file-system is the second guard.
     if command -v findmnt >/dev/null; then
-      findmnt -lrno TARGET 2>/dev/null | grep -E "^/var/lib/kiri(/|$)" | tac | xargs -r -n1 umount 2>/dev/null || true
+      findmnt -lrno TARGET 2>/dev/null | grep -E "^/var/lib/hangar(/|$)" | tac | xargs -r -n1 umount 2>/dev/null || true
     fi
-    rm -rf --one-file-system /var/lib/kiri /var/lib/kiri-daemon /run/kiri
-    getent group kiri >/dev/null && groupdel kiri || true
+    rm -rf --one-file-system /var/lib/hangar /var/lib/hangar-daemon /run/hangar
+    getent group hangar >/dev/null && groupdel hangar || true
     ;;
 esac
 exit 0

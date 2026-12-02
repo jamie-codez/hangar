@@ -2,11 +2,11 @@
 # IPv6 conformance: the IPv6 behaviour of a Docker engine, checked with
 # nothing but the docker CLI, case by case against what Docker documents and
 # what moby's own integration tests assert (each case names its source).
-# Runs against any engine - Kiri on a Mac, in WSL2 or on a Linux host, or
+# Runs against any engine - Hangar on a Mac, in WSL2 or on a Linux host, or
 # Docker itself as the reference - through DOCKER_HOST or DOCKER_CONTEXT:
 #
 #   tests/ipv6-conformance.sh                               # current context
-#   DOCKER_CONTEXT=kiri-dev tests/ipv6-conformance.sh
+#   DOCKER_CONTEXT=hangar-dev tests/ipv6-conformance.sh
 #   DOCKER_HOST=tcp://127.0.0.1:2375 tests/ipv6-conformance.sh
 #   DOCKER=docker.exe tests/ipv6-conformance.sh             # WSL, Windows' CLI
 #
@@ -168,7 +168,7 @@ echo "         $OS"
 echo "client:  $(out "$DOCKER" version --format '{{.Client.Version}}') ($DOCKER${DOCKER_HOST:+ -H $DOCKER_HOST}${DOCKER_CONTEXT:+ --context $DOCKER_CONTEXT})"
 echo "run:     $RUN (label $LABEL)"
 if ! d version >/dev/null 2>&1; then echo "no engine answers"; exit 1; fi
-# The two images, from KIRI_TEST_REGISTRY (tests/lib/images.sh), never from
+# The two images, from HANGAR_TEST_REGISTRY (tests/lib/images.sh), never from
 # Docker Hub, whose hourly pull limit a few runs use up.
 kiri_docker() { d "$@"; }
 # shellcheck source=SCRIPTDIR/lib/images.sh

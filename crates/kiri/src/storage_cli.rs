@@ -1,5 +1,5 @@
-//! `kiri storage`: show storage location, VM disk usage, and reclaim unused VM
-//! disk space back to the host (`kiri storage reclaim`, #879).
+//! `hangar storage`: show storage location, VM disk usage, and reclaim unused VM
+//! disk space back to the host (`hangar storage reclaim`, #879).
 
 use std::io;
 
@@ -8,8 +8,8 @@ use serde_json::Value;
 use crate::client;
 
 const USAGE: &str = "\
-usage: kiri storage [status]   show storage location, disk usage, and reclaimable space
-       kiri storage reclaim    reclaim unused VM disk space back to the host";
+usage: hangar storage [status]   show storage location, disk usage, and reclaimable space
+       hangar storage reclaim    reclaim unused VM disk space back to the host";
 
 #[derive(Debug, PartialEq, Eq)]
 enum Cmd {
@@ -71,7 +71,7 @@ fn format_status(v: &Value, host: &str) -> String {
     let state = v["state"].as_str().unwrap_or("ok");
     let mut tags = Vec::new();
     if v["env"] == true {
-        tags.push("KIRI_DATA_DIR".to_owned());
+        tags.push("HANGAR_DATA_DIR".to_owned());
     } else if v["custom"] == true {
         tags.push("custom".to_owned());
     } else {
@@ -99,7 +99,7 @@ fn format_status(v: &Value, host: &str) -> String {
         if let Some(in_use) = v["disk_in_use"].as_u64() {
             out.push_str(&format!("Used in VM       {}\n", format_bytes(in_use)));
         } else {
-            out.push_str("Used in VM       asleep (run `kiri storage reclaim` to trim)\n");
+            out.push_str("Used in VM       asleep (run `hangar storage reclaim` to trim)\n");
         }
         let taken_label = format!("Taken on {host}");
         let detail = match (v["reclaimable"].as_u64(), v["disk_in_use"].as_u64()) {
@@ -157,12 +157,12 @@ pub fn run(args: &[String]) -> io::Result<()> {
     match cmd {
         Cmd::Help => unreachable!(),
         Cmd::Status => {
-            let v = client::get_background("/kiri/storage")?;
+            let v = client::get_background("/hangar/storage")?;
             print!("{}", format_status(&v, host_label()));
             Ok(())
         }
         Cmd::Reclaim => {
-            let r = client::request("POST", "/kiri/storage/reclaim", None)?;
+            let r = client::request("POST", "/hangar/storage/reclaim", None)?;
             if !r.ok() {
                 return Err(io::Error::other(r.error()));
             }
@@ -205,7 +205,7 @@ mod tests {
     fn formats_macos_and_linux_status_and_reclaim() {
         let mac = format_status(
             &json!({
-                "path": "/Users/me/.kiri/data",
+                "path": "/Users/me/.hangar/data",
                 "custom": false,
                 "env": false,
                 "state": "ok",
@@ -217,14 +217,14 @@ mod tests {
             }),
             "macOS",
         );
-        assert!(mac.contains("Location         /Users/me/.kiri/data (default, APFS)"), "{mac}");
+        assert!(mac.contains("Location         /Users/me/.hangar/data (default, APFS)"), "{mac}");
         assert!(mac.contains("Disk limit       64 GB"), "{mac}");
         assert!(mac.contains("Used in VM       17.3 GB"), "{mac}");
         assert!(mac.contains("Taken on macOS   29.4 GB   12.1 GB reclaimable"), "{mac}");
 
         let clean = format_status(
             &json!({
-                "path": "/Users/me/.kiri/data",
+                "path": "/Users/me/.hangar/data",
                 "custom": false,
                 "env": false,
                 "state": "ok",
@@ -239,7 +239,7 @@ mod tests {
 
         let linux = format_status(
             &json!({
-                "path": "/var/lib/kiri",
+                "path": "/var/lib/hangar",
                 "custom": false,
                 "env": false,
                 "state": "ok",
@@ -249,7 +249,7 @@ mod tests {
             }),
             "host",
         );
-        assert!(linux.contains("Location         /var/lib/kiri (default, ext4)"), "{linux}");
+        assert!(linux.contains("Location         /var/lib/hangar (default, ext4)"), "{linux}");
         assert!(linux.contains("Used             4.2 GB"), "{linux}");
 
         let freed = format_reclaim(

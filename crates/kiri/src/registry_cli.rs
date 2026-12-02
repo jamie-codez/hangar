@@ -1,4 +1,4 @@
-//! `kiri registry`: daemon.json's registry settings from the terminal, the
+//! `hangar registry`: daemon.json's registry settings from the terminal, the
 //! same lists as Settings → Registries.
 //!
 //! - `insecure`: registries reached without a verified certificate (a
@@ -7,9 +7,9 @@
 //! - `mirror`: Docker Hub's pull-through mirrors, Docker's
 //!   `registry-mirrors`, tried in order before Docker Hub itself.
 //!
-//! The file is the daemon's (`~/.kiri/daemon.json`), because pulls, pushes
+//! The file is the daemon's (`~/.hangar/daemon.json`), because pulls, pushes
 //! and logins happen there, so these commands go through its API as
-//! `kiri machine` does. On Windows the whole command runs inside Kiri's WSL
+//! `hangar machine` does. On Windows the whole command runs inside Hangar's WSL
 //! distro (crates/kiri/src/wsl.rs), with the daemon's own HOME.
 
 use std::io;
@@ -21,14 +21,14 @@ use kiri_image::{Insecure, Mirror};
 use crate::client;
 
 const USAGE: &str = "\
-usage: kiri registry                                  both lists and the file they are in
-       kiri registry insecure [list] | add HOST... | remove HOST...
+usage: hangar registry                                  both lists and the file they are in
+       hangar registry insecure [list] | add HOST... | remove HOST...
                              registries without a verified certificate (self-signed
                              or plain HTTP): registry.lan:5000, 10.0.0.0/8
-       kiri registry mirror [list] | add URL... | remove URL...
+       hangar registry mirror [list] | add URL... | remove URL...
                              Docker Hub mirrors, tried in order before Docker Hub
        --json, with any of them: one line of JSON, the daemon's report for
-                             `kiri registry`, the list itself for the others";
+                             `hangar registry`, the list itself for the others";
 
 /// Checks an entry and writes it the way daemon.json keeps it.
 type Check = fn(&str) -> Result<String, String>;
@@ -47,10 +47,10 @@ pub fn run(args: &[String]) -> io::Result<()> {
     let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
     let arg = |i: usize| args.get(i).map(String::as_str);
     if !client::alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Hangar or run `kiri daemon`"));
+        return Err(io::Error::other("hangar daemon is not running: open Hangar or run `hangar daemon`"));
     }
     let (key, check): (&str, Check) = match arg(0) {
-        None => return show(&client::get("/kiri/registries")?, json),
+        None => return show(&client::get("/hangar/registries")?, json),
         Some("insecure") => (INSECURE, |s| Insecure::parse(s).map(|e| e.as_string())),
         Some("mirror" | "mirrors") => (MIRRORS, |s| Mirror::parse(s).map(|m| m.as_url())),
         _ => return Err(io::Error::other(USAGE)),
@@ -64,13 +64,13 @@ pub fn run(args: &[String]) -> io::Result<()> {
     };
     match arg(1) {
         Some("list" | "ls") | None => {
-            let now = client::get("/kiri/registries")?;
+            let now = client::get("/hangar/registries")?;
             list(key, &strings(&now[key]), json);
             problems(&now);
             Ok(())
         }
         Some("add") => {
-            let mut now = strings(&client::get("/kiri/registries")?[key]);
+            let mut now = strings(&client::get("/hangar/registries")?[key]);
             for n in given()? {
                 if !now.contains(&n) {
                     now.push(n);
@@ -79,7 +79,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
             save(key, &now, json)
         }
         Some("remove" | "rm") => {
-            let mut now = strings(&client::get("/kiri/registries")?[key]);
+            let mut now = strings(&client::get("/hangar/registries")?[key]);
             for n in given()? {
                 let before = now.len();
                 now.retain(|e| *e != n);
@@ -134,11 +134,11 @@ fn show(report: &Value, json: bool) -> io::Result<()> {
 }
 
 fn save(key: &str, entries: &[String], json: bool) -> io::Result<()> {
-    let r = client::request("POST", "/kiri/registries", Some(&json!({ key: entries })))?;
+    let r = client::request("POST", "/hangar/registries", Some(&json!({ key: entries })))?;
     if !r.ok() {
         return Err(io::Error::other(r.error()));
     }
-    let now = client::get("/kiri/registries")?;
+    let now = client::get("/hangar/registries")?;
     list(key, &strings(&now[key]), json);
     Ok(())
 }

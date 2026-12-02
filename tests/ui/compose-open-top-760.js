@@ -7,10 +7,10 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
 const svc = (name) => ({ name, image: name + ":latest", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
 const names = Array.from({ length: 14 }, (_, i) => "app" + String(i).padStart(2, "0"));
-kiri.on({ type: "composeprojects", logos: {}, projects: names.map((n) => ({ name: n, dir: "/w/" + n, files: [`/w/${n}/compose.yaml`], readable: true, updated: 1,
+hangar.on({ type: "composeprojects", logos: {}, projects: names.map((n) => ({ name: n, dir: "/w/" + n, files: [`/w/${n}/compose.yaml`], readable: true, updated: 1,
   services: [svc("web"), svc("db")], containers: [] })) });
 show("compose");
 const c = $("content");

@@ -2,12 +2,12 @@
 //!
 //! WSL 2 mounts Windows drives over 9P (`drvfs`), and Microsoft's kernel does
 //! not forward Windows file-change notifications into Linux inotify. When the
-//! user opts in (`%LOCALAPPDATA%\Kiri\settings.json` with
-//! `{"watchBindMounts": true}`, or `KIRI_WIN_WATCH_BINDS=1`), this watches
+//! user opts in (`%LOCALAPPDATA%\Hangar\settings.json` with
+//! `{"watchBindMounts": true}`, or `HANGAR_WIN_WATCH_BINDS=1`), this watches
 //! active `/mnt/<drive>/...` bind sources of running containers using
 //! kernel-blocking `ReadDirectoryChangesW` (0% CPU when idle), debounces
 //! changes over 50 ms in batches of at most 512, and posts `OP\t/mnt/...`
-//! lines to `POST /kiri/fs-events` so `kiri-init` raises real Linux VFS
+//! lines to `POST /hangar/fs-events` so `kiri-init` raises real Linux VFS
 //! inotify events. As it starts and stops watching a root it posts
 //! `P\t/mnt/...` and `U\t/mnt/...`: `kiri-init` holds the root's directories
 //! open meanwhile, without which no inotify watch on `drvfs` hears of
@@ -24,7 +24,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-/// At most this many coalesced lines per `POST /kiri/fs-events` request.
+/// At most this many coalesced lines per `POST /hangar/fs-events` request.
 pub const BATCH: usize = 512;
 /// Debounce window before flushing a burst of Windows file-change events.
 #[cfg(windows)]
@@ -37,12 +37,12 @@ const MAX_BURST: usize = 4096;
 #[cfg(windows)]
 const RESCAN_FALLBACK: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// `%LOCALAPPDATA%\Kiri\settings.json`.
+/// `%LOCALAPPDATA%\Hangar\settings.json`.
 fn settings_path() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Kiri").join("settings.json"))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hangar").join("settings.json"))
 }
 
-/// Parses an environment flag (`KIRI_WIN_WATCH_BINDS`).
+/// Parses an environment flag (`HANGAR_WIN_WATCH_BINDS`).
 fn parse_env_bool(val: &str) -> Option<bool> {
     match val.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Some(true),
@@ -52,7 +52,7 @@ fn parse_env_bool(val: &str) -> Option<bool> {
 }
 
 /// Resolves whether bind-mount watching is enabled from `settings.json` text
-/// and the optional `KIRI_WIN_WATCH_BINDS` override. Off by default.
+/// and the optional `HANGAR_WIN_WATCH_BINDS` override. Off by default.
 pub fn parse_settings_enabled(settings_json: Option<&str>, env_override: Option<&str>) -> bool {
     if let Some(b) = env_override.and_then(parse_env_bool) {
         return b;
@@ -64,14 +64,14 @@ pub fn parse_settings_enabled(settings_json: Option<&str>, env_override: Option<
 }
 
 /// Whether bind-mount watching is currently enabled (env override or
-/// `%LOCALAPPDATA%\Kiri\settings.json`). Off by default.
+/// `%LOCALAPPDATA%\Hangar\settings.json`). Off by default.
 pub fn is_enabled() -> bool {
-    let env = std::env::var("KIRI_WIN_WATCH_BINDS").ok();
+    let env = std::env::var("HANGAR_WIN_WATCH_BINDS").ok();
     let text = settings_path().and_then(|p| std::fs::read_to_string(p).ok());
     parse_settings_enabled(text.as_deref(), env.as_deref())
 }
 
-/// Persists `watchBindMounts` into `%LOCALAPPDATA%\Kiri\settings.json` while
+/// Persists `watchBindMounts` into `%LOCALAPPDATA%\Hangar\settings.json` while
 /// preserving any other keys in that file.
 pub fn save_enabled(enabled: bool) -> io::Result<()> {
     let Some(path) = settings_path() else {
@@ -584,7 +584,7 @@ mod runtime {
                     break;
                 }
                 let body = json!({"events": chunk});
-                let _ = crate::client::request_within("POST", "/kiri/fs-events", Some(&body), true, Some(Duration::from_secs(3)));
+                let _ = crate::client::request_within("POST", "/hangar/fs-events", Some(&body), true, Some(Duration::from_secs(3)));
             }
         }
     }
@@ -593,7 +593,7 @@ mod runtime {
         if crate::serve::is_stopped() {
             return None;
         }
-        let resp = crate::client::get_quick("/kiri/watch-roots").ok()?;
+        let resp = crate::client::get_quick("/hangar/watch-roots").ok()?;
         let root = resp["automount_root"].as_str().unwrap_or("/mnt/").to_owned();
         let mut specs = Vec::new();
         for wsl in resp["roots"].as_array().into_iter().flatten().filter_map(Value::as_str) {

@@ -1,19 +1,19 @@
 #!/bin/bash
-# Kiri's Linux packages from the static (musl) binaries:
+# Hangar's Linux packages from the static (musl) binaries:
 #   packaging/linux/build.sh <bindir> <outdir> [arch] [cli-dir] [window]
-#     bindir   holds kiri and kiri-init (cargo xtask linux: target/linux/release,
+#     bindir   holds hangar and kiri-init (cargo xtask linux: target/linux/release,
 #              or scripts/windows-engine.sh: target/linux-x86_64-musl)
 #     outdir   gets the packages
 #     arch     x86_64 (default) or aarch64
 #     cli-dir  docker, docker-compose, docker-buildx from fetch-cli.sh; with it
-#              the full `kiri` package is built too, else only `kiri-lite`
-#     window   kiri built with --features window for this arch (glibc, GTK 3,
+#              the full `hangar` package is built too, else only `hangar-lite`
+#     window   hangar built with --features window for this arch (glibc, GTK 3,
 #              WebKitGTK 4.1); with it the full package gets the window as
 #              /usr/lib/kiri/kiri-window, its launcher and icons, and depends
-#              on GTK and WebKitGTK. Without it, `kiri ui` says there's none.
+#              on GTK and WebKitGTK. Without it, `hangar ui` says there's none.
 # Packages:
-#   kiri-lite  the engine: kiri, kiri-init, the systemd unit        (~2 MB)
-#   kiri       the same plus the docker CLI, Compose and buildx      (~60 MB)
+#   hangar-lite  the engine: hangar, kiri-init, the systemd unit        (~2 MB)
+#   hangar       the same plus the docker CLI, Compose and buildx      (~60 MB)
 #              and the window when one is given
 # Needs dpkg-deb (any Debian/Ubuntu, also in WSL) and rpmbuild (apt install rpm).
 # Either tool missing: those packages are skipped with a note.
@@ -34,7 +34,7 @@ case $arch in
   aarch64) deb_arch=arm64 ;;
   *) echo "arch must be x86_64 or aarch64" >&2; exit 1 ;;
 esac
-for b in kiri kiri-init; do
+for b in hangar kiri-init; do
   [ -x "$bindir/$b" ] || { echo "no $bindir/$b" >&2; exit 1; }
 done
 if [ -n "$clidir" ]; then
@@ -44,7 +44,7 @@ if [ -n "$clidir" ]; then
   done
 fi
 if [ -n "$window" ]; then
-  [ -n "$clidir" ] || { echo "the window goes in the full kiri package: give a cli-dir too" >&2; exit 1; }
+  [ -n "$clidir" ] || { echo "the window goes in the full hangar package: give a cli-dir too" >&2; exit 1; }
   [ -x "$window" ] || { echo "no $window" >&2; exit 1; }
   window=$(cd "$(dirname "$window")" && pwd)/$(basename "$window")
 fi
@@ -67,15 +67,15 @@ trap 'rm -rf "$work"' EXIT
 # The files both packages share, into a staging root.
 stage_engine() { # root unitdir
   mkdir -p "$1/usr/bin" "$1/$2"
-  install -m 755 "$bindir/kiri" "$bindir/kiri-init" "$1/usr/bin/"
-  install -m 644 "$here/kiri.service" "$1/$2/kiri.service"
-  # The password prompt for `kiri host-access` (the window's setup checklist).
-  install -D -m 644 "$here/dev.kiri.host-access.policy" "$1/usr/share/polkit-1/actions/dev.kiri.host-access.policy"
-  # NetworkManager leaves Kiri's bridges and veths alone.
-  install -D -m 644 "$here/kiri-nm.conf" "$1/usr/lib/NetworkManager/conf.d/kiri.conf"
+  install -m 755 "$bindir/hangar" "$bindir/kiri-init" "$1/usr/bin/"
+  install -m 644 "$here/hangar.service" "$1/$2/hangar.service"
+  # The password prompt for `hangar host-access` (the window's setup checklist).
+  install -D -m 644 "$here/dev.hangar.host-access.policy" "$1/usr/share/polkit-1/actions/dev.hangar.host-access.policy"
+  # NetworkManager leaves Hangar's bridges and veths alone.
+  install -D -m 644 "$here/hangar-nm.conf" "$1/usr/lib/NetworkManager/conf.d/kiri.conf"
 }
 stage_cli() { # root
-  # The plugins stay in Kiri's own directory: /usr/lib/docker/cli-plugins
+  # The plugins stay in Hangar's own directory: /usr/lib/docker/cli-plugins
   # belongs to Docker's packages (docker-compose-plugin, docker-desktop), and
   # dpkg/rpm refuse to install over their files. postinst links them there
   # through update-alternatives when the slot is free, as with /usr/bin/docker.
@@ -85,18 +85,18 @@ stage_cli() { # root
   install -m 755 "$clidir/docker-compose" "$1/usr/libexec/kiri/cli-plugins/docker-compose"
   install -m 755 "$clidir/docker-buildx" "$1/usr/libexec/kiri/cli-plugins/docker-buildx"
 }
-# The AppStream entry software centers list Kiri by, with this version.
+# The AppStream entry software centers list Hangar by, with this version.
 metainfo() { # destination
   mkdir -p "$(dirname "$1")"
-  sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/" "$root/contrib/linux/dev.kiri.Kiri.metainfo.xml" > "$1"
+  sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/" "$root/contrib/linux/dev.hangar.Hangar.metainfo.xml" > "$1"
   chmod 644 "$1"
 }
 # The window, its launcher, the app icon and the AppStream entry.
 stage_window() { # root
-  mkdir -p "$1/usr/lib/kiri" "$1/usr/share/applications"
+  mkdir -p "$1/usr/lib/hangar" "$1/usr/share/applications"
   install -m 755 "$window" "$1/usr/lib/kiri/kiri-window"
-  install -m 644 "$root/contrib/linux/kiri.desktop" "$1/usr/share/applications/kiri.desktop"
-  metainfo "$1/usr/share/metainfo/dev.kiri.Kiri.metainfo.xml"
+  install -m 644 "$root/contrib/linux/hangar.desktop" "$1/usr/share/applications/hangar.desktop"
+  metainfo "$1/usr/share/metainfo/dev.hangar.Hangar.metainfo.xml"
   for s in 16 32 64 128 256 512; do
     install -D -m 644 "$root/brand/icon/png/hangar-app-icon-$s.png" "$1/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
   done
@@ -114,11 +114,11 @@ build_deb() { # name full(0|1)
   install -m 644 "$root/LICENSE" "$root/NOTICE" "$pkg/usr/share/doc/$name/"
   cat > "$pkg/usr/share/doc/$name/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: kiri
+Upstream-Name: hangar
 Source: https://github.com/libracoder/kiri
 
 Files: *
-Copyright: 2026 Kiri
+Copyright: 2026 Hangar
 License: Apache-2.0
  See LICENSE and NOTICE in this directory.
 EOF
@@ -133,7 +133,7 @@ License: Apache-2.0
 EOF
   fi
   local size; size=$(du -sk "$pkg/usr" | cut -f1)
-  if [ "$full" = 1 ]; then other=kiri-lite; else other=kiri; fi
+  if [ "$full" = 1 ]; then other=hangar-lite; else other=hangar; fi
   cat > "$pkg/DEBIAN/control" <<EOF
 Package: $name
 Version: $version
@@ -141,7 +141,7 @@ Section: admin
 Priority: optional
 Architecture: $deb_arch
 Installed-Size: $size
-Maintainer: Kiri <kiri@canestack.com>
+Maintainer: Hangar <hangar@canestack.com>
 Homepage: https://runkiri.com
 Conflicts: $other
 Replaces: $other
@@ -149,17 +149,17 @@ $([ "$full" = 1 ] || echo "Suggests: docker-cli | docker.io")
 $([ "$full" = 1 ] && [ -n "$window" ] && echo "Depends: libc6 (>= $(glibc_floor "$window" || ldd --version | sed -n '1s/.* //p')), libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0")
 $([ "$full" = 1 ] && [ -n "$window" ] && echo "Recommends: pkexec | policykit-1")
 Description: Tiny, fast container runtime (Docker API)$([ "$full" = 1 ] || echo ", engine only")
- Kiri runs containers on this machine's kernel and speaks the Docker API on
- /run/kiri/docker.sock for users in the kiri group. No VM, no daemon other
- than kiri itself. Members of the kiri group can run containers as root on
+ Hangar runs containers on this machine's kernel and speaks the Docker API on
+ /run/hangar/docker.sock for users in the hangar group. No VM, no daemon other
+ than hangar itself. Members of the hangar group can run containers as root on
  this machine; treat it like the docker group.
 $(if [ "$full" = 1 ]; then echo " .
  This package brings the docker CLI, Compose and buildx with it, as
  Hangar.app does on the Mac: \`docker run\` works right after installing.
  A docker CLI from another package keeps precedence on PATH."; [ -n "$window" ] && echo " .
- Kiri's window is in the app menu, or: kiri ui"; else echo " .
+ Hangar's window is in the app menu, or: hangar ui"; else echo " .
  Engine only: point any docker CLI at it with
-  docker context create kiri --docker host=unix:///run/kiri/docker.sock"; fi)
+  docker context create hangar --docker host=unix:///run/hangar/docker.sock"; fi)
 EOF
   sed -i '/^$/d' "$pkg/DEBIAN/control"
   for s in postinst prerm postrm; do install -m 755 "$here/deb/$s" "$pkg/DEBIAN/$s"; done
@@ -174,7 +174,7 @@ EOF
 build_rpm() { # name full(0|1)
   local top=$work/rpm-$1
   mkdir -p "$top"/{SOURCES,BUILD,RPMS,SRPMS,SPECS}
-  cp "$bindir/kiri" "$bindir/kiri-init" "$here/kiri.service" "$here/dev.kiri.host-access.policy" "$here/kiri-nm.conf" "$root/LICENSE" "$root/NOTICE" "$top/SOURCES/"
+  cp "$bindir/hangar" "$bindir/kiri-init" "$here/hangar.service" "$here/dev.hangar.host-access.policy" "$here/hangar-nm.conf" "$root/LICENSE" "$root/NOTICE" "$top/SOURCES/"
   local with=()
   if [ "$2" = 1 ]; then
     cp "$clidir/docker" "$top/SOURCES/docker"
@@ -182,34 +182,34 @@ build_rpm() { # name full(0|1)
     with=(--define "with_cli 1")
     if [ -n "$window" ]; then
       cp "$window" "$top/SOURCES/kiri-window"
-      cp "$root/contrib/linux/kiri.desktop" "$root/brand/icon/hangar-app-icon.svg" "$top/SOURCES/"
-      metainfo "$top/SOURCES/dev.kiri.Kiri.metainfo.xml"
+      cp "$root/contrib/linux/hangar.desktop" "$root/brand/icon/hangar-app-icon.svg" "$top/SOURCES/"
+      metainfo "$top/SOURCES/dev.hangar.Hangar.metainfo.xml"
       for s in 16 32 64 128 256 512; do cp "$root/brand/icon/png/hangar-app-icon-$s.png" "$top/SOURCES/"; done
       with+=(--define "with_window 1")
     fi
   fi
   # xz at level 6, as dpkg-deb packs the .deb: rpmbuild's default (zstd at
   # level 19 on new distros, gzip on old) left the rpm about a quarter bigger.
-  # Every rpm distro Kiri supports reads xz.
+  # Every rpm distro Hangar supports reads xz.
   rpmbuild -bb --quiet --define "_topdir $top" --define "kiri_name $1" --define "kiri_version $version" --define "kiri_arch $arch" \
     --define "_binary_payload w6.xzdio" \
     --define "_unitdir /usr/lib/systemd/system" --define "_licensedir /usr/share/licenses" "${with[@]}" \
-    --target "$arch" "$here/rpm/kiri.spec"
+    --target "$arch" "$here/rpm/hangar.spec"
   local rpm; rpm=$(ls "$top"/RPMS/*/"$1"-*.rpm)
   cp "$rpm" "$outdir/"
   echo "$outdir/$(basename "$rpm")"
 }
 
 if command -v dpkg-deb >/dev/null; then
-  build_deb kiri-lite 0
-  [ -n "$clidir" ] && build_deb kiri 1
+  build_deb hangar-lite 0
+  [ -n "$clidir" ] && build_deb hangar 1
 else
   echo "dpkg-deb not found: no .deb" >&2
 fi
 if command -v rpmbuild >/dev/null; then
-  build_rpm kiri-lite 0
-  [ -n "$clidir" ] && build_rpm kiri 1
+  build_rpm hangar-lite 0
+  [ -n "$clidir" ] && build_rpm hangar 1
 else
   echo "rpmbuild not found: no .rpm (apt install rpm)" >&2
 fi
-[ -n "$clidir" ] || echo "(no cli-dir given: only kiri-lite; run fetch-cli.sh and pass its directory for the full kiri package)" >&2
+[ -n "$clidir" ] || echo "(no cli-dir given: only hangar-lite; run fetch-cli.sh and pass its directory for the full hangar package)" >&2

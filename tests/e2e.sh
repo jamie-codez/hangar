@@ -1,13 +1,13 @@
 #!/bin/bash
-# End-to-end tests: drives a running `kiri daemon` through the real docker
-# CLI (context `kiri`) and checks every result. Usage:
+# End-to-end tests: drives a running `hangar daemon` through the real docker
+# CLI (context `hangar`) and checks every result. Usage:
 #
-#   tests/e2e.sh            # functional tests (DOCKER_CONTEXT=kiri-dev for another Kiri)
+#   tests/e2e.sh            # functional tests (DOCKER_CONTEXT=hangar-dev for another Hangar)
 #   SOAK=500 tests/e2e.sh   # plus a leak soak of 500 container runs
-#   KIRI_TEST_STRICT=1 tests/e2e.sh   # what the setup lacks fails, not skipped
-#   KIRI_TEST_ONLY='^udp-|^build-dns$' tests/e2e.sh   # only the checks named
+#   HANGAR_TEST_STRICT=1 tests/e2e.sh   # what the setup lacks fails, not skipped
+#   HANGAR_TEST_ONLY='^udp-|^build-dns$' tests/e2e.sh   # only the checks named
 #
-# KIRI_TEST_ONLY is an extended regular expression matched against each
+# HANGAR_TEST_ONLY is an extended regular expression matched against each
 # check's name: the others are neither run nor counted, but the lines that
 # set up for them (containers, networks, files) still run, so a check picked
 # alone sees what it would in a full run (so a check must not be what undoes
@@ -28,40 +28,40 @@ PASS=0
 FAIL=0
 SKIP=0
 FAILED=()
-# The Kiri under test. A second Kiri (context kiri-dev, kiri-rc...) has its
-# own Finder folder (~/Kiri Dev) and no *.kiri.localhost routers: there is
-# one pair of ports 80 and 443 on a Mac, and the installed Kiri has them.
-FEATURE=${DOCKER_CONTEXT#kiri}; FEATURE=${FEATURE#-}
-# The engine under test's socket. Every `kiri` command (machines, k8s) and
-# every direct API call goes there, never to another Kiri on this Mac: once,
-# the Kubernetes checks ran on the installed Kiri and deleted its cluster.
+# The Hangar under test. A second Hangar (context hangar-dev, kiri-rc...) has its
+# own Finder folder (~/Hangar Dev) and no *.hangar.localhost routers: there is
+# one pair of ports 80 and 443 on a Mac, and the installed Hangar has them.
+FEATURE=${DOCKER_CONTEXT#hangar}; FEATURE=${FEATURE#-}
+# The engine under test's socket. Every `hangar` command (machines, k8s) and
+# every direct API call goes there, never to another Hangar on this Mac: once,
+# the Kubernetes checks ran on the installed Hangar and deleted its cluster.
 SOCK=$(docker context inspect "$DOCKER_CONTEXT" --format '{{.Endpoints.docker.Host}}' 2>/dev/null); SOCK=${SOCK#unix://}
 [ -S "$SOCK" ] || { echo "e2e: no engine socket for context $DOCKER_CONTEXT ($SOCK)"; exit 1; }
-export KIRI_SOCKET=$SOCK
-# The `kiri` CLI: $KIRI, else the binary of the engine under test (the
+export HANGAR_SOCKET=$SOCK
+# The `hangar` CLI: $KIRI, else the binary of the engine under test (the
 # process holding its socket), else a source build next to these tests.
-# The engine's own first: a target/release/kiri left from an older build
+# The engine's own first: a target/release/hangar left from an older build
 # is not what is being tested (it failed machine-stop-again, fixed since).
 # Absolute: machine-cwd runs it from another folder.
 if [ -z "${KIRI:-}" ]; then
-  KIRI=$(for p in $(lsof -t "$SOCK" 2>/dev/null); do lsof -a -d txt -Fn -p "$p" 2>/dev/null; done | sed -n 's/^n//p' | grep '/kiri$' | head -1)
-  [ -x "$KIRI" ] || KIRI=$(cd "$(dirname "$0")/.." && pwd)/target/release/kiri
+  KIRI=$(for p in $(lsof -t "$SOCK" 2>/dev/null); do lsof -a -d txt -Fn -p "$p" 2>/dev/null; done | sed -n 's/^n//p' | grep '/hangar$' | head -1)
+  [ -x "$KIRI" ] || KIRI=$(cd "$(dirname "$0")/.." && pwd)/target/release/hangar
 fi
-# KIRI_TEST_CLI=kiri: every check goes through Kiri's own commands (`kiri
-# run`, `kiri build`, `kiri compose`...) and not through `docker`. They are
+# HANGAR_TEST_CLI=hangar: every check goes through Hangar's own commands (`hangar
+# run`, `hangar build`, `hangar compose`...) and not through `docker`. They are
 # what people are told to use, so they must pass everything `docker` does.
 # One word with no spaces, as $D is used unquoted. `docker import` is
-# `kiri image import` there: `kiri import` brings things over from other tools.
-if [ "${KIRI_TEST_CLI:-docker}" = kiri ]; then
-  [ -x "$KIRI" ] || { echo "e2e: KIRI_TEST_CLI=kiri, but no kiri binary found (set KIRI)"; exit 1; }
-  KIRI_AS_D=$(mktemp -d)/kiri
-  printf '#!/bin/sh\n[ "$1" = import ] && { shift; set -- image import "$@"; }\nexec %s "$@"\n' "$(printf %q "$KIRI")" > "$KIRI_AS_D"
-  chmod +x "$KIRI_AS_D"
-  D=$KIRI_AS_D
-  trap 'rm -rf "$(dirname "$KIRI_AS_D")"' EXIT
+# `hangar image import` there: `hangar import` brings things over from other tools.
+if [ "${HANGAR_TEST_CLI:-docker}" = hangar ]; then
+  [ -x "$KIRI" ] || { echo "e2e: HANGAR_TEST_CLI=hangar, but no hangar binary found (set KIRI)"; exit 1; }
+  HANGAR_AS_D=$(mktemp -d)/hangar
+  printf '#!/bin/sh\n[ "$1" = import ] && { shift; set -- image import "$@"; }\nexec %s "$@"\n' "$(printf %q "$KIRI")" > "$HANGAR_AS_D"
+  chmod +x "$HANGAR_AS_D"
+  D=$HANGAR_AS_D
+  trap 'rm -rf "$(dirname "$HANGAR_AS_D")"' EXIT
   echo "e2e: commands go through $KIRI"
 fi
-if [ -z "$FEATURE" ]; then KF="$HOME/Kiri"; else KF="$HOME/Kiri $(printf %s "${FEATURE:0:1}" | tr a-z A-Z)${FEATURE:1}"; fi
+if [ -z "$FEATURE" ]; then KF="$HOME/Hangar"; else KF="$HOME/Hangar $(printf %s "${FEATURE:0:1}" | tr a-z A-Z)${FEATURE:1}"; fi
 KFQ=$(printf %q "$KF")
 
 # t NAME EXPECTED COMMAND... : passes when the command's output (stdout+stderr,
@@ -109,11 +109,11 @@ code() {
   fi
 }
 
-# selected NAME: whether KIRI_TEST_ONLY (unset: every check) picks check NAME.
+# selected NAME: whether HANGAR_TEST_ONLY (unset: every check) picks check NAME.
 UNSELECTED=0
 selected() {
-  [ -z "${KIRI_TEST_ONLY:-}" ] && return 0
-  [[ $1 =~ $KIRI_TEST_ONLY ]] && return 0
+  [ -z "${HANGAR_TEST_ONLY:-}" ] && return 0
+  [[ $1 =~ $HANGAR_TEST_ONLY ]] && return 0
   UNSELECTED=$((UNSELECTED + 1))
   return 1
 }
@@ -129,20 +129,20 @@ section() { printf '\n== %s\n' "$1"; SEC_ONLY=; SEC_NEEDS=; }
 SKIP_WHY=()
 skip() { selected "$1" || return 0; SKIP=$((SKIP + 1)); SKIP_WHY+=("$2"); printf '  SKIP %s (%s)\n' "$1" "$2"; }
 
-# Where each check runs. Kiri runs containers in its own Linux VM on macOS
+# Where each check runs. Hangar runs containers in its own Linux VM on macOS
 # (SYS=mac), and on the host's own kernel on Linux (linux) and in WSL 2
-# (wsl). The engine says which: the VM's kernel is Kiri's ("6.18-kiri"),
-# WSL 2's is Microsoft's. KIRI_TEST_SYSTEM=mac|linux|wsl says it instead.
+# (wsl). The engine says which: the VM's kernel is Hangar's ("6.18-kiri"),
+# WSL 2's is Microsoft's. HANGAR_TEST_SYSTEM=mac|linux|wsl says it instead.
 KVER=$($D version --format '{{.Server.KernelVersion}}' 2>/dev/null)
-case ${KIRI_TEST_SYSTEM:-} in
-  mac | linux | wsl) SYS=$KIRI_TEST_SYSTEM ;;
+case ${HANGAR_TEST_SYSTEM:-} in
+  mac | linux | wsl) SYS=$HANGAR_TEST_SYSTEM ;;
   *) case $KVER in *-kiri) SYS=mac ;; *[Mm]icrosoft*) SYS=wsl ;; *) SYS=linux ;; esac ;;
 esac
 sys_name() { case $1 in mac) echo macOS ;; linux) echo "Linux host" ;; wsl) echo WSL ;; *) echo "$1" ;; esac; }
 sys_names() { local out='' s; for s in ${1//,/ }; do out="${out:+$out and }$(sys_name "$s")"; done; echo "$out"; }
 # What this setup lacks for some checks: NO_<WHAT> is empty when it is
 # there, else the reason. `needs WHAT` skips a check while it is missing;
-# KIRI_TEST_STRICT=1 (for runs meant to have everything) fails it instead.
+# HANGAR_TEST_STRICT=1 (for runs meant to have everything) fails it instead.
 # shellcheck disable=SC2034 # read through `missing`
 NO_TTY='' NO_BUILDX='' NO_FINDER='' NO_AMD64='' NO_HOMES_DIR=''
 # A terminal: macOS's BSD script (util-linux's takes other arguments), else
@@ -151,7 +151,7 @@ if [ "$(uname -s)" = Darwin ] && command -v script >/dev/null; then PTY="script 
 elif python3 -c 'import pty' >/dev/null 2>&1; then PTY="python3 $(printf %q "$(cd "$(dirname "$0")" && pwd)/lib/pty-run.py")"
 else PTY=false; NO_TTY="no terminal (neither BSD script nor python3)"; fi
 docker buildx version >/dev/null 2>&1 || NO_BUILDX="buildx not installed"
-# A session without the Mac's disk access (SSH, a fresh terminal) is refused ~/Kiri.
+# A session without the Mac's disk access (SSH, a fresh terminal) is refused ~/Hangar.
 [ "$SYS" = mac ] && case $(ls "$KF" 2>&1 >/dev/null) in *'Operation not permitted'*) true ;; *) false ;; esac && NO_FINDER="no access to $KF from this session (Full Disk Access)"
 # A file's SHA-256, whichever tool the system has.
 if command -v shasum >/dev/null; then SHA="shasum -a 256"; else SHA=sha256sum; fi
@@ -172,10 +172,10 @@ needs() {
   local why; why=$(missing "$1"); shift
   if [ -z "$why" ]; then "$@"; else skip_setup "$2" "$why"; fi
 }
-# skip_setup NAME REASON: missing in this setup, a failure under KIRI_TEST_STRICT=1.
+# skip_setup NAME REASON: missing in this setup, a failure under HANGAR_TEST_STRICT=1.
 skip_setup() {
   selected "$1" || return 0
-  if [ "${KIRI_TEST_STRICT:-0}" = 1 ]; then
+  if [ "${HANGAR_TEST_STRICT:-0}" = 1 ]; then
     FAIL=$((FAIL + 1)); FAILED+=("$1"); printf '  FAIL %s (strict: %s)\n' "$1" "$2"; kiri_guard "$1"
   else skip "$@"; fi
 }
@@ -195,7 +195,7 @@ gate() {
 BRIDGE_GW=172.17.0.1 DEFAULT_NS=172.17.0.1 HOSTNET_ADDR=192.168.64. HOSTNET_IF=eth0 HOST_UPS=1024
 if [ "$SYS" != mac ]; then
   # Docker's 172.17.0.0/16 unless the host is already on it (Docker's
-  # docker0, Kiri in another engine's container): then the first free
+  # docker0, Hangar in another engine's container): then the first free
   # subnet (daemon/network.rs). As the engine says.
   BRIDGE_GW=$($D network inspect bridge -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null)
   BRIDGE_GW=${BRIDGE_GW:-172.17.0.1}
@@ -230,20 +230,20 @@ cleanup() {
 
 cleanup
 
-# Images come from KIRI_TEST_REGISTRY (tests/lib/images.sh), never from
+# Images come from HANGAR_TEST_REGISTRY (tests/lib/images.sh), never from
 # Docker Hub, whose hourly limit a few runs use up. The anonymous pulls left
 # on Docker Hub now and at the end show whether the run made any.
 IMAGES_SH="$(cd "$(dirname "$0")" && pwd)/lib/images.sh"
 # shellcheck source=SCRIPTDIR/lib/images.sh
 . "$IMAGES_SH"
 HUB_LEFT0=$(kiri_hub_left)
-kiri_seed_images $KIRI_IMAGES_E2E || echo "e2e: an image could not be fetched; the checks that run it will fail"
-# Each Kiri's own builder: <context>-build (kiri-build for context kiri, and so on),
-# so builds go to the Kiri under test and not to another one on this Mac.
-BX=${KIRI_BUILDER:-$DOCKER_CONTEXT-build}
+kiri_seed_images $HANGAR_IMAGES_E2E || echo "e2e: an image could not be fetched; the checks that run it will fail"
+# Each Hangar's own builder: <context>-build (kiri-build for context hangar, and so on),
+# so builds go to the Hangar under test and not to another one on this Mac.
+BX=${HANGAR_BUILDER:-$DOCKER_CONTEXT-build}
 # buildx pulls its BuildKit image every time it makes the builder's
 # container, also when the image is here. A builder this suite makes takes
-# the image from its registry-qualified address; for Kiri's own builder, Kiri
+# the image from its registry-qualified address; for Hangar's own builder, Hangar
 # makes the container from the image already seeded (moby/buildkit), asked
 # here before buildx would.
 docker buildx inspect "$BX" >/dev/null 2>&1 || docker buildx create --name "$BX" --driver docker-container --driver-opt default-load=true --driver-opt "image=$(kiri_image_remote moby/buildkit:buildx-stable-1)" "$DOCKER_CONTEXT" >/dev/null
@@ -251,16 +251,16 @@ BXC=buildx_buildkit_${BX}0
 if ! $D container inspect "$BXC" >/dev/null 2>&1 && [ "$(curl -s --unix-socket "$SOCK" http://d/kiri/builder | python3 -c 'import json,sys; print(json.load(sys.stdin).get("container", ""))' 2>/dev/null)" = "$BXC" ]; then
   curl -s -o /dev/null --unix-socket "$SOCK" -X POST -H 'Content-Type: application/json' -d '{}' "http://d/v1.47/containers/create?name=$BXC"
 fi
-# After a check pulled KIRI_TEST_REGISTRY's IMAGE: tagged IMAGE, the qualified tag removed.
-as_plain() { $D tag "$KIRI_REG/$1" "$1" >/dev/null 2>&1 && $D rmi "$KIRI_REG/$1" >/dev/null 2>&1; }
+# After a check pulled HANGAR_TEST_REGISTRY's IMAGE: tagged IMAGE, the qualified tag removed.
+as_plain() { $D tag "$HANGAR_REG/$1" "$1" >/dev/null 2>&1 && $D rmi "$HANGAR_REG/$1" >/dev/null 2>&1; }
 
 section "engine"
-t version-server "Kiri" $D version
+t version-server "Hangar" $D version
 t version-api "1.47" $D version --format '{{.Server.APIVersion}}'
 # What Testcontainers needs (#222, #121), asked as docker-java asks: a Docker
-# Engine version (Kiri's own beside it), the image's CMD for "Cmd": [], the
+# Engine version (Hangar's own beside it), the image's CMD for "Cmd": [], the
 # connection kept after a copy, log follow, one timestamp a line.
-t version-kiri-component "Kiri=" $D version --format '{{range .Server.Components}}{{.Name}}={{.Version}} {{end}}'
+t version-kiri-component "Hangar=" $D version --format '{{range .Server.Components}}{{.Name}}={{.Version}} {{end}}'
 for c in version cmd keepalive close follow follow-created timestamps exec endpoints copy-after-start; do
   t "testcontainers-$c" "ok $c" python3 "$(dirname "$0")/testcontainers-api.py" "$SOCK" "$c"
 done
@@ -299,20 +299,20 @@ t body-too-large-chunked "413 exit 0" bash -c "curl -s -m 20 -o /dev/null -w '%{
 rm -f "$BIGBODY"
 $D rm -f e2e-close >/dev/null 2>&1
 # Ryuk mounts the engine's socket and talks to it from inside.
-t socket-mount-reaches-kiri "Kiri" $D run --rm -v "$SOCK:/var/run/docker.sock" docker:cli docker version --format '{{.Server.Platform.Name}}'
-t info-os "Kiri" $D info --format '{{.OperatingSystem}}'
+t socket-mount-reaches-kiri "Hangar" $D run --rm -v "$SOCK:/var/run/docker.sock" docker:cli docker version --format '{{.Server.Platform.Name}}'
+t info-os "Hangar" $D info --format '{{.OperatingSystem}}'
 t info-cgroup "2" $D info --format '{{.CgroupVersion}}'
 # Compose's `up` and `logs -f` read the daemon's time before they attach (#346).
 t info-system-time "$(date -u +%Y-%m-%dT)" $D info --format '{{.SystemTime}}'
 
 section "images"
-# Real pulls, from KIRI_TEST_REGISTRY (the same official images as Docker Hub).
-t pull-alpine "alpine:latest" $D pull "$KIRI_REG/alpine:latest"
+# Real pulls, from HANGAR_TEST_REGISTRY (the same official images as Docker Hub).
+t pull-alpine "alpine:latest" $D pull "$HANGAR_REG/alpine:latest"
 as_plain alpine:latest
-t pull-busybox "busybox" $D pull "$KIRI_REG/busybox"
+t pull-busybox "busybox" $D pull "$HANGAR_REG/busybox"
 as_plain busybox:latest
 # "Status:" and not the tag: a refused pull names the tag too, and would pass.
-t pull-tag "Status:" $D pull "$KIRI_REG/alpine:3.21"
+t pull-tag "Status:" $D pull "$HANGAR_REG/alpine:3.21"
 t images-list "alpine" $D images
 # Newest first, as Docker lists them (#364).
 t images-newest-first "sorted" bash -c "$D images --format '{{.CreatedAt}}' | sort -rc && echo sorted"
@@ -320,9 +320,9 @@ t image-inspect-arch "$($D version -f '{{.Server.Arch}}')" $D image inspect -f '
 t image-inspect-cmd "/bin/sh" $D image inspect -f '{{.Config.Cmd}}' alpine
 # RootFS.Layers are the config's uncompressed diff_ids, not the manifest's compressed blob digests.
 t image-inspect-rootfs-diffid "same" bash -c "cfg=blobs/sha256/\$($D image inspect -f '{{.Id}}' alpine | sed 's/^sha256://'); want=\$($D save alpine | tar -xOf - \"\$cfg\" | tr -d '\n\r ' | sed -n 's/.*\"diff_ids\":\[\"\(sha256:[0-9a-f]*\)\".*/\1/p'); [ -n \"\$want\" ] && [ \"\$($D image inspect -f '{{index .RootFS.Layers 0}}' alpine)\" = \"\$want\" ] && echo same"
-code pull-missing 1 $D pull "$KIRI_REG/kiri-does-not-exist/nope:none"
-t rmi "Untagged" $D rmi "$KIRI_REG/alpine:3.21"
-code rmi-missing 1 $D rmi "$KIRI_REG/alpine:3.21"
+code pull-missing 1 $D pull "$HANGAR_REG/kiri-does-not-exist/nope:none"
+t rmi "Untagged" $D rmi "$HANGAR_REG/alpine:3.21"
+code rmi-missing 1 $D rmi "$HANGAR_REG/alpine:3.21"
 # A client may send the repository slash percent-encoded (Java Testcontainers
 # does); both forms must name the same image (issue #223).
 $D tag alpine mongodb/mongodb-atlas-local:8.0 >/dev/null
@@ -576,19 +576,19 @@ code rm-with-restart-refused 125 $D run --rm --restart always alpine true
 # the layer is sent again, not "layer ... is not unpacked". busybox's single
 # layer is the one with bin/busybox and no alpine-release.
 # The layers are on the VM's disk (/dev/vda); on a Linux host or in WSL, in
-# /var/lib/kiri/layers on the host's, reached through its first process.
+# /var/lib/hangar/layers on the host's, reached through its first process.
 if [ "$SYS" = mac ]; then
   t start-restores-layer "KEPT AGAIN" bash -c "$D rm -f relayer >/dev/null 2>&1; $D run --name relayer busybox:1.36 sh -c '[ -e /kept ] && echo AGAIN >> /kept || echo KEPT > /kept' && $D run --rm --privileged alpine sh -c 'mkdir -p /m && mount -t ext4 /dev/vda /m && for d in /m/layers/*/; do [ -e \$d/bin/busybox ] && [ ! -e \$d/etc/alpine-release ] && rm -rf \$d \${d%/}.done; done; umount /m' && $D start -a relayer >/dev/null && $D cp relayer:/kept - | tar -xO | tr '\\n' ' '; $D rm -f relayer >/dev/null"
 else
-  t start-restores-layer "KEPT AGAIN" bash -c "$D rm -f relayer >/dev/null 2>&1; $D run --name relayer busybox:1.36 sh -c '[ -e /kept ] && echo AGAIN >> /kept || echo KEPT > /kept' && $D run --rm --privileged --pid host alpine nsenter -t 1 -m -- sh -c 'for d in /var/lib/kiri/layers/*/; do [ -e \$d/bin/busybox ] && [ ! -e \$d/etc/alpine-release ] && rm -rf \$d \${d%/}.done; done; true' && $D start -a relayer >/dev/null && $D cp relayer:/kept - | tar -xO | tr '\\n' ' '; $D rm -f relayer >/dev/null"
+  t start-restores-layer "KEPT AGAIN" bash -c "$D rm -f relayer >/dev/null 2>&1; $D run --name relayer busybox:1.36 sh -c '[ -e /kept ] && echo AGAIN >> /kept || echo KEPT > /kept' && $D run --rm --privileged --pid host alpine nsenter -t 1 -m -- sh -c 'for d in /var/lib/hangar/layers/*/; do [ -e \$d/bin/busybox ] && [ ! -e \$d/etc/alpine-release ] && rm -rf \$d \${d%/}.done; done; true' && $D start -a relayer >/dev/null && $D cp relayer:/kept - | tar -xO | tr '\\n' ' '; $D rm -f relayer >/dev/null"
 fi
 
 section "engine Stop and Start"
-# Kiri's Stop is the engine's stop, not the user's, as stopping Docker's
+# Hangar's Stop is the engine's stop, not the user's, as stopping Docker's
 # daemon is: Start brings back what `always` and `unless-stopped` kept
-# running, but not one the user stopped (docker stop) while Kiri was
+# running, but not one the user stopped (docker stop) while Hangar was
 # stopped, which answers 204 (#181, #216). A Stop right after Start stops
-# the restarts under way too: nothing runs while Kiri is stopped (#181).
+# the restarts under way too: nothing runs while Hangar is stopped (#181).
 SQ=$(printf %q "$SOCK")
 POST="curl -s -o /dev/null -w %{http_code} --unix-socket $SQ -X POST"
 RUNNING="$D inspect -f '{{.Name}}={{.State.Running}}' ss-us ss-al ss-user ss-no | tr -d / | tr '\n' ' '"
@@ -606,9 +606,9 @@ t engine-start-brings-back "ss-us=true ss-al=true ss-user=false ss-no=false" bas
 for i in 1 2 3 4; do $D run -d --name ss-al$i --restart always alpine sleep 1d >/dev/null; done
 t engine-start-then-stop "204 204 204" bash -c "echo \$($POST http://d/kiri/stop) \$($POST http://d/kiri/wake) \$($POST http://d/kiri/stop)"
 t engine-start-then-stop-none-run "running: 0" bash -c "sleep 5; echo running: \$($D ps -q --filter name=ss- | wc -l | tr -d ' ')"
-t engine-start-then-stop-refused "Kiri is stopped" $D run --rm alpine true
+t engine-start-then-stop-refused "Hangar is stopped" $D run --rm alpine true
 # And says what ends it, from the command line too (#93).
-t engine-stopped-says-kiri-start "kiri start" $D run --rm alpine true
+t engine-stopped-says-hangar-start "hangar start" $D run --rm alpine true
 t engine-start-again "204" $POST http://d/kiri/wake
 t engine-start-again-brings-back "6" bash -c "for i in \$(seq 100); do n=\$($D ps -q --filter name=ss-al | wc -l | tr -d ' '); [ \$n = 5 ] && [ \"\$($D inspect -f '{{.State.Running}}' ss-us)\" = true ] && break; sleep 0.2; done; echo \$((n + 1))"
 $D rm -f ss-us ss-al ss-user ss-no ss-al1 ss-al2 ss-al3 ss-al4 >/dev/null 2>&1
@@ -771,7 +771,7 @@ t ipam-route "default via 10.231.0.254" $D run --rm --network ipamnet alpine ip 
 t ipam-overlap "Pool overlaps with other one on this address space" $D network create --subnet 10.231.0.0/16 ipamnet2
 t ipam-bad-gateway "no matching subnet for gateway" $D network create --subnet 10.232.0.0/24 --gateway 10.9.0.1 ipamnet3
 # A bridge name of one's own is refused, not reported and left unapplied:
-# Kiri's firewall knows its bridges by name (#423). Empty is Docker's unset.
+# Hangar's firewall knows its bridges by name (#423). Empty is Docker's unset.
 t bridge-name-refused "does not support the network option com.docker.network.bridge.name" $D network create -o com.docker.network.bridge.name=cp-isolated --subnet 10.234.0.0/24 bridgename
 code bridge-name-nothing-made 1 $D network inspect bridgename
 t bridge-name-empty "map[]" bash -c "$D network create -o com.docker.network.bridge.name= bridgename >/dev/null && $D network inspect -f '{{.Options}}' bridgename; $D network rm bridgename >/dev/null"
@@ -909,10 +909,10 @@ t port-curl "Welcome to nginx" curl -s -m 5 http://localhost:18180
 t port-ps "0.0.0.0:18180->80/tcp" $D ps --filter name=pub --format '{{.Ports}}'
 t port-cmd "18180" $D port pub
 t port-inspect '{"80/tcp":[{"HostIp":"","HostPort":"18180"}]} {"80/tcp":{}}' $D inspect -f '{{json .HostConfig.PortBindings}} {{json .Config.ExposedPorts}}' pub
-t distribution '"Platforms":[{"architecture":' curl -s --unix-socket "$SOCK" "http://d/v1.47/distribution/$KIRI_REG/alpine:3.21/json"
+t distribution '"Platforms":[{"architecture":' curl -s --unix-socket "$SOCK" "http://d/v1.47/distribution/$HANGAR_REG/alpine:3.21/json"
 # The body is printed too: a registry's "too many requests" comes back as a
 # 500 that says so.
-t distribution-missing " 404" curl -s -w ' %{http_code}' --unix-socket "$SOCK" "http://d/v1.47/distribution/$KIRI_REG/no-such-image-kiri-test/json"
+t distribution-missing " 404" curl -s -w ' %{http_code}' --unix-socket "$SOCK" "http://d/v1.47/distribution/$HANGAR_REG/no-such-image-kiri-test/json"
 t port-many "50" bash -c "for i in \$(seq 50); do curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://localhost:18180; done | grep -c 200"
 t port-parallel "20" bash -c "for i in \$(seq 20); do curl -s -m 10 -o /dev/null -w '%{http_code}\n' http://localhost:18180 & done; wait"
 t port-big "10485760" bash -c "$D exec pub sh -c 'head -c 10485760 /dev/urandom > /usr/share/nginx/html/big.bin' && curl -s -m 30 -o /dev/null -w '%{size_download}' http://localhost:18180/big.bin"
@@ -961,7 +961,7 @@ t hostnet-published-every-address "Welcome to nginx" $D run --rm --network host 
 # Gone with the container: the port is free in the host's network again.
 t hostnet-published-gone "ok" bash -c "$D rm -f hn-lo >/dev/null; $D run --rm --network host alpine sh -c '(wget -qO- -T 3 http://127.0.0.1:18093/ >/dev/null 2>&1 || wget -qO- -T 3 http://localhost:18093/ >/dev/null 2>&1) && echo still-there || echo ok'"
 $D rm -f hn-all >/dev/null 2>&1
-# In the VM a host-network container asks Kiri's resolver, as the default
+# In the VM a host-network container asks Hangar's resolver, as the default
 # bridge's do, so a lookup the Mac's resolver for the VM network refuses
 # goes through the Mac (#732). host.docker.internal answers only there.
 only mac t hostnet-dns-kiri "198.19.248.254" $D run --rm --network host alpine nslookup -timeout=5 host.docker.internal
@@ -971,30 +971,30 @@ kill "$HTTP_PID" ${HTTP_LO_PID:+"$HTTP_LO_PID"}; rm -rf "$HTTP_DIR"
 
 section "container domains"
 if [ -z "$FEATURE" ]; then
-  $D run -d --name dom nginx:alpine >/dev/null; ready http://dom.kiri.localhost
-  t domain-http "Welcome to nginx" curl -s -m 5 http://dom.kiri.localhost
-  t domain-unknown "No running container" curl -s -m 5 http://nope.kiri.localhost
+  $D run -d --name dom nginx:alpine >/dev/null; ready http://dom.hangar.localhost
+  t domain-http "Welcome to nginx" curl -s -m 5 http://dom.hangar.localhost
+  t domain-unknown "No running container" curl -s -m 5 http://nope.hangar.localhost
   # A container that publishes the router's port gets it (Laravel Sail's
   # 80:80); the router takes it back once the container is gone.
   t domain-port-yield "Welcome to nginx" bash -c "$D run -d --name p80 -p 80:80 nginx:alpine >/dev/null && sleep 1 && curl -s -m 5 http://127.0.0.1/"
   $D rm -f p80 >/dev/null
-  t domain-port-back "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dom.kiri.localhost | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dom.kiri.localhost"
+  t domain-port-back "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dom.hangar.localhost | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dom.hangar.localhost"
   $D rm -f dom >/dev/null
 else
-  skip domain-http "only the installed Kiri serves *.kiri.localhost"
-  skip domain-unknown "only the installed Kiri serves *.kiri.localhost"
-  skip domain-port-yield "only the installed Kiri has the router on port 80"
-  skip domain-port-back "only the installed Kiri has the router on port 80"
+  skip domain-http "only the installed Hangar serves *.hangar.localhost"
+  skip domain-unknown "only the installed Hangar serves *.hangar.localhost"
+  skip domain-port-yield "only the installed Hangar has the router on port 80"
+  skip domain-port-back "only the installed Hangar has the router on port 80"
 fi
 
 # Settings → Domains moves the routers with no restart; a taken port
-# changes nothing. Kiri Dev has no routers until given ports, so there the
+# changes nothing. Hangar Dev has no routers until given ports, so there the
 # move starts them, and its settings file goes afterwards.
 section "domain router ports"
 dport() { curl -s --unix-socket "$SOCK" http://d/kiri/domains | python3 -c "import json,sys; print(json.load(sys.stdin)['$1']['port'])"; }
 OLD_HTTP=$(dport http) OLD_HTTPS=$(dport https)
-# A test copy (Kiri Repro, Kiri Dev) starts with no routers unless given
-# ports of its own (domains.json): then OLD_HTTP is 80, the installed Kiri's.
+# A test copy (Hangar Repro, Hangar Dev) starts with no routers unless given
+# ports of its own (domains.json): then OLD_HTTP is 80, the installed Hangar's.
 OWN_PORTS=; [ -n "$FEATURE" ] && [ -f "$HOME/.kiri-$FEATURE/domains.json" ] && OWN_PORTS=1
 $D run -d --name dmv nginx:alpine >/dev/null
 $D run -d --name dhold -p 18799:80 nginx:alpine >/dev/null
@@ -1003,35 +1003,35 @@ t domain-ports-zero "1 to 65535" curl -s --unix-socket "$SOCK" -X POST -d '{"htt
 t domain-ports-taken "18799 is in use" curl -s --unix-socket "$SOCK" -X POST -d '{"http":18799,"https":18743}' http://d/kiri/domains
 t domain-ports-unchanged "$OLD_HTTP" bash -c "curl -s --unix-socket '$SOCK' http://d/kiri/domains | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"http\"][\"port\"])'"
 t domain-ports-move '"port":18780' curl -s --unix-socket "$SOCK" -X POST -d '{"http":18780,"https":18743}' http://d/kiri/domains
-t domain-ports-http "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.kiri.localhost:18780 | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.kiri.localhost:18780"
-t domain-ports-https "Welcome to nginx" curl -sk -m 5 https://dmv.kiri.localhost:18743
+t domain-ports-http "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.hangar.localhost:18780 | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.hangar.localhost:18780"
+t domain-ports-https "Welcome to nginx" curl -sk -m 5 https://dmv.hangar.localhost:18743
 # The "no such container" page lists the running containers only when asked
 # by one of this machine's own names: a page reached through DNS rebinding
 # asks with its own domain as the Host and could otherwise read the list.
-t domain-list-local "dmv.kiri.local" curl -s -m 5 -H 'Host: nope.kiri.localhost' http://127.0.0.1:18780
+t domain-list-local "dmv.hangar.local" curl -s -m 5 -H 'Host: nope.hangar.localhost' http://127.0.0.1:18780
 t domain-list-foreign-host "listed 0" bash -c "curl -s -m 5 -H 'Host: rebind.example.com' http://127.0.0.1:18780 | grep -c dmv | sed 's/^/listed /'"
-# The old port is free afterwards: only the installed Kiri's (Kiri Dev's
-# old port 80 is the installed Kiri's own router).
+# The old port is free afterwards: only the installed Hangar's (Hangar Dev's
+# old port 80 is the installed Hangar's own router).
 if [ -z "$FEATURE" ]; then
-  t domain-ports-old-free "closed" bash -c "curl -s -m 2 -o /dev/null http://dmv.kiri.localhost:$OLD_HTTP && echo open || echo closed"
+  t domain-ports-old-free "closed" bash -c "curl -s -m 2 -o /dev/null http://dmv.hangar.localhost:$OLD_HTTP && echo open || echo closed"
 else
-  skip domain-ports-old-free "port $OLD_HTTP is the installed Kiri's"
+  skip domain-ports-old-free "port $OLD_HTTP is the installed Hangar's"
 fi
 # A container can still take the moved port, and gives it back.
 t domain-ports-yield "Welcome to nginx" bash -c "$D run -d --name d18780 -p 18780:80 nginx:alpine >/dev/null && sleep 1 && curl -s -m 5 http://127.0.0.1:18780/"
 $D rm -f d18780 >/dev/null
-t domain-ports-back "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.kiri.localhost:18780 | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.kiri.localhost:18780"
+t domain-ports-back "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.hangar.localhost:18780 | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.hangar.localhost:18780"
 if [ -z "$FEATURE" ]; then
   # t execs its command, so this is curl itself: a shell function there would never run.
   t domain-ports-restore "\"port\":$OLD_HTTP" curl -s --unix-socket "$SOCK" -X POST -H 'Content-Type: application/json' -d "{\"http\":$OLD_HTTP,\"https\":$OLD_HTTPS}" http://d/kiri/domains
-  t domain-ports-restored "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.kiri.localhost:$OLD_HTTP | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.kiri.localhost:$OLD_HTTP"
+  t domain-ports-restored "Welcome to nginx" bash -c "for i in \$(seq 20); do curl -s -m 2 http://dmv.hangar.localhost:$OLD_HTTP | grep -q nginx && break; sleep 0.5; done; curl -s -m 5 http://dmv.hangar.localhost:$OLD_HTTP"
 elif [ -n "$OWN_PORTS" ]; then
   # Ports of its own at the start: back to them.
   t domain-ports-restore "\"port\":$OLD_HTTP" curl -s --unix-socket "$SOCK" -X POST -H 'Content-Type: application/json' -d "{\"http\":$OLD_HTTP,\"https\":$OLD_HTTPS}" http://d/kiri/domains
 else
   # No routers at the start: back to none, which frees 18780 and 18743 now,
-  # not at its next restart, and never takes 80 and 443 from the installed Kiri.
-  # Through `kiri domains reset` (CLI first); the API itself when $KIRI is
+  # not at its next restart, and never takes 80 and 443 from the installed Hangar.
+  # Through `hangar domains reset` (CLI first); the API itself when $KIRI is
   # missing or older than that command.
   if [ -x "$KIRI" ] && "$KIRI" domains >/dev/null 2>&1; then
     t domain-ports-reset "HTTP 80 off HTTPS 443 off" bash -c "$(printf %q "$KIRI") domains reset | tr -s ' \n' ' ' | sed 's/ \$//'"
@@ -1140,7 +1140,7 @@ t bind-inotify "n f c f w f d f d old" bash -c "mkdir -p $BIND/watched && echo o
 t bind-link-repointed "one two one" bash -c "mkdir -p $BIND/rel/r1 $BIND/rel/r2 && echo one > $BIND/rel/r1/v && echo two > $BIND/rel/r2/v && ln -sfn r1 $BIND/rel/current && $D rm -f relink >/dev/null 2>&1; $D run -d --name relink -v $BIND/rel/current:/app alpine sleep 300 >/dev/null && a=\$($D exec relink cat /app/v) && ln -sfn r2 $BIND/rel/current && sleep 1.5 && $D restart -t 0 relink >/dev/null && b=\$($D exec relink cat /app/v) && $D stop -t 0 relink >/dev/null && ln -sfn r1 $BIND/rel/current && sleep 1.5 && $D start relink >/dev/null && c=\$($D exec relink cat /app/v); $D rm -f relink >/dev/null; rm -rf $BIND/rel; echo \$a \$b \$c"
 t vol-persist "kept" bash -c "$D run --rm -v tvol:/v alpine sh -c 'echo kept > /v/f' && $D run --rm -v tvol:/v alpine cat /v/f"
 t vol-ls "tvol" $D volume ls
-t vol-inspect "/var/lib/kiri/volumes/tvol/_data" $D volume inspect -f '{{.Mountpoint}}' tvol
+t vol-inspect "/var/lib/hangar/volumes/tvol/_data" $D volume inspect -f '{{.Mountpoint}}' tvol
 t vol-copyup "index.html" $D run --rm -v thtml:/usr/share/nginx/html nginx:alpine ls /usr/share/nginx/html
 t vol-nocopy-empty "0" $D run --rm --mount type=volume,source=tempty,target=/usr/share/nginx/html,volume-nocopy nginx:alpine sh -c 'ls /usr/share/nginx/html | wc -l'
 # A new volume takes the image directory's owner, mode and files, as Docker
@@ -1322,13 +1322,13 @@ services:
 volumes:
   cachedata: {}
 YAML
-mkdir -p "$CP/html" && echo "compose on kiri" > "$CP/html/index.html"
+mkdir -p "$CP/html" && echo "compose on hangar" > "$CP/html/index.html"
 t compose-up "Started" bash -c "cd $CP && $D compose -p kiritest up -d 2>&1"
 ready http://localhost:18380
-t compose-port "compose on kiri" curl -s -m 5 http://localhost:18380
+t compose-port "compose on hangar" curl -s -m 5 http://localhost:18380
 t compose-dns "PONG" bash -c "cd $CP && $D compose -p kiritest exec -T web sh -c 'apk add -q redis >/dev/null 2>&1; redis-cli -h cache ping || { cat /etc/resolv.conf; nslookup cache; ip addr show eth0; }'"
 t compose-ps "running" bash -c "cd $CP && $D compose -p kiritest ps --format '{{.State}}'"
-if [ -z "$FEATURE" ]; then t compose-domain "compose on kiri" curl -s -m 5 http://web.kiritest.kiri.localhost; else skip compose-domain "only the installed Kiri serves *.kiri.localhost"; fi
+if [ -z "$FEATURE" ]; then t compose-domain "compose on hangar" curl -s -m 5 http://web.kiritest.hangar.localhost; else skip compose-domain "only the installed Hangar serves *.hangar.localhost"; fi
 t compose-down "Removed" bash -c "cd $CP && $D compose -p kiritest down -v 2>&1"
 t compose-clean "0" bash -c "$D ps -aq --filter label=com.docker.compose.project=kiritest | wc -l | tr -d ' '"
 t compose-bystander "bystander" $D ps --format '{{.Names}}'
@@ -1336,7 +1336,7 @@ $D rm -f bystander >/dev/null
 rm -rf "$CP"
 
 section "healthchecks and a Compose dev stack (#358)"
-# Kiri runs healthchecks itself; Compose's depends_on conditions, --wait and
+# Hangar runs healthchecks itself; Compose's depends_on conditions, --wait and
 # local bind volumes are built on them.
 $D run -d --name hc-ok --health-cmd true --health-interval 1s alpine sleep 120 >/dev/null
 $D run -d --name hc-bad --health-cmd 'exit 1' --health-interval 1s --health-retries 3 alpine sleep 120 >/dev/null
@@ -1354,7 +1354,7 @@ $D rm -f hc-ok hc-bad hc-slow hc-start >/dev/null
 HC=$(mktemp -d); mkdir -p "$HC/app" "$HC/shared"
 # FROM a registry-qualified alpine: BuildKit asks the registry for a FROM
 # image's metadata even when the engine has it, and plain alpine is Docker Hub.
-printf 'FROM %s\nRUN echo built > /built\n' "$KIRI_REG/alpine:latest" > "$HC/app/Dockerfile"
+printf 'FROM %s\nRUN echo built > /built\n' "$HANGAR_REG/alpine:latest" > "$HC/app/Dockerfile"
 cat > "$HC/compose.yaml" <<YAML
 services:
   db:
@@ -1533,16 +1533,16 @@ $D rm -f pv >/dev/null
 section "kernel: netfilter, tc and interfaces"
 # Every line of tests/kernel-features.sh (nftables expressions, the iptables
 # matches and targets, ipset, IPVS, tc, ss, macvlan/WireGuard/IPsec...) is
-# one check: Kiri's guest kernel builds them all in, as it loads no modules.
+# one check: Hangar's guest kernel builds them all in, as it loads no modules.
 KFEAT=$(perl -e 'alarm 180; exec @ARGV' $D run --rm --privileged -v "$(cd "$(dirname "$0")" && pwd)/kernel-features.sh:/k.sh:ro" alpine:3.22 sh /k.sh 2>&1 | tr -d '\r')
 # One check per line; the line itself is what shows when it fails.
 # On a Linux host or in WSL the kernel is the host's, and a feature its
 # kernel lacks (not built, module not loaded: what a container can't load)
-# is the host's, not Kiri's; Docker there would fail it the same way.
+# is the host's, not Hangar's; Docker there would fail it the same way.
 kernel_lacks() { printf '%s' "$1" | grep -qE 'FAIL: .*(Unknown device type|Not supported|not supported|Protocol not available|Could not process rule: No such file or directory|Can.t initialize ipvs|RTNETLINK answers: Operation not supported)'; }
 # Microsoft's WSL kernel is built without a few of them, as its own
 # /proc/config.gz says ("# CONFIG_X is not set"): no setup can add those, so
-# they are skipped as not there by design, also under KIRI_TEST_STRICT=1. One
+# they are skipped as not there by design, also under HANGAR_TEST_STRICT=1. One
 # that is only a module not loaded stays a setup matter.
 wsl_kernel_without() {
   local opt
@@ -1607,7 +1607,7 @@ t load-oci-native "Loaded image: kiri-test/oci-multi:1" $D load -i "$IMD/oci-mul
 t load-oci-platform "linux/amd64" bash -c "curl -s -X POST --unix-socket '$SOCK' 'http://localhost/v1.47/images/load?platform=linux%2Famd64' --data-binary @'$IMD/oci-multi.tar' | grep -q 'Loaded image: kiri-test/oci-multi:1' && $D image inspect -f '{{.Os}}/{{.Architecture}}' kiri-test/oci-multi:1"
 t load-oci-platform-json "linux/arm64" bash -c "curl -s -X POST --unix-socket '$SOCK' 'http://localhost/v1.47/images/load?platform=%7B%22architecture%22%3A%22arm64%22%2C%22os%22%3A%22linux%22%7D' --data-binary @'$IMD/oci-multi.tar' | grep -q 'Loaded image: kiri-test/oci-multi:1' && $D image inspect -f '{{.Os}}/{{.Architecture}}' kiri-test/oci-multi:1"
 t load-oci-no-platform "not found" curl -s -X POST --unix-socket "$SOCK" 'http://localhost/v1.47/images/load?platform=linux%2Fs390x' --data-binary @"$IMD/oci-multi.tar"
-printf 'FROM %s/alpine:latest\nRUN echo oci-works > /msg\nCMD ["cat","/msg"]\n' "$KIRI_REG" > "$IMD/Dockerfile"
+printf 'FROM %s/alpine:latest\nRUN echo oci-works > /msg\nCMD ["cat","/msg"]\n' "$HANGAR_REG" > "$IMD/Dockerfile"
 needs buildx t load-oci-buildx "Loaded image: kiri-test/oci-bx:1" bash -c "cd '$IMD' && BUILDX_BUILDER='$BX' perl -e 'alarm 300; exec @ARGV' docker buildx build --output type=oci,dest='$IMD/bx.tar' -t kiri-test/oci-bx:1 . >/dev/null 2>&1 && $D load -i '$IMD/bx.tar'"
 needs buildx t load-oci-buildx-runs "oci-works" $D run --rm kiri-test/oci-bx:1
 needs buildx t load-oci-buildx-multi "Loaded image: kiri-test/oci-bxm:1" bash -c "cd '$IMD' && BUILDX_BUILDER='$BX' perl -e 'alarm 300; exec @ARGV' docker buildx build --platform linux/amd64,linux/arm64 --output type=oci,dest='$IMD/bx-multi.tar' -t kiri-test/oci-bxm:1 . >/dev/null 2>&1 && tar -tf '$IMD/bx-multi.tar' | grep -qF index.json && $D load -i '$IMD/bx-multi.tar'"
@@ -1710,7 +1710,7 @@ t layer-hardlink-symlinks "bin/hl=link:5:/bin/real bin/hl-dangling=link:2:/no/su
 # entry in place, as Docker's does: a directory then a file, a symlink then
 # a directory, a file then a directory, a directory then a hard link, and a
 # directory then a symlink. For that last one Docker also sets the gone
-# directory's time through the link (and fails if it dangles); Kiri leaves
+# directory's time through the link (and fails if it dangles); Hangar leaves
 # the link and its target alone.
 li retype $LT:retype
 t layer-same-path-retyped "swap1=regular file swap2=directory swap3=directory swap4=symbolic link swap5=regular file" $D run --rm $LT:retype sh -c 'for p in swap1 swap2 swap3 swap4 swap5; do printf "%s=%s " $p "$(stat -c %F /$p)"; done'
@@ -1763,9 +1763,9 @@ section "docker build (BuildKit in the VM)"
 LIMS="grep -E '^Max (core file size|processes) ' /proc/self/limits | tr '\\n' ' ' | tr -s ' '"
 BD=$(mktemp -d)
 # BX, the builder, is set up at the top (beside the images).
-# FROM lines name alpine at KIRI_TEST_REGISTRY: BuildKit asks the registry for
+# FROM lines name alpine at HANGAR_TEST_REGISTRY: BuildKit asks the registry for
 # a FROM image's metadata even when the engine has it.
-FA=$KIRI_REG/alpine:latest
+FA=$HANGAR_REG/alpine:latest
 printf 'FROM %s\nRUN echo built > /built\nARG MSG=default\nRUN echo "$MSG" > /msg\nCOPY data.txt /data.txt\nCMD ["cat","/built","/msg","/data.txt"]\n' "$FA" > "$BD/Dockerfile"
 echo "from context" > "$BD/data.txt"
 # Without buildx the CLI's classic builder still makes the image the next
@@ -1776,7 +1776,7 @@ t build-runs "from context" $D run --rm kiri-test/built
 t build-arg "hello" $D run --rm kiri-test/built
 needs buildx t build-cached "CACHED" bash -c "cd $BD && BUILDX_BUILDER=$BX $D build --progress plain --build-arg MSG=hello -t kiri-test/built . 2>&1"
 t build-network "curl" bash -c "cd $BD && printf 'FROM $FA\nRUN apk add --no-cache curl\n' > Dockerfile.net && BUILDX_BUILDER=$BX perl -e 'alarm 300; exec @ARGV' $D build -f Dockerfile.net -t kiri-test/net . >/dev/null 2>&1 && $D run --rm kiri-test/net curl --version"
-# Build steps keep Kiri's resolver (and with it the Mac's): no 8.8.8.8. On a
+# Build steps keep Hangar's resolver (and with it the Mac's): no 8.8.8.8. On a
 # Linux host, the default bridge's, the host's resolvers (DEFAULT_NS).
 needs buildx t build-resolvconf "nameserver $DEFAULT_NS" bash -c "cd $BD && printf 'FROM $FA\nRUN cat /etc/resolv.conf\n' > Dockerfile.dns && BUILDX_BUILDER=$BX perl -e 'alarm 300; exec @ARGV' $D build --no-cache --progress plain -f Dockerfile.dns . 2>&1"
 needs buildx code build-no-public-resolver 1 bash -c "cd $BD && BUILDX_BUILDER=$BX perl -e 'alarm 300; exec @ARGV' $D build --no-cache --progress plain -f Dockerfile.dns . 2>&1 | grep -q 'nameserver 8.8.8.8'"
@@ -1800,7 +1800,7 @@ REG=$(mktemp -d); export DOCKER_CONFIG_SAVED=${DOCKER_CONFIG:-}
 # A throwaway client config: no keychain, nothing of the user's touched.
 mkdir -p "$REG/cfg"; echo '{"auths":{}}' > "$REG/cfg/config.json"; ln -s ~/.docker/cli-plugins "$REG/cfg/cli-plugins"; ln -s ~/.docker/contexts "$REG/cfg/contexts"
 $D run --rm httpd:2.4-alpine htpasswd -Bbn kiriuser kiripass > "$REG/htpasswd" 2>/dev/null
-$D run -d --name reg -p 5055:5000 -v "$REG:/auth" -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=kiri -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd registry:2 >/dev/null
+$D run -d --name reg -p 5055:5000 -v "$REG:/auth" -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=hangar -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd registry:2 >/dev/null
 ready http://localhost:5055/v2/
 R="env DOCKER_CONFIG=$REG/cfg $D"
 t login-wrong "incorrect username or password" bash -c "echo nope | $R login localhost:5055 -u kiriuser --password-stdin 2>&1"
@@ -1830,7 +1830,7 @@ t push-failed-no-digest "[]" $R image inspect localhost:5055/team/alp:2 --format
 # Docker's insecure-registries and registry-mirrors, in the engine's own
 # daemon.json (#329, #611, #118): the same registry at this computer's
 # network address, not loopback, is refused (and given no password) until
-# `kiri registry insecure add` lists it, then login, push and pull work over
+# `hangar registry insecure add` lists it, then login, push and pull work over
 # plain HTTP; taken off the list, it is refused again. A Docker Hub image
 # only a plain-HTTP mirror (a second registry, no password) has pulls
 # through the mirror. The entries are taken out again at the end.
@@ -1896,7 +1896,7 @@ PY
   t mirror-build "rorrim-tliub" bash -c "gw=\$($D inspect reg2 --format '{{.NetworkSettings.IPAddress}}'):5000; \"$KIRI\" registry mirror remove http://$HOSTIP:5056 >/dev/null 2>&1; \"$KIRI\" registry insecure add \$gw >/dev/null 2>&1; \"$KIRI\" registry mirror add http://\$gw >/dev/null 2>&1; $D rmi kiri-mirror-only:1 >/dev/null 2>&1; mkdir -p \"$REG/bins\" && printf 'FROM kiri-mirror-only:1\nRUN echo built-mirror | rev\n' > \"$REG/bins/Dockerfile\" && DOCKER_BUILDKIT=0 $D build --no-cache \"$REG/bins\" >\"$REG/b.log\" 2>&1; grep -m1 -o rorrim-tliub \"$REG/b.log\" || grep -Ei -m3 'error|fail' \"$REG/b.log\"; \"$KIRI\" registry mirror remove http://\$gw >/dev/null 2>&1; \"$KIRI\" registry insecure remove \$gw >/dev/null 2>&1"
   # A tag a registry published is left to the registry in builds, even when
   # one platform of it is already in the local store (#57); an image only in
-  # the local store is still served from Kiri's mirror.
+  # the local store is still served from Hangar's mirror.
   t build-platform-pulled-tag "resolved-other-platform" bash -c "\"$KIRI\" registry insecure add $HOSTIP:5056 >/dev/null 2>&1; \"$KIRI\" registry mirror add http://$HOSTIP:5056 >/dev/null 2>&1; $D pull -q kiri-mirror-only:multi >/dev/null 2>&1; gw=\$($D inspect reg2 --format '{{.NetworkSettings.IPAddress}}'):5000; \"$KIRI\" registry mirror remove http://$HOSTIP:5056 >/dev/null 2>&1; \"$KIRI\" registry insecure add \$gw >/dev/null 2>&1; \"$KIRI\" registry mirror add http://\$gw >/dev/null 2>&1; here=\$($D version --format '{{.Server.Arch}}') && { [ \"\$here\" = amd64 ] && other=arm64 || other=amd64; } && lhere=\$($D image inspect -f '{{index .RootFS.Layers 0}}' kiri-mirror-only:multi) && mkdir -p \"$REG/bins\" && printf 'FROM kiri-mirror-only:multi\nCOPY Dockerfile /df\n' > \"$REG/bins/Dockerfile\" && DOCKER_BUILDKIT=0 $D build -q --no-cache --platform linux/\$other -t kiri-mirror-only:built \"$REG/bins\" >/dev/null 2>&1 && lbuilt=\$($D image inspect -f '{{index .RootFS.Layers 0}}' kiri-mirror-only:built) && pbuilt=\$($D image inspect -f '{{.Architecture}} {{index .Config.Labels \"plat\"}}' kiri-mirror-only:built) && [ \"\$pbuilt\" = \"\$other from-\$other\" ] && [ \"\$lbuilt\" != \"\$lhere\" ] && echo resolved-other-platform || echo \"here=\$here got=\$pbuilt lhere=\$lhere lbuilt=\$lbuilt\"; \"$KIRI\" registry mirror remove http://\$gw >/dev/null 2>&1; \"$KIRI\" registry insecure remove \$gw >/dev/null 2>&1"
   t build-local-tag "local-still-served" bash -c "if ! $D image inspect kiri-mirror-only:multi >/dev/null 2>&1; then \"$KIRI\" registry insecure add $HOSTIP:5056 >/dev/null 2>&1; \"$KIRI\" registry mirror add http://$HOSTIP:5056 >/dev/null 2>&1; $D pull -q kiri-mirror-only:multi >/dev/null 2>&1; fi; gw=\$($D inspect reg2 --format '{{.NetworkSettings.IPAddress}}'):5000; \"$KIRI\" registry mirror remove http://$HOSTIP:5056 >/dev/null 2>&1; \"$KIRI\" registry insecure add \$gw >/dev/null 2>&1; \"$KIRI\" registry mirror add http://\$gw >/dev/null 2>&1; here=\$($D version --format '{{.Server.Arch}}') && $D tag kiri-mirror-only:multi kiri-local-only:1 && mkdir -p \"$REG/bins\" && printf 'FROM kiri-local-only:1\nCOPY Dockerfile /df2\n' > \"$REG/bins/Dockerfile\" && DOCKER_BUILDKIT=0 $D build -q --no-cache -t kiri-local-only:built \"$REG/bins\" >/dev/null 2>&1 && [ \"\$($D image inspect -f '{{index .Config.Labels \"plat\"}}' kiri-local-only:built)\" = \"from-\$here\" ] && echo local-still-served; \"$KIRI\" registry mirror remove http://\$gw >/dev/null 2>&1; \"$KIRI\" registry insecure remove \$gw >/dev/null 2>&1"
   "$KIRI" registry mirror remove "http://$HOSTIP:5056" >/dev/null 2>&1; "$KIRI" registry insecure remove "$HOSTIP:5056" >/dev/null 2>&1; $R logout "$HOSTIP:5055" >/dev/null 2>&1
@@ -1946,7 +1946,7 @@ t oom-kill "137" bash -c "$D run --rm --memory 32m alpine sh -c 'tail /dev/zero'
 # to the file rather than keeping them in the container's memory (#326).
 only mac t vm-swap-as-set "ok" bash -c "
   want=\$(curl -s --unix-socket '$SOCK' http://d/kiri/resources | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"running_swap_mib\"])')
-  got=\$($D run --rm alpine awk 'NR>1 && \$1==\"/var/lib/kiri/swapfile\" {print int((\$3+4)/1024)}' /proc/swaps)
+  got=\$($D run --rm alpine awk 'NR>1 && \$1==\"/var/lib/hangar/swapfile\" {print int((\$3+4)/1024)}' /proc/swaps)
   [ \"\${got:-0}\" = \"\$want\" ] && echo ok || echo \"swap \${got:-none} MiB, resources say \$want\"
 "
 only mac t vm-swap-container-over-memory "dd=0 oom_kill=0" bash -c "
@@ -2130,7 +2130,7 @@ $D rm -f multi >/dev/null; $D network rm na nb >/dev/null
 # A rename has to replace the guest's DNS names too: the new name resolves
 # and the old one stops, as with Docker's embedded DNS, on every network the
 # container is on (#467), aliases kept. Its own --dns servers stay: 192.0.2.1
-# never answers, so a lookup that does was sent to Kiri's resolver instead.
+# never answers, so a lookup that does was sent to Hangar's resolver instead.
 $D network create rndns >/dev/null; $D network create rndns2 >/dev/null
 $D run -d --name rndns-old --network rndns --network-alias rndns-alias --dns 192.0.2.1 alpine sleep 300 >/dev/null
 $D network connect --alias rndns2-alias rndns2 rndns-old; sleep 0.2
@@ -2193,7 +2193,7 @@ $D run -d --name rne-b --network rne1 alpine sleep 300 >/dev/null
 RE_NEW=$(rnip rne-b rne1)
 t rename-dns-name-taken-by-other "${RE_NEW:-no address}" bash -c "rnget rne1 rne-b"
 $D rm -f rne-b rne-c >/dev/null 2>&1; $D network rm rne1 rne2 rne3 >/dev/null
-# On an IPv6-only network the address Kiri keeps for the container is not an
+# On an IPv6-only network the address Hangar keeps for the container is not an
 # address: a rename gives the new name AAAA records and no A.
 $D network create --ipv6 --ipv4=false rndns6 >/dev/null
 $D run -d --name rndns6-old --network rndns6 alpine sleep 300 >/dev/null
@@ -2269,13 +2269,13 @@ code pruned-gone 1 $D inspect prunable
 # The suite's own untagged image ($i), made from alpine and labelled
 # kiri-e2e-own=1, so every check below can name it. Docker lists it as
 # <none>:<none>, picks it with dangling=true and leaves it out with
-# dangling=false (Kiri once listed it as "sha256:<hex>" and never as dangling).
+# dangling=false (Hangar once listed it as "sha256:<hex>" and never as dangling).
 OWN_UNTAGGED="c=\$($D create alpine true) && i=\$($D export \$c | $D import -c 'LABEL kiri-e2e-own=1' -) && $D rm \$c >/dev/null && trap '$D rmi \$i >/dev/null 2>&1' EXIT"
 t image-ls-untagged-row "<none>:<none>" bash -c "$OWN_UNTAGGED && $D image ls -a --filter label=kiri-e2e-own=1 --format '{{.Repository}}:{{.Tag}}'"
 t image-ls-dangling "<none>:<none>" bash -c "$OWN_UNTAGGED && $D image ls --filter dangling=true --filter label=kiri-e2e-own=1 --format '{{.Repository}}:{{.Tag}}'"
 t image-ls-dangling-false "NOT-LISTED" bash -c "$OWN_UNTAGGED && ($D image ls -q --no-trunc --filter dangling=false | grep -q \$i && echo LISTED || echo NOT-LISTED)"
 t image-ls-until "UNTIL-OK" bash -c "$OWN_UNTAGGED && out=\$($D image ls -q --filter until=1h --filter label=kiri-e2e-own=1) && [ -z \"\$out\" ] && echo UNTIL-OK"
-# Prunes with label filters. An engine that ignores them (Kiri before this
+# Prunes with label filters. An engine that ignores them (Hangar before this
 # check) would remove every untagged image, so these first make sure the
 # engine lists the suite's own image as dangling, and prune nothing if not.
 # Two label filters that no object carries together keep everything in
@@ -2302,17 +2302,17 @@ t system-df-v "VOLUME NAME" $D system df -v
 # container as 0 and images at their download size).
 t system-df-sizes "SIZES-OK" bash -c "$D rm -f e2e-dfc >/dev/null 2>&1; $D volume rm e2e-dfv >/dev/null 2>&1; $D run --rm -v e2e-dfv:/d alpine sh -c 'head -c 20971520 /dev/urandom > /d/f' && $D run --name e2e-dfc alpine sh -c 'head -c 20971520 /dev/urandom > /f' && curl -s --unix-socket $(printf %q "$SOCK") http://kiri/system/df | python3 -c 'import json,sys; d=json.load(sys.stdin); v=[x[\"UsageData\"][\"Size\"] for x in d[\"Volumes\"] if x[\"Name\"]==\"e2e-dfv\"]; c=[x[\"SizeRw\"] for x in d[\"Containers\"] if \"/e2e-dfc\" in x[\"Names\"]]; i=[x for x in d[\"Images\"] if x[\"Size\"]<=0]; print(\"SIZES-OK\" if v and v[0]>=20971520 and c and c[0]>=20971520 and not i and d[\"LayersSize\"]>0 else (v, c, len(i)))'; $D rm -f e2e-dfc >/dev/null; $D volume rm e2e-dfv >/dev/null"
 # Removing an image frees its unpacked layers on the guest immediately,
-# without restarting Kiri (#722).
+# without restarting Hangar (#722).
 t layer-gc-rmi-df "FREED-OK" bash -c "$D rm -f e2e-lgc >/dev/null 2>&1; $D rmi kiri-e2e-lgc:1 >/dev/null 2>&1; $D run --name e2e-lgc alpine sh -c 'head -c 20971520 /dev/urandom > /big.bin' && $D commit e2e-lgc kiri-e2e-lgc:1 >/dev/null && $D rm e2e-lgc >/dev/null && $D run --rm kiri-e2e-lgc:1 true && before=\$(curl -s --unix-socket $(printf %q "$SOCK") http://kiri/system/df | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"LayersSize\"])') && $D rmi kiri-e2e-lgc:1 >/dev/null && after=\$(curl -s --unix-socket $(printf %q "$SOCK") http://kiri/system/df | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"LayersSize\"])') && python3 -c \"b,a=int(\$before),int(\$after); print('FREED-OK' if b-a>=16777216 else (b,a,b-a))\""
 t search "alpine" $D search alpine --limit 3
 t search-official "[OK]" $D search --filter is-official=true alpine --limit 3
 
 section "amd64 images (Rosetta)"
-# The amd64 alpine and node, fetched from KIRI_TEST_REGISTRY and tagged with
+# The amd64 alpine and node, fetched from HANGAR_TEST_REGISTRY and tagged with
 # their plain names, as a --platform run would pull them from Docker Hub.
 kiri_fetch alpine:latest linux/amd64
 kiri_fetch node:22-alpine linux/amd64
-# On a Mac, Kiri's VM runs them with Rosetta. On a Linux host or in WSL the
+# On a Mac, Hangar's VM runs them with Rosetta. On a Linux host or in WSL the
 # host's kernel runs them: natively on an amd64 machine, elsewhere only with
 # an emulator registered for them (binfmt_misc, qemu-user-static), as with
 # Docker; without one the kernel answers "exec format error".
@@ -2331,9 +2331,9 @@ needs amd64 t rosetta-amd64-only-repo "x86_64" $D run --rm "$AMD64_ONLY" uname -
 needs amd64 t rosetta-node "v22" $D run --rm --platform linux/amd64 node:22-alpine node --version
 # Rosetta on macOS 15 stops on startup entries it doesn't know ("unhandled
 # auxillary vector type 29", #199): the kernel gives AT_HWCAP3 (29) only when
-# it says something, which it never does in Kiri's VM. alpine is the amd64
+# it says something, which it never does in Hangar's VM. alpine is the amd64
 # image here, so on Apple silicon this reads what Rosetta was handed. On a
-# Linux host the kernel is the host's, not Kiri's.
+# Linux host the kernel is the host's, not Hangar's.
 only mac t rosetta-no-auxv-29 "no type 29" $D run --rm alpine sh -c 'od -An -v -tu8 -w16 /proc/self/auxv | awk "\$1 == 29 { n++ } END { print n ? \"type 29 given\" : \"no type 29\" }"'
 # Rosetta on macOS 14 looks up arm64 vDSO symbols through DT_HASH ("Failed to
 # find vdso DT_HASH", #344): the guest kernel links its vDSO with
@@ -2343,7 +2343,7 @@ only mac t rosetta-no-auxv-29 "no type 29" $D run --rm alpine sh -c 'od -An -v -
 only mac t rosetta-vdso-dt-hash "DT_HASH+DT_GNU_HASH" $D run --rm python:3.13-alpine python -c 'import ctypes, itertools, struct; libc = ctypes.CDLL(None); libc.getauxval.restype = ctypes.c_ulong; b, rd = libc.getauxval(33), ctypes.string_at; phoff, = struct.unpack_from("<Q", rd(b, 64), 32); phent, phnum = struct.unpack_from("<HH", rd(b, 64), 54); ph = [struct.unpack_from("<IIQQQQQQ", rd(b + phoff + i * phent, 56)) for i in range(phnum)]; bias = b - min(p[3] for p in ph if p[0] == 1); dyn = next(p for p in ph if p[0] == 2); tags = set(itertools.takewhile(bool, (t for t, _ in struct.iter_unpack("<qq", rd(bias + dyn[3], dyn[6]))))); print("DT_HASH+DT_GNU_HASH" if {4, 0x6ffffef5} <= tags else sorted(tags))'
 # Back to the engine's own architecture for the rest (an Intel Mac's is amd64).
 ARCH=$($D version -f '{{.Server.Arch}}' 2>/dev/null)
-# A set-up line, not part of the check: with KIRI_TEST_ONLY the checks after
+# A set-up line, not part of the check: with HANGAR_TEST_ONLY the checks after
 # this need the native alpine back whether native-again runs or not.
 kiri_fetch alpine:latest "linux/$ARCH"; kiri_fetch node:22-alpine "linux/$ARCH"
 t native-again "$([ "$ARCH" = amd64 ] && echo x86_64 || echo aarch64)" $D run --rm alpine uname -m
@@ -2362,7 +2362,7 @@ t seccomp-on "Seccomp:	2" $D run --rm alpine grep Seccomp: /proc/self/status
 t seccomp-userns "not permitted" $D run --rm alpine unshare -U true
 t seccomp-keyctl "not permitted" bash -c "$D run --rm alpine sh -c 'apk add -q keyutils >/dev/null 2>&1; keyctl show 2>&1'"
 t seccomp-unconfined "userns-ok" $D run --rm --security-opt seccomp=unconfined alpine unshare -U echo userns-ok
-# seccomp=unconfined / seccomp:unconfined warns that Kiri's host boundary
+# seccomp=unconfined / seccomp:unconfined warns that Hangar's host boundary
 # (io_uring and vsock sockets) stays in place, while default containers do not (#516).
 t seccomp-unconfined-warns "io_uring and vsock sockets stay blocked" $D run --rm --security-opt seccomp=unconfined alpine true
 t seccomp-unconfined-colon-warns "io_uring and vsock sockets stay blocked" $D run --rm --security-opt seccomp:unconfined alpine true
@@ -2375,7 +2375,7 @@ t vsock-privileged "Address family not supported" $D run --rm --privileged pytho
 t seccomp-exec "Seccomp:	2" bash -c "$D run -d --name sec alpine sleep 30 >/dev/null; $D exec sec grep Seccomp: /proc/self/status"
 $D rm -f sec >/dev/null
 # docker info says the filter is on; a profile of the user's own is applied
-# (the CLI sends the file's JSON), under exec too, and one Kiri can't apply
+# (the CLI sends the file's JSON), under exec too, and one Hangar can't apply
 # fails the run instead of quietly giving the default.
 SCD=$(mktemp -d)
 echo '{"defaultAction":"SCMP_ACT_ALLOW","syscalls":[{"names":["mkdir","mkdirat"],"action":"SCMP_ACT_ERRNO"}]}' > $SCD/deny-mkdir.json
@@ -2479,14 +2479,14 @@ $D rm -f ownns >/dev/null; $D network rm ownnsnet >/dev/null
 code udp-port-free-after 0 bash -c "python3 -c 'import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((\"0.0.0.0\", 15354))'"
 
 section "Linux machines"
-# The `kiri` CLI is $KIRI, found at the top.
+# The `hangar` CLI is $KIRI, found at the top.
 MACHINE_TESTS="machine-create machine-list machine-user machine-mac-files machine-cwd machine-hostname machine-sudo machine-stop machine-prune-keeps machine-stop-again machine-start machine-start-again machine-delete machine-bad-name"
 # The binary as one shell word, for commands passed to bash -c (app paths have spaces).
 KQ=$(printf %q "$KIRI")
 if [ -x "$KIRI" ]; then
 # The image a machine is made from, by its registry-qualified name: `--distro
 # alpine` pulls alpine:3.22 from Docker Hub every time.
-MACHINE_IMG=$KIRI_REG/alpine:3.22
+MACHINE_IMG=$HANGAR_REG/alpine:3.22
 t machine-create "is running" "$KIRI" machine create e2e-m --image "$MACHINE_IMG"
 t machine-list "e2e-m" "$KIRI" machine list
 t machine-user "$(whoami) $(id -u)" bash -c "$KQ machine shell e2e-m -- sh -c 'echo \$(whoami) \$(id -u)' < /dev/null"
@@ -2503,8 +2503,8 @@ t machine-hostname "e2e-m" bash -c "$KQ machine shell e2e-m -- hostname < /dev/n
 t machine-sudo "root" bash -c "for i in \$(seq 30); do out=\$($KQ machine shell e2e-m -- sudo -n whoami < /dev/null 2>/dev/null); [ \"\$out\" = root ] && break; sleep 1; done; echo \$out"
 t machine-stop "Exited" bash -c "$KQ machine stop e2e-m && $KQ machine list"
 # A stopped machine survives a prune, even one aimed at its label (#975).
-t machine-prune-keeps "Exited" bash -c "$D container prune -f --filter label=dev.kiri.machine >/dev/null && $KQ machine list"
-# Stopped already, or running already: done, not an empty `kiri: ` and a failure.
+t machine-prune-keeps "Exited" bash -c "$D container prune -f --filter label=dev.hangar.machine >/dev/null && $KQ machine list"
+# Stopped already, or running already: done, not an empty `hangar: ` and a failure.
 code machine-stop-again 0 "$KIRI" machine stop e2e-m
 t machine-start "Up" bash -c "$KQ machine start e2e-m && $KQ machine list"
 code machine-start-again 0 "$KIRI" machine start e2e-m
@@ -2512,44 +2512,44 @@ t machine-delete "deleted" "$KIRI" machine delete e2e-m
 $D rmi "$MACHINE_IMG" >/dev/null 2>&1
 code machine-bad-name 1 "$KIRI" machine create 'bad_name!'
 else
-  for n in $MACHINE_TESTS; do skip_setup "$n" "no kiri CLI found: set KIRI=/path/to/kiri"; done
+  for n in $MACHINE_TESTS; do skip_setup "$n" "no hangar CLI found: set KIRI=/path/to/hangar"; done
 fi
 t stop-signal "got USR1" bash -c "$D run -d --name sig --stop-signal USR1 alpine sh -c 'trap \"echo got USR1; exit 0\" USR1; while :; do sleep 0.1; done' >/dev/null; sleep 0.5; $D stop -t 5 sig >/dev/null; $D logs sig; $D rm -f sig >/dev/null"
 t stop-signal-inspect "exited (0)" bash -c "$D run -d --name sig2 --stop-signal SIGRTMIN+3 alpine sh -c 'trap \"exit 0\" 37; while :; do sleep 0.1; done' >/dev/null; sleep 0.5; $D stop -t 5 sig2 >/dev/null; $D ps -a --filter name=sig2 --format '{{.Status}}' | tr A-Z a-z | cut -c1-10; $D rm -f sig2 >/dev/null"
 if [ "${SLOW:-0}" = 1 ] && [ -x "$KIRI" ]; then
-  t machine-systemd "running" bash -c "$KQ machine create e2e-sd --image $KIRI_REG/ubuntu:24.04 --systemd >/dev/null; for i in \$(seq 60); do st=\$($KQ machine shell e2e-sd -- systemctl is-system-running < /dev/null 2>/dev/null); case \"\$st\" in running|degraded) break;; esac; sleep 3; done; echo \$st"
+  t machine-systemd "running" bash -c "$KQ machine create e2e-sd --image $HANGAR_REG/ubuntu:24.04 --systemd >/dev/null; for i in \$(seq 60); do st=\$($KQ machine shell e2e-sd -- systemctl is-system-running < /dev/null 2>/dev/null); case \"\$st\" in running|degraded) break;; esac; sleep 3; done; echo \$st"
   t machine-systemd-stop "Exited" bash -c "$KQ machine stop e2e-sd && $KQ machine list | grep e2e-sd"
   "$KIRI" machine delete e2e-sd >/dev/null
-  $D rmi "$KIRI_REG/ubuntu:24.04" >/dev/null 2>&1
+  $D rmi "$HANGAR_REG/ubuntu:24.04" >/dev/null 2>&1
 fi
 
 if [ "${K8S:-0}" = 1 ]; then
   section "Kubernetes (K8S=1)"
   KH=$(mktemp -d); mkdir -p "$KH/.kube"
-  KK="env HOME=$KH KIRI_SOCKET=$SOCK $KQ k8s"
+  KK="env HOME=$KH HANGAR_SOCKET=$SOCK $KQ k8s"
   t k8s-start "is ready" bash -c "$KK start"
-  # The context `kiri k8s start` wrote: named after the Kiri build, not always `kiri`.
+  # The context `hangar k8s start` wrote: named after the Hangar build, not always `hangar`.
   KCTX=$(env HOME="$KH" kubectl config get-contexts -o name 2>/dev/null | head -1); KCTX=${KCTX:-kiri}
   t k8s-node "Ready" env HOME="$KH" kubectl --context $KCTX get nodes
-  # The pods' images come from KIRI_TEST_REGISTRY. k3s itself (rancher/k3s) is
-  # the one image a run still pulls from Docker Hub: `kiri k8s start` pulls it.
-  t k8s-deploy "successfully rolled out" bash -c "env HOME=$KH kubectl --context $KCTX create deployment web --image=$KIRI_REG/nginx:alpine >/dev/null && env HOME=$KH kubectl --context $KCTX rollout status deploy/web --timeout=120s"
+  # The pods' images come from HANGAR_TEST_REGISTRY. k3s itself (rancher/k3s) is
+  # the one image a run still pulls from Docker Hub: `hangar k8s start` pulls it.
+  t k8s-deploy "successfully rolled out" bash -c "env HOME=$KH kubectl --context $KCTX create deployment web --image=$HANGAR_REG/nginx:alpine >/dev/null && env HOME=$KH kubectl --context $KCTX rollout status deploy/web --timeout=120s"
   # CoreDNS may still be starting: ask a few times, as a client would.
-  t k8s-service-dns "Welcome to nginx" bash -c "env HOME=$KH kubectl --context $KCTX expose deploy web --port 80 >/dev/null; for i in 1 2 3 4 5 6; do out=\$(env HOME=$KH kubectl --context $KCTX run t\$i --rm -i --restart=Never --image=$KIRI_REG/alpine:latest -- wget -qO- -T 5 http://web.default.svc.cluster.local 2>/dev/null); echo \"\$out\" | grep -q Welcome && break; sleep 3; done; echo \"\$out\""
+  t k8s-service-dns "Welcome to nginx" bash -c "env HOME=$KH kubectl --context $KCTX expose deploy web --port 80 >/dev/null; for i in 1 2 3 4 5 6; do out=\$(env HOME=$KH kubectl --context $KCTX run t\$i --rm -i --restart=Never --image=$HANGAR_REG/alpine:latest -- wget -qO- -T 5 http://web.default.svc.cluster.local 2>/dev/null); echo \"\$out\" | grep -q Welcome && break; sleep 3; done; echo \"\$out\""
   t k8s-loadbalancer "Welcome to nginx" bash -c "env HOME=$KH kubectl --context $KCTX expose deploy web --name web-lb --type=LoadBalancer --port 18091 --target-port 80 >/dev/null; for i in \$(seq 60); do curl -s -m 2 http://localhost:18091 | grep -q Welcome && break; sleep 2; done; curl -s -m 2 http://localhost:18091"
   t k8s-loadbalancer-gone "gone" bash -c "env HOME=$KH kubectl --context $KCTX delete svc web-lb >/dev/null; sleep 7; curl -s -m 2 http://localhost:18091 || echo gone"
   t k8s-stop "exited" bash -c "$KK stop >/dev/null && $KK status"
   t k8s-resume "is ready" bash -c "$KK start"
   t k8s-delete "deleted" bash -c "$KK delete"
-  t k8s-context-gone "0" bash -c "env HOME=$KH kubectl config get-contexts -o name | grep -c kiri"
+  t k8s-context-gone "0" bash -c "env HOME=$KH kubectl config get-contexts -o name | grep -c hangar"
   rm -rf "$KH"
 fi
 # A k8s.json that can't be parsed is reported, not replaced with the defaults.
 # The first `set` (no file yet) saves one, which shows where it lives.
 if [ -x "$KIRI" ]; then
-  t k8s-set-keeps-malformed-config "malformed-settings-kept" bash -c 'h=$(mktemp -d); k() { env HOME="$h" KIRI_SOCKET="$2" "$1" k8s set --lan off; }; k "$@" >/dev/null 2>&1 || exit; for f in "$h"/.kiri*/k8s.json; do :; done; [ -f "$f" ] || exit; printf %s "{\"lan\":true,\"port\":6445,\"tls_san\":[" > "$f"; cp "$f" "$h/before"; out=$(k "$@" 2>&1) || case $out in *"$f is not valid Kubernetes settings ("*"); fix or remove it"*) cmp -s "$h/before" "$f" && echo malformed-settings-kept ;; esac; rm -rf "$h"' _ "$KIRI" "$SOCK"
+  t k8s-set-keeps-malformed-config "malformed-settings-kept" bash -c 'h=$(mktemp -d); k() { env HOME="$h" HANGAR_SOCKET="$2" "$1" k8s set --lan off; }; k "$@" >/dev/null 2>&1 || exit; for f in "$h"/.kiri*/k8s.json; do :; done; [ -f "$f" ] || exit; printf %s "{\"lan\":true,\"port\":6445,\"tls_san\":[" > "$f"; cp "$f" "$h/before"; out=$(k "$@" 2>&1) || case $out in *"$f is not valid Kubernetes settings ("*"); fix or remove it"*) cmp -s "$h/before" "$f" && echo malformed-settings-kept ;; esac; rm -rf "$h"' _ "$KIRI" "$SOCK"
 else
-  skip_setup k8s-set-keeps-malformed-config "no kiri CLI found: set KIRI=/path/to/kiri"
+  skip_setup k8s-set-keeps-malformed-config "no hangar CLI found: set KIRI=/path/to/hangar"
 fi
 
 section "the API's answers, as Docker gives them"
@@ -2577,7 +2577,7 @@ t cp-tar-mode "0000644" bash -c "$D cp ans:/f.txt - | dd bs=1 skip=100 count=7 2
 # A container that never started: nothing changed yet, and it commits.
 t diff-never-started "0" bash -c "set -o pipefail; $D rm -f ans0 >/dev/null; $D create --name ans0 alpine true >/dev/null; $D diff ans0 | wc -l | tr -d ' '"
 t commit-never-started "committed" bash -c "$D commit ans0 anstag:c >/dev/null && $D run --rm anstag:c echo committed"
-# kiri import (#410): a writable layer brought in before the container
+# hangar import (#410): a writable layer brought in before the container
 # first runs. docker diff and docker system df see it, and the container
 # sees what was added and changed, and not what was deleted.
 UPPER_TAR=$(mktemp)
@@ -2621,16 +2621,16 @@ $D rm -f ans ans0 ans-n ans-r >/dev/null 2>&1; $D network rm ansnet >/dev/null 2
 
 section "errors"
 t bad-image-name "invalid" $D run --rm 'UPPER/case' true
-code no-such-image-pull 125 $D run --rm "$KIRI_REG/kiri-test/no-such-image:none" true
+code no-such-image-pull 125 $D run --rm "$HANGAR_REG/kiri-test/no-such-image:none" true
 
 cleanup
 
 if [ "${SOAK:-0}" -gt 0 ]; then
   section "soak: $SOAK containers, checking for leaks"
-  DPID=$(pgrep -f 'release/kiri daemon' | head -1)
+  DPID=$(pgrep -f 'release/hangar daemon' | head -1)
   fp() { footprint "$DPID" 2>/dev/null | sed -n 's/.*Footprint: \([0-9.]* [KMG]*B\).*/\1/p' | head -1; }
   fds() { lsof -p "$DPID" 2>/dev/null | wc -l | tr -d ' '; }
-  guest() { $D run --rm --network host alpine sh -c 'echo "$(ls /var/lib/kiri/containers 2>/dev/null | wc -l) $(ls -d /sys/fs/cgroup/kiri/*/ 2>/dev/null | wc -l) $(ip -o link | grep -c " kv") $(ls /run/kiri 2>/dev/null | wc -l) $(awk "/MemTotal/{t=\$2} /MemAvailable/{a=\$2} END{print t-a}" /proc/meminfo)"' 2>/dev/null; }
+  guest() { $D run --rm --network host alpine sh -c 'echo "$(ls /var/lib/hangar/containers 2>/dev/null | wc -l) $(ls -d /sys/fs/cgroup/kiri/*/ 2>/dev/null | wc -l) $(ip -o link | grep -c " kv") $(ls /run/hangar 2>/dev/null | wc -l) $(awk "/MemTotal/{t=\$2} /MemAvailable/{a=\$2} END{print t-a}" /proc/meminfo)"' 2>/dev/null; }
   # The balloon's pages count as used inside the guest; take them out.
   ballooned() { curl -s --unix-socket "$SOCK" http://d/info | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d["KiriMemoryCeiling"] - d["KiriMemoryTarget"]) // 1024)'; }
   # Warm up, then take the baseline.
@@ -2688,7 +2688,7 @@ if [ -n "$HUB_LEFT0" ] && [ -n "$HUB_LEFT1" ]; then
   else echo "$HUB_MSG: $((HUB_LEFT0 - HUB_LEFT1))"; fi
 fi
 printf '\n%d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
-[ -n "${KIRI_TEST_ONLY:-}" ] && echo "not selected by KIRI_TEST_ONLY: $UNSELECTED"
+[ -n "${HANGAR_TEST_ONLY:-}" ] && echo "not selected by HANGAR_TEST_ONLY: $UNSELECTED"
 # Skips by reason, so they show and can't quietly grow.
 [ "$SKIP" -gt 0 ] && echo "skipped: $(printf '%s\n' "${SKIP_WHY[@]}" | sort | uniq -c | sort -rn | sed 's/^ *\([0-9]*\) /\1 /' | paste -sd, - | sed 's/,/, /g')"
 for f in "${FAILED[@]+"${FAILED[@]}"}"; do echo "  failed: $f"; done

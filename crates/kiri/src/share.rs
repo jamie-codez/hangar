@@ -1,5 +1,5 @@
-//! `kiri share`: a public HTTPS URL for a local port or container, through
-//! the Kiri Share edge (`edge.runkiri.com`, tunnels on `*.runkiri.cloud`).
+//! `hangar share`: a public HTTPS URL for a local port or container, through
+//! the Hangar Share edge (`edge.runkiri.com`, tunnels on `*.runkiri.cloud`).
 //!
 //! # API (used by the CLI below and by the daemon for the UI)
 //!
@@ -10,7 +10,7 @@
 //! - `on_event` gets every [`Event`]: `Connecting`, `Live { url, … }`,
 //!   `Request { method, path, status, ms, bytes_in, bytes_out, at }`,
 //!   `Notice`, `Reconnecting`, and finally `Ended { reason, error }`.
-//! - Account: [`load`] / [`save`] `~/.kiri/share.json` ([`Config`]),
+//! - Account: [`load`] / [`save`] `~/.hangar/share.json` ([`Config`]),
 //!   [`login_dev`], [`login_start`] + [`login_poll`] (GitHub device flow),
 //!   [`logout`], [`whoami`].
 //!
@@ -54,7 +54,7 @@ include!(concat!(env!("OUT_DIR"), "/share_build_key.rs"));
 
 /// The build key official releases answer the edge's challenge with (see
 /// `kiri_share_proto::attest`), as its id and bytes. `None` in builds made
-/// without `KIRI_SHARE_BUILD_KEY`; their tunnels show as unverified.
+/// without `HANGAR_SHARE_BUILD_KEY`; their tunnels show as unverified.
 fn build_key() -> Option<(&'static str, [u8; proto::attest::KEY_LEN])> {
     let (id, masked, pad) = std::hint::black_box(BUILD_KEY)?;
     let mut key = [0u8; proto::attest::KEY_LEN];
@@ -66,7 +66,7 @@ fn build_key() -> Option<(&'static str, [u8; proto::attest::KEY_LEN])> {
 
 // ---------------------------------------------------------------- config
 
-/// `~/.kiri/share.json`.
+/// `~/.hangar/share.json`.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Config {
     /// Edge to use instead of edge.runkiri.com, as `host[:port]`.
@@ -82,17 +82,17 @@ pub struct Config {
 }
 
 fn config_path() -> io::Result<PathBuf> {
-    if let Some(p) = std::env::var_os("KIRI_SHARE_CONFIG") {
+    if let Some(p) = std::env::var_os("HANGAR_SHARE_CONFIG") {
         return Ok(PathBuf::from(p));
     }
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
-    Ok(home.join(".kiri/share.json"))
+    Ok(home.join(".hangar/share.json"))
 }
 
 // ---------------------------------------------------------------- traffic file
 
-/// What a `kiri share` on this computer has served, for the window, which
-/// can't see another process's traffic: `~/.kiri/shares/<pid>.json` as
+/// What a `hangar share` on this computer has served, for the window, which
+/// can't see another process's traffic: `~/.hangar/shares/<pid>.json` as
 /// `{url, requests, in, out}`, beside the account file. Written every two
 /// seconds while it changes, and removed when the share ends; one left by a
 /// share that was killed matches no live link, and goes after a day.
@@ -181,7 +181,7 @@ fn traffic_dir() -> io::Result<PathBuf> {
     Ok(config_path()?.parent().map(|p| p.join("shares")).unwrap_or_else(|| PathBuf::from("shares")))
 }
 
-/// Every `kiri share` traffic file on this computer, by link: `url → [requests, in, out]`.
+/// Every `hangar share` traffic file on this computer, by link: `url → [requests, in, out]`.
 pub fn traffic() -> HashMap<String, [u64; 3]> {
     traffic_dir().map(|d| traffic_in(&d)).unwrap_or_default()
 }
@@ -210,8 +210,8 @@ fn random_hex(bytes: usize) -> String {
 }
 
 /// The edge shows a computer's tunnels under this: the same for the app
-/// and `kiri share` on one computer, though their device ids can differ
-/// (Kiri Dev keeps its own config). A hash of the hardware id, never the id
+/// and `hangar share` on one computer, though their device ids can differ
+/// (Hangar Dev keeps its own config). A hash of the hardware id, never the id
 /// itself; the device id when there is none.
 pub fn machine_id(device: &str) -> String {
     static RAW: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
@@ -275,7 +275,7 @@ pub fn load() -> io::Result<Config> {
         save(&cfg)?;
     }
     // For CI: a token from the dashboard, without signing in.
-    if let Ok(t) = std::env::var("KIRI_SHARE_TOKEN")
+    if let Ok(t) = std::env::var("HANGAR_SHARE_TOKEN")
         && !t.is_empty()
     {
         cfg.token = Some(t);
@@ -284,12 +284,12 @@ pub fn load() -> io::Result<Config> {
 }
 
 /// The config as it is, without creating it (or a device id): for
-/// diagnostics, which must not leave state behind. `KIRI_SHARE_TOKEN` wins,
+/// diagnostics, which must not leave state behind. `HANGAR_SHARE_TOKEN` wins,
 /// as in [`load`].
 #[cfg_attr(not(unix), allow(dead_code))]
 pub fn read_config() -> Config {
     let mut cfg: Config = config_path().ok().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    if let Ok(t) = std::env::var("KIRI_SHARE_TOKEN")
+    if let Ok(t) = std::env::var("HANGAR_SHARE_TOKEN")
         && !t.is_empty()
     {
         cfg.token = Some(t);
@@ -382,7 +382,7 @@ pub fn save(cfg: &Config) -> io::Result<()> {
 struct Server {
     host: String,
     port: u16,
-    /// Where to dial, when it isn't `host:port` (`KIRI_SHARE_CONNECT`, for tests).
+    /// Where to dial, when it isn't `host:port` (`HANGAR_SHARE_CONNECT`, for tests).
     dial: String,
 }
 
@@ -395,20 +395,20 @@ fn parse_server(s: &str) -> (String, u16) {
 }
 
 fn server(cfg: &Config) -> Server {
-    let raw = std::env::var("KIRI_SHARE_SERVER").ok().or_else(|| cfg.server.clone()).unwrap_or_else(|| DEFAULT_SERVER.to_owned());
+    let raw = std::env::var("HANGAR_SHARE_SERVER").ok().or_else(|| cfg.server.clone()).unwrap_or_else(|| DEFAULT_SERVER.to_owned());
     let (host, port) = parse_server(&raw);
-    let dial = std::env::var("KIRI_SHARE_CONNECT").unwrap_or_else(|_| format!("{host}:{port}"));
+    let dial = std::env::var("HANGAR_SHARE_CONNECT").unwrap_or_else(|_| format!("{host}:{port}"));
     Server { host, port, dial }
 }
 
-/// Largest `KIRI_SHARE_CA` PEM file accepted (2 MiB) and most certificates
+/// Largest `HANGAR_SHARE_CA` PEM file accepted (2 MiB) and most certificates
 /// read from it, bounding memory even on hostile or misconfigured paths.
 const MAX_SHARE_CA_BYTES: u64 = 2 << 20;
 const MAX_SHARE_CA_CERTS: usize = 1024;
 
 /// The roots a Share tunnel verifies against: the system's roots merged
 /// with webpki's (like the registry client, #303), plus `share_ca`
-/// (`KIRI_SHARE_CA`), skipping any certificate rustls refuses to add —
+/// (`HANGAR_SHARE_CA`), skipping any certificate rustls refuses to add —
 /// the same quiet skip as `platform_certs()` skipping load errors. The
 /// merged list comes from places the user doesn't curate (the keychain,
 /// `/etc/ssl`), so one anchor rustls won't take shouldn't take every
@@ -423,37 +423,37 @@ fn root_store(
     roots.add_parsable_certificates(trusted.to_vec());
     if let Some(ca) = share_ca {
         use std::io::Read as _;
-        let f = std::fs::File::open(ca).map_err(|e| io::Error::other(format!("KIRI_SHARE_CA: {e}")))?;
-        if !f.metadata().map_err(|e| io::Error::other(format!("KIRI_SHARE_CA: {e}")))?.is_file() {
-            return Err(io::Error::other("KIRI_SHARE_CA: not a regular file"));
+        let f = std::fs::File::open(ca).map_err(|e| io::Error::other(format!("HANGAR_SHARE_CA: {e}")))?;
+        if !f.metadata().map_err(|e| io::Error::other(format!("HANGAR_SHARE_CA: {e}")))?.is_file() {
+            return Err(io::Error::other("HANGAR_SHARE_CA: not a regular file"));
         }
         let mut bytes = Vec::new();
         f.take(MAX_SHARE_CA_BYTES + 1)
             .read_to_end(&mut bytes)
-            .map_err(|e| io::Error::other(format!("KIRI_SHARE_CA: {e}")))?;
+            .map_err(|e| io::Error::other(format!("HANGAR_SHARE_CA: {e}")))?;
         if bytes.len() as u64 > MAX_SHARE_CA_BYTES {
             return Err(io::Error::other(format!(
-                "KIRI_SHARE_CA: file exceeds {} MiB",
+                "HANGAR_SHARE_CA: file exceeds {} MiB",
                 MAX_SHARE_CA_BYTES >> 20
             )));
         }
         for (i, c) in rustls::pki_types::CertificateDer::pem_slice_iter(&bytes).enumerate() {
             if i >= MAX_SHARE_CA_CERTS {
                 return Err(io::Error::other(format!(
-                    "KIRI_SHARE_CA: more than {MAX_SHARE_CA_CERTS} certificates"
+                    "HANGAR_SHARE_CA: more than {MAX_SHARE_CA_CERTS} certificates"
                 )));
             }
             roots
-                .add(c.map_err(|e| io::Error::other(format!("KIRI_SHARE_CA: {e}")))?)
-                .map_err(|e| io::Error::other(format!("KIRI_SHARE_CA: {e}")))?;
+                .add(c.map_err(|e| io::Error::other(format!("HANGAR_SHARE_CA: {e}")))?)
+                .map_err(|e| io::Error::other(format!("HANGAR_SHARE_CA: {e}")))?;
         }
     }
     Ok(roots)
 }
 
 fn tls_config(alpn: &[u8]) -> io::Result<Arc<rustls::ClientConfig>> {
-    // KIRI_SHARE_CA, if set, is added on top of the merged roots, last.
-    let share_ca = std::env::var_os("KIRI_SHARE_CA").map(std::path::PathBuf::from);
+    // HANGAR_SHARE_CA, if set, is added on top of the merged roots, last.
+    let share_ca = std::env::var_os("HANGAR_SHARE_CA").map(std::path::PathBuf::from);
     let roots = root_store(&crate::roots::trusted(), share_ca.as_deref())?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut c = rustls::ClientConfig::builder_with_provider(provider)
@@ -547,7 +547,7 @@ fn api_error(v: &Value, status: u16) -> io::Error {
 }
 
 /// Hangar Cloud's diagnostics intake, `POST /v1/reports` on the same edge
-/// (`KIRI_SHARE_SERVER` and the config's `server` move it, as for sharing).
+/// (`HANGAR_SHARE_SERVER` and the config's `server` move it, as for sharing).
 /// `signed` sends the Hangar Cloud token when there is one, so a report the
 /// person sent can be answered; crashes always go without it, so they never
 /// name the person's GitHub account. See `crate::diag::report` (and
@@ -622,7 +622,7 @@ pub enum LoginPoll {
 /// GitHub device flow, step two. Call every `interval` until `Done`.
 pub fn login_poll(code: &DeviceCode) -> io::Result<LoginPoll> {
     if Instant::now() > code.expires {
-        return Err(io::Error::other("the sign-in code expired; run `kiri share login` again"));
+        return Err(io::Error::other("the sign-in code expired; run `hangar share login` again"));
     }
     let mut cfg = load()?;
     let (status, v) = api(&server(&cfg), "POST", "/v1/login/poll", Some(&json!({ "device_code": code.device_code, "device": cfg.device })), None)?;
@@ -643,10 +643,10 @@ pub fn logout() -> io::Result<()> {
 /// The account and its limits, as the edge reports them.
 pub fn whoami() -> io::Result<Value> {
     let cfg = load()?;
-    let token = cfg.token.as_deref().ok_or_else(|| io::Error::other("not signed in; run `kiri share login`"))?;
+    let token = cfg.token.as_deref().ok_or_else(|| io::Error::other("not signed in; run `hangar share login`"))?;
     let (status, v) = api(&server(&cfg), "GET", "/v1/whoami", None, Some(token))?;
     if status == 401 {
-        return Err(io::Error::other("your sign-in is no longer valid; run `kiri share login`"));
+        return Err(io::Error::other("your sign-in is no longer valid; run `hangar share login`"));
     }
     if status != 200 {
         return Err(api_error(&v, status));
@@ -659,10 +659,10 @@ pub fn whoami() -> io::Result<Value> {
 /// A signed-in API call: the saved token, and a plain message when it has expired.
 fn signed_in(method: &str, path: &str, body: Option<&Value>) -> io::Result<(u16, Value)> {
     let cfg = load()?;
-    let token = cfg.token.as_deref().ok_or_else(|| io::Error::other("not signed in; run `kiri share login`"))?;
+    let token = cfg.token.as_deref().ok_or_else(|| io::Error::other("not signed in; run `hangar share login`"))?;
     let (status, v) = api(&server(&cfg), method, path, body, Some(token))?;
     if status == 401 {
-        return Err(io::Error::other("your sign-in is no longer valid; run `kiri share login`"));
+        return Err(io::Error::other("your sign-in is no longer valid; run `hangar share login`"));
     }
     Ok((status, v))
 }
@@ -727,7 +727,7 @@ pub fn reserve(name: &str) -> io::Result<ReservedName> {
         200..=202 => Ok(reserved_name(&v)),
         403 if v["error"].as_str().is_some_and(|e| e.contains("isn't open")) => Err(api_error(&v, status)),
         403 => Err(io::Error::other(format!(
-            "{}. Release one with `kiri share release NAME`, or see your names with `kiri share names`.",
+            "{}. Release one with `hangar share release NAME`, or see your names with `hangar share names`.",
             v["error"].as_str().unwrap_or("your plan's reserved names are all in use").trim_end_matches('.')
         ))),
         _ => Err(api_error(&v, status)),
@@ -758,7 +758,7 @@ pub struct LiveTunnel {
     pub host: String,
     /// `app` or `cli`.
     pub kind: String,
-    /// What opened it, as it told the edge: `Hangar Dev 0.9.4`, `kiri 0.9.4`.
+    /// What opened it, as it told the edge: `Hangar Dev 0.9.4`, `hangar 0.9.4`.
     pub client: String,
     pub target: String,
     /// Unix seconds.
@@ -809,7 +809,7 @@ pub fn close_tunnel(name: &str) -> io::Result<()> {
     }
 }
 
-/// What `kiri PORT --name NAME` did about reserving NAME first.
+/// What `hangar PORT --name NAME` did about reserving NAME first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum AutoReserve {
     /// Already this account's.
@@ -864,7 +864,7 @@ pub struct Target {
     pub display: String,
 }
 
-/// Whether `kiri ARG` means "share this": a port number or `host:port`.
+/// Whether `hangar ARG` means "share this": a port number or `host:port`.
 /// No Hangar or docker command looks like either.
 pub fn is_shorthand(arg: &str) -> bool {
     port_or_addr(arg).is_some()
@@ -987,19 +987,19 @@ fn container_target(arg: &str) -> io::Result<Target> {
 fn container_from(arg: &str, c: &Value) -> io::Result<Target> {
     let name = c["Name"].as_str().unwrap_or(arg).trim_start_matches('/').to_owned();
     if c["State"]["Running"].as_bool() != Some(true) {
-        return Err(io::Error::other(format!("container `{name}` isn't running; start it with `kiri start {name}`")));
+        return Err(io::Error::other(format!("container `{name}` isn't running; start it with `hangar start {name}`")));
     }
     let addr = published_port(c).ok_or_else(|| {
-        io::Error::other(format!("container `{name}` publishes no ports; run it with -p (for example `kiri run -p 8080:80 …`) or share a port number"))
+        io::Error::other(format!("container `{name}` publishes no ports; run it with -p (for example `hangar run -p 8080:80 …`) or share a port number"))
     })?;
     Ok(Target { display: format!("{name} ({addr})"), label: name, addr })
 }
 
-/// `kiri share` on Windows has no client of the engine; Hangar's window there
+/// `hangar share` on Windows has no client of the engine; Hangar's window there
 /// looks containers up through [`resolve_via`].
 #[cfg(windows)]
 fn container_target(arg: &str) -> io::Result<Target> {
-    Err(io::Error::other(format!("`{arg}` isn't a port; container names are not supported by `kiri share` on Windows yet")))
+    Err(io::Error::other(format!("`{arg}` isn't a port; container names are not supported by `hangar share` on Windows yet")))
 }
 
 // ---------------------------------------------------------------- HTTP peeking
@@ -1036,7 +1036,7 @@ pub struct Options {
     pub target: Target,
     /// Preferred first label of the hostname; defaults to `target.label`.
     pub name: Option<String>,
-    /// Opened by the app, not `kiri share`: the edge lists it under the
+    /// Opened by the app, not `hangar share`: the edge lists it under the
     /// app's name.
     pub app: bool,
 }
@@ -1136,7 +1136,7 @@ type OnEvent = Arc<dyn Fn(Event) + Send + Sync>;
 /// that, including the first connection, is reported through `on_event`.
 pub fn start(opts: Options, on_event: impl Fn(Event) + Send + Sync + 'static) -> io::Result<Handle> {
     let cfg = load()?;
-    let token = cfg.token.clone().ok_or_else(|| io::Error::other("not signed in; run `kiri share login`"))?;
+    let token = cfg.token.clone().ok_or_else(|| io::Error::other("not signed in; run `hangar share login`"))?;
     let srv = server(&cfg);
     let stop = Arc::new(Stopper::default());
     let on_event: OnEvent = Arc::new(move |e: Event| {
@@ -1145,7 +1145,7 @@ pub fn start(opts: Options, on_event: impl Fn(Event) + Send + Sync + 'static) ->
     });
     let s = stop.clone();
     let version = env!("CARGO_PKG_VERSION");
-    let client = if opts.app { format!("{} {version}", crate::flavor::APP) } else { format!("kiri {version}") };
+    let client = if opts.app { format!("{} {version}", crate::flavor::APP) } else { format!("hangar {version}") };
     let who = Who { machine: machine_id(&cfg.device), host: host_name(), device: cfg.device, client };
     let thread = std::thread::Builder::new().name("share".into()).spawn(move || run_tunnel(srv, token, who, opts, s, on_event))?;
     Ok(Handle { stop, thread: Some(thread) })
@@ -1888,16 +1888,16 @@ fn read_loop(sess: &Arc<Session>, reader: &mut TcpStream, welcomed: &mut Option<
 // ---------------------------------------------------------------- the CLI
 
 const USAGE: &str = "\
-usage: kiri share PORT | HOST:PORT | CONTAINER [NAME | --name NAME] [--no-reserve] [--json]
-       kiri share reserve NAME     ask to keep NAME.runkiri.cloud for yourself
-       kiri share names            your reserved names, and requests waiting for review
-       kiri share release NAME     give a reserved name up, or withdraw a request
-       kiri share login [--dev LOGIN]
-       kiri share logout
-       kiri share status [--json]
+usage: hangar share PORT | HOST:PORT | CONTAINER [NAME | --name NAME] [--no-reserve] [--json]
+       hangar share reserve NAME     ask to keep NAME.runkiri.cloud for yourself
+       hangar share names            your reserved names, and requests waiting for review
+       hangar share release NAME     give a reserved name up, or withdraw a request
+       hangar share login [--dev LOGIN]
+       hangar share logout
+       hangar share status [--json]
 
-`kiri 3000` shares port 3000 at a random address; `kiri 3000 myapp` (or
---name myapp) at myapp.runkiri.cloud once it's reserved. Kiri Cloud checks each name before it's
+`hangar 3000` shares port 3000 at a random address; `hangar 3000 myapp` (or
+--name myapp) at myapp.runkiri.cloud once it's reserved. Hangar Cloud checks each name before it's
 yours, usually within a day, and emails you; until then shares get a random address. If the name is free
 and your plan has a slot left, it's asked for first; --no-reserve uses it only as the start of a random
 address. --json prints
@@ -1985,7 +1985,7 @@ fn shorten(path: &str, max: usize) -> String {
     s
 }
 
-/// Prints events the way `kiri share` shows them.
+/// Prints events the way `hangar share` shows them.
 fn printer(target: String) -> impl Fn(Event) + Send + Sync + 'static {
     let p = Paint::new();
     let shown_url = Mutex::new(None::<String>);
@@ -2061,20 +2061,20 @@ pub fn run(args: &[String]) -> io::Result<()> {
         Some("names") => names_cli(),
         Some("reserve") => {
             let p = Paint::new();
-            let name = args.get(1).ok_or_else(|| io::Error::other("usage: kiri share reserve NAME"))?;
+            let name = args.get(1).ok_or_else(|| io::Error::other("usage: hangar share reserve NAME"))?;
             let r = reserve(name)?;
             if r.pending {
                 println!("  {}  Asked for {}", p.accent("◌"), p.bold(&r.url));
                 println!("     {}", p.dim("We check each name before it's yours, usually within a day, and email you when it's decided."));
-                println!("     {}", p.dim("Nobody else can ask for it meanwhile. See where it stands with `kiri share names`."));
+                println!("     {}", p.dim("Nobody else can ask for it meanwhile. See where it stands with `hangar share names`."));
             } else {
                 println!("  {}  {} is yours: {}", p.accent("●"), p.bold(&r.name), p.accent(&p.bold(&r.url)));
-                println!("     {}", p.dim(&format!("Share on it with `kiri PORT --name {}`.", r.name)));
+                println!("     {}", p.dim(&format!("Share on it with `hangar PORT --name {}`.", r.name)));
             }
             Ok(())
         }
         Some("release") => {
-            let name = args.get(1).ok_or_else(|| io::Error::other("usage: kiri share release NAME"))?;
+            let name = args.get(1).ok_or_else(|| io::Error::other("usage: hangar share release NAME"))?;
             release(name)?;
             println!("Released `{name}`. Anyone can ask for it now.");
             Ok(())
@@ -2084,7 +2084,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
                 Some(i) => Some(args.get(i + 1).ok_or_else(|| io::Error::other(USAGE))?.clone()),
                 None => None,
             };
-            // `kiri 3000 myapp` is `kiri 3000 --name myapp`.
+            // `hangar 3000 myapp` is `hangar 3000 --name myapp`.
             let mut rest = args[1..].iter().filter(|a| !a.starts_with("--") && Some(*a) != flag_name.as_ref());
             let name = match (flag_name.as_ref(), rest.next()) {
                 (None, Some(n)) => Some(n.clone()),
@@ -2127,7 +2127,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
                         println!(
                             "  {}  {}",
                             p.dim("·"),
-                            p.dim(&format!("Your plan's {limit} reserved name{} in use, so this address gets a random ending. See `kiri share names`.", if limit == 1 { " is" } else { "s are" }))
+                            p.dim(&format!("Your plan's {limit} reserved name{} in use, so this address gets a random ending. See `hangar share names`.", if limit == 1 { " is" } else { "s are" }))
                         );
                     }
                     Ok(AutoReserve::Mine | AutoReserve::Unavailable) | Err(_) => {}
@@ -2202,7 +2202,7 @@ fn names_cli() -> io::Result<()> {
     let limit = n.limit.map_or_else(|| "no limit".to_owned(), |l| format!("{} of {l} used", n.items.len()));
     println!("  {}  {}", p.accent(&p.bold("◆ Reserved names")), p.dim(&limit));
     if n.items.is_empty() {
-        println!("     {}", p.dim("None yet. Ask for one with `kiri share reserve NAME`."));
+        println!("     {}", p.dim("None yet. Ask for one with `hangar share reserve NAME`."));
     }
     for r in &n.items {
         if r.pending {
@@ -2222,7 +2222,7 @@ fn names_cli() -> io::Result<()> {
     Ok(())
 }
 
-/// An event as `kiri share --json` prints it: `event` names it, the other fields are its own.
+/// An event as `hangar share --json` prints it: `event` names it, the other fields are its own.
 fn event_json(e: &Event) -> serde_json::Value {
     use serde_json::json;
     match e {
@@ -2255,7 +2255,7 @@ fn status_cli(json: bool) -> io::Result<()> {
         return Ok(());
     }
     if cfg.token.is_none() {
-        println!("Not signed in to Hangar Share ({}). Run `kiri share login`.", srv.host);
+        println!("Not signed in to Hangar Share ({}). Run `hangar share login`.", srv.host);
         return Ok(());
     }
     let v = whoami()?;
@@ -2388,7 +2388,7 @@ mod tests {
         assert_eq!(roots.len(), with_bad.len() - 1);
     }
 
-    /// KIRI_SHARE_CA stays loud: a PEM section that doesn't decode fails
+    /// HANGAR_SHARE_CA stays loud: a PEM section that doesn't decode fails
     /// `root_store` (what `tls_config` builds from the variable), a
     /// parseable CA is added and passes. (A file with no PEM sections at
     /// all iterates as empty upstream, pki-types 1.15.) `root_store` is
@@ -2416,9 +2416,9 @@ mod tests {
         let _ = std::fs::remove_file(&bad);
         let _ = std::fs::remove_file(&good);
         let _ = std::fs::remove_file(&oversized);
-        assert!(loud, "an undecodable KIRI_SHARE_CA fails loudly");
-        assert!(added, "a parseable KIRI_SHARE_CA is added");
-        assert!(too_big, "an oversized KIRI_SHARE_CA is refused");
+        assert!(loud, "an undecodable HANGAR_SHARE_CA fails loudly");
+        assert!(added, "a parseable HANGAR_SHARE_CA is added");
+        assert!(too_big, "an oversized HANGAR_SHARE_CA is refused");
     }
 
     #[test]
@@ -2503,8 +2503,8 @@ mod tests {
     fn config_round_trip() {
         let dir = std::env::temp_dir().join(format!("kiri-share-test-{}", std::process::id()));
         let path = dir.join("share.json");
-        // SAFETY: this is the only test that reads KIRI_SHARE_CONFIG.
-        unsafe { std::env::set_var("KIRI_SHARE_CONFIG", &path) };
+        // SAFETY: this is the only test that reads HANGAR_SHARE_CONFIG.
+        unsafe { std::env::set_var("HANGAR_SHARE_CONFIG", &path) };
         let cfg = load().unwrap();
         assert_eq!(cfg.device.len(), 32, "a device id is made on first load");
         let saved = Config { server: Some("edge.example:8443".into()), token: Some("ks_x".into()), login: Some("ada".into()), device: cfg.device.clone() };
@@ -2520,7 +2520,7 @@ mod tests {
 
     #[test]
     fn build_key_is_the_one_built_with() {
-        let built = option_env!("KIRI_SHARE_BUILD_KEY").filter(|v| !v.trim().is_empty());
+        let built = option_env!("HANGAR_SHARE_BUILD_KEY").filter(|v| !v.trim().is_empty());
         match (built.and_then(proto::attest::parse_key), build_key()) {
             (None, None) => {}
             (Some(want), Some(got)) => {

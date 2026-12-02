@@ -1,14 +1,14 @@
 //! The Linux window: GTK 3 and the system's WebKitGTK (4.1), the same
 //! WebKit the Mac uses. The page is unchanged: it posts to
-//! `webkit.messageHandlers.kiri`, which WebKitGTK has too, and gets events
-//! through `kiri.on(...)`.
+//! `webkit.messageHandlers.hangar`, which WebKitGTK has too, and gets events
+//! through `hangar.on(...)`.
 //!
 //! The window keeps the desktop's own title bar, as on Windows. While a
 //! `StatusNotifierWatcher` is on the session bus (`sni.rs`), closing the
 //! window hides it behind the tray icon (or, with Settings → Appearance →
 //! Closing the window → Close, lets go of its WebKit view too so WebKit's
 //! helper processes end). With no tray host on the desktop, closing the
-//! window quits `kiri ui` as before. Either way the engine is a system
+//! window quits `hangar ui` as before. Either way the engine is a system
 //! service and keeps running.
 
 use std::cell::RefCell;
@@ -37,7 +37,7 @@ thread_local! {
 }
 
 /// Before the page's own scripts: which system this is.
-const SHIM: &str = r#"window.KIRI_OS = "linux";"#;
+const SHIM: &str = r#"window.HANGAR_OS = "linux";"#;
 
 pub(super) const ICON_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/hangar-app-icon-512.png");
 
@@ -45,8 +45,8 @@ pub(super) const ICON_PNG: &[u8] = include_bytes!("../../../../brand/icon/png/ha
 /// the sidebar section to open on.
 pub fn run(autostart: bool, view: Option<String>) -> io::Result<()> {
     // The desktop file's name, before GTK starts: on Wayland it's the window's
-    // app id, which is how the dock finds Kiri's launcher and icon.
-    glib::set_prgname(Some("kiri"));
+    // app id, which is how the dock finds Hangar's launcher and icon.
+    glib::set_prgname(Some("hangar"));
     gtk::init().map_err(|e| io::Error::other(format!("no display to open the window on ({e})")))?;
     let (tx, rx) = mpsc::channel();
     let engine_tx = tx.clone();
@@ -97,8 +97,8 @@ pub fn run(autostart: bool, view: Option<String>) -> io::Result<()> {
 fn make_webview(tx: mpsc::Sender<Cmd>, autostart: bool, view: Option<String>) -> WebView {
     let content = UserContentManager::new();
     content.add_script(&UserScript::new(SHIM, UserContentInjectedFrames::TopFrame, UserScriptInjectionTime::Start, &[], &[]));
-    content.register_script_message_handler("kiri");
-    content.connect_script_message_received(Some("kiri"), move |_, message| {
+    content.register_script_message_handler("hangar");
+    content.connect_script_message_received(Some("hangar"), move |_, message| {
         if let Some(text) = message.js_value().map(|v| v.to_str()) {
             let text = text.to_string();
             // A page made again has loaded: what was sent meanwhile goes in now.
@@ -264,7 +264,7 @@ pub(super) fn eval(js: String) {
     });
 }
 
-/// Shows the window again (from the tray's click or Open Kiri), making the
+/// Shows the window again (from the tray's click or Open Hangar), making the
 /// page again if closing the window let go of it.
 pub(super) fn show() {
     glib::MainContext::default().invoke(|| {

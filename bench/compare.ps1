@@ -1,15 +1,15 @@
 # Times the hot paths of an engine from the Windows docker CLI: container
-# start, exec, and 200 MB each way. Run it against Kiri's pipe and against
+# start, exec, and 200 MB each way. Run it against Hangar's pipe and against
 # Docker Desktop's, back to back, and compare.
 #
-#   bench\compare.ps1 -Engine npipe:////./pipe/kiri -Label kiri
+#   bench\compare.ps1 -Engine npipe:////./pipe/hangar -Label hangar
 #   bench\compare.ps1 -Engine npipe:////./pipe/docker_engine -Label desktop
 #
 # Medians of 20 for the latencies. The "in" figure only means something if
 # every byte arrived; the count the container saw is printed next to it.
 param(
-  [string]$Engine = "npipe:////./pipe/kiri",
-  [string]$Label = "kiri",
+  [string]$Engine = "npipe:////./pipe/hangar",
+  [string]$Label = "hangar",
   [string]$Docker = "docker"
 )
 $env:DOCKER_HOST = $Engine

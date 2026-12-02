@@ -505,7 +505,7 @@ extern "C" fn release_info(info: *const c_void) {
 fn queue() -> *mut c_void {
     static QUEUE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     // SAFETY: a serial queue made once and kept for the process's life.
-    *QUEUE.get_or_init(|| unsafe { dispatch_queue_create(c"dev.kiri.watch".as_ptr(), std::ptr::null()) } as usize) as *mut c_void
+    *QUEUE.get_or_init(|| unsafe { dispatch_queue_create(c"dev.hangar.watch".as_ptr(), std::ptr::null()) } as usize) as *mut c_void
 }
 
 impl Stream {

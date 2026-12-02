@@ -578,7 +578,7 @@
  #include <linux/sched/task.h>
  #include <linux/slab.h>
 @@ -44,20 +45,33 @@
- #define KIRI_SCOPED (LOOKUP_BENEATH | LOOKUP_NO_SYMLINKS | LOOKUP_NO_XDEV | LOOKUP_NO_MAGICLINKS)
+ #define HANGAR_SCOPED (LOOKUP_BENEATH | LOOKUP_NO_SYMLINKS | LOOKUP_NO_XDEV | LOOKUP_NO_MAGICLINKS)
  
  /* Drop a cached file or negative dentry so the next lookup asks the Mac.
 - * Directories and mount points stay reachable. */

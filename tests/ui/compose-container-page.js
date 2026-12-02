@@ -13,9 +13,9 @@ const C = (id, name, state, project, service) => ({ Id: id, Names: ["/" + name],
 const ctrs = [C("solo", "solo", "running"), C("w1", "shop-web-1", "running", "shop", "web"), C("d1", "shop-db-1", "exited", "shop", "db")];
 const svc = (name) => ({ name, image: "nginx:alpine", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
-kiri.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, services: [svc("web"), svc("db")],
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
+hangar.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, services: [svc("web"), svc("db")],
   containers: ctrs.filter((c) => c.Labels["com.docker.compose.project"]).map((c) => ({ service: c.Labels["com.docker.compose.service"], id: c.Id, name: c.Names[0].slice(1), image: c.Image, state: c.State, status: c.Status })) }] });
 const click = (el, o = {}) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...o }));
 const $c = (q) => document.querySelector("#content " + q);
@@ -88,10 +88,10 @@ t("a loose container's page is as before: Containers › name, Remove", () => {
   eq([ui.view, ui.detail, !!$c('tr[data-key="solo"]')], ["containers", null, true], "back to Containers");
 });
 t("the Kubernetes node container's page keeps its own rule: no Remove", () => {
-  kiri.on({ type: "lists", containers: [...ctrs, { ...C("k1", "kiri-k8s", "running"), Labels: { "io.kiri.k8s": "1" } }], images: [], volumes: [], networks: [] });
+  hangar.on({ type: "lists", containers: [...ctrs, { ...C("k1", "hangar-k8s", "running"), Labels: { "io.kiri.k8s": "1" } }], images: [], volumes: [], networks: [] });
   if (!isKiriK8s(ui.containers.find((c) => c.Id === "k1"))) return;
   openDetail("k1");
-  eq([ui.view, crumb()[0], document.querySelectorAll('#content [data-c="remove"]').length], ["containers", "link Containers", 0], "kiri-k8s");
+  eq([ui.view, crumb()[0], document.querySelectorAll('#content [data-c="remove"]').length], ["containers", "link Containers", 0], "hangar-k8s");
   closeDetail(); render();
 });
 // The page's head, as each OS draws it.

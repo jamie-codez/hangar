@@ -16,8 +16,8 @@ const C = (svc, id) => ({ Id: id, Names: [`/shop-${svc}-1`], Image: "nginx:alpin
 const P = { name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1,
   services: [{ name: "web", image: "nginx:alpine", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] }],
   containers: [{ service: "web", id: "w1", name: "shop-web-1", image: "nginx:alpine", state: "running", status: "Up" }] };
-const lists = (containers) => kiri.on({ type: "lists", containers, images: img, volumes: [], networks: [] });
-const projects = (ps, ask) => kiri.on({ type: "composeprojects", ask, logos: {}, projects: ps });
+const lists = (containers) => hangar.on({ type: "lists", containers, images: img, volumes: [], networks: [] });
+const projects = (ps, ask) => hangar.on({ type: "composeprojects", ask, logos: {}, projects: ps });
 
 lists([]);
 show("compose"); projects([], cmp.askN);
@@ -40,7 +40,7 @@ t("back on Compose: its own message, not the Images list", () => eq(shows(), NON
 lists([C("web", "w1")]); projects([P]);
 t("the project is listed", () => eq([shows(), !!content().querySelector('tr.group')], ["a table", true], "listed"));
 projectAction("shop", "remove");
-lists([]); kiri.on({ type: "composeaction", name: "shop", removed: true }); projects([]);
+lists([]); hangar.on({ type: "composeaction", name: "shop", removed: true }); projects([]);
 t("the only project removed: the empty message again, no row left", () => eq([shows(), content().querySelectorAll("tr").length], [NONE, 0], "after remove"));
 
 // Containers, when every container is in a project, after another section.

@@ -114,9 +114,9 @@ def main():
                       f'font-size="64" font-weight="700" letter-spacing="-1" fill="{ink}">Hangar</text></svg>')
             write(BRAND / "logo" / f"hangar-horizontal-{name}.svg", lockup)
 
-        # --- remove the Kiri artwork this replaces (git keeps it) ---
+        # --- remove the Hangar artwork this replaces (git keeps it) ---
         for stale in list((BRAND / "icon").glob("kiri-*")) + list((BRAND / "icon" / "png").glob("kiri-*")) \
-                + list((BRAND / "icon" / "windows").glob("kiri*")) + list((BRAND / "logo").glob("kiri-*")):
+                + list((BRAND / "icon" / "windows").glob("hangar*")) + list((BRAND / "logo").glob("kiri-*")):
             stale.unlink()
         shutil.rmtree(BRAND / "docstack", ignore_errors=True)
         print("wrote", len(sizes), "app sizes,", len(win_pngs), "windows sizes, menubar, logo family")

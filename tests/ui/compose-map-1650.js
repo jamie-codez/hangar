@@ -13,11 +13,11 @@ const P = "customer-analytics-and-reporting-platform-staging";
 const LONG = "a-service-with-a-name-that-goes-on-and-on-and-on-for-a-very-long-way-until-it-reaches-one-hundred-ch".slice(0, 100);
 const names = [LONG, "web", "db", "cache"];
 const status = { [LONG]: ["running", "Up 1 hour"], web: ["restarting", "Restarting (1) 3 seconds ago"], db: ["exited", "Exited (1) 2 minutes ago"], cache: ["running", "Up 1 hour"] };
-kiri.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n.length + n[0], Names: [`/${P}-${n}-1`], Image: n, State: status[n][0], Status: status[n][1], Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n.length + n[0], Names: [`/${P}-${n}-1`], Image: n, State: status[n][0], Status: status[n][1], Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
 const svc = (name, depends = []) => ({ name, image: "x:1", build: "", ports: [], volumes: [], depends, networks: ["default"], kinds: [] });
 const proj = (services) => ({ type: "composeprojects", logos: {}, projects: [{ name: P, dir: "/w/p", files: ["/w/p/compose.yaml"], readable: true, updated: 1, services,
   containers: services.map((s) => ({ service: s.name, id: "id-" + s.name.length + s.name[0], name: `${P}-${s.name}-1`, image: "x", state: status[s.name]?.[0] || "running", status: status[s.name]?.[1] || "Up" })) }] });
-kiri.on(proj([svc(LONG, ["db"]), svc("web", ["db", "cache"]), svc("db"), svc("cache")]));
+hangar.on(proj([svc(LONG, ["db"]), svc("web", ["db", "cache"]), svc("db"), svc("cache")]));
 show("compose"); cmpOpen(P);
 t("the Structure box reaches the window's bottom and the page doesn't scroll", () => {
   const c = $("content"), m = c.querySelector(".map"), r = m.getBoundingClientRect(), cr = c.getBoundingClientRect();
@@ -43,7 +43,7 @@ t("a restarting service says Restarting on its card, the rest in its title", () 
 });
 t("Fit keeps fourteen services in one column readable: the map scrolls instead", () => {
   const many = Array.from({ length: 14 }, (_, i) => svc("svc" + i));
-  kiri.on(proj(many)); render();
+  hangar.on(proj(many)); render();
   const z = +(/scale\(([\d.]+)\)/.exec(document.querySelector("#cmp-vp .canvas").style.transform)?.[1] || 0);
   eq(z >= 0.6, true, "zoom " + z);
 });

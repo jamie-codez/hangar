@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// Every translation Kiri ships, by language tag, as lang/<tag>.json maps
+/// Every translation Hangar ships, by language tag, as lang/<tag>.json maps
 /// English to it. English itself has no file.
 pub const FILES: [(&str, &str); 41] = [
     ("az", include_str!("lang/az.json")),
@@ -96,7 +96,7 @@ pub fn strings_js(lang: &str) -> String {
 
 /// The host's answer to a page's `langwords`: JS that hands the page `tag`'s
 /// words, packed as [`strings_js`] packs them, and shows them if `tag` is the
-/// language picked. `None` for a tag Kiri has no file for.
+/// language picked. `None` for a tag Hangar has no file for.
 pub fn words_js(tag: &str) -> Option<String> {
     let w = words(tag)?;
     Some(format!("window.kiriWords && kiriWords({})", serde_json::json!({ tag: w })))
@@ -108,7 +108,7 @@ fn maps() -> &'static HashMap<&'static str, HashMap<String, String>> {
     MAPS.get_or_init(|| FILES.iter().map(|(tag, json)| (*tag, serde_json::from_str(json).unwrap_or_default())).collect())
 }
 
-/// A language tag to one Kiri has, as the pages' `langFor` does: Chinese
+/// A language tag to one Hangar has, as the pages' `langFor` does: Chinese
 /// written in Taiwan, Hong Kong and Macao (zh-TW, zh-HK, zh-MO, zh-Hant…)
 /// reads Traditional, any other Chinese Simplified; any Portuguese reads
 /// Brazilian; `in` is Indonesian's old tag (Java, older Android); any
@@ -149,10 +149,10 @@ pub fn resolve(pick: Option<&str>) -> &'static str {
 
 /// Whether the window asks for a language when it opens. Once, on a first
 /// start, for everyone; after an update, only for someone whose computer is in
-/// a language Kiri now speaks other than English and who never picked one in
+/// a language Hangar now speaks other than English and who never picked one in
 /// Settings: the window has just changed language under them, and they may
 /// want English back. An English computer has nothing new to choose, and
-/// neither does one in a language Kiri doesn't have yet.
+/// neither does one in a language Hangar doesn't have yet.
 pub fn should_ask(fresh: bool, prefs: &serde_json::Value, os: &[String]) -> bool {
     if prefs["langAsked"] == true {
         return false;
@@ -168,7 +168,7 @@ pub fn should_ask(fresh: bool, prefs: &serde_json::Value, os: &[String]) -> bool
 /// the first paint is already in the right language.
 pub fn boot_js(pick: Option<&str>) -> String {
     let v = serde_json::json!({ "os": os_languages(), "pick": pick.unwrap_or("system") });
-    format!("window.KIRI_LANG = {v};")
+    format!("window.HANGAR_LANG = {v};")
 }
 
 /// Whether the language `tag` (one of [`FILES`]' or "en") is written right to left.
@@ -331,7 +331,7 @@ mod tests {
         assert!(should_ask(false, &none, &os(&["zh-TW"])));
         // Dutch first, German second: German is what the window shows, so ask.
         assert!(should_ask(false, &none, &os(&["nl-NL", "de-DE"])));
-        // An English computer, or one Kiri can't speak yet, sees nothing new.
+        // An English computer, or one Hangar can't speak yet, sees nothing new.
         assert!(!should_ask(false, &none, &os(&["en-GB"])));
         assert!(!should_ask(false, &none, &os(&["nl-NL", "he"])));
         // An Arabic computer asks: the window turned right to left under its owner.

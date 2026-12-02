@@ -11,7 +11,7 @@
   <!-- The box holds five lines at Segoe UI 9: three for the first paragraph, a blank, one more. -->
   <String Id="WelcomeDlgDescription" Value="The Setup Wizard will install [ProductName] on your computer. Click Next to continue or Cancel to exit the Setup Wizard.&#13;&#10;&#13;&#10;Docker on Windows, without Docker Desktop." />
 
-  <!-- The ready page's table (KiriReadyDlg in kiri.wxs). -->
+  <!-- The ready page's table (KiriReadyDlg in hangar.wxs). -->
   <String Id="KiriReadyTitle" Value="{\WixUI_Font_Title}Ready to install [ProductName]" />
   <String Id="KiriReadyFolder" Value="{\Kiri_Font_Label}Folder" />
   <String Id="KiriReadySize" Value="{\Kiri_Font_Label}Size" />
@@ -20,7 +20,7 @@
 
   <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}Completed the [ProductName] Setup Wizard" />
   <String Id="ExitDialogDescription" Value="Click the Finish button to exit the Setup Wizard." />
-  <String Id="KiriExitText" Value="The first time Kiri starts it sets up WSL 2 and its Linux engine. That takes a few minutes." />
-  <String Id="KiriExitCheckbox" Value="Launch Kiri" />
+  <String Id="KiriExitText" Value="The first time Hangar starts it sets up WSL 2 and its Linux engine. That takes a few minutes." />
+  <String Id="KiriExitCheckbox" Value="Launch Hangar" />
 
 </WixLocalization>

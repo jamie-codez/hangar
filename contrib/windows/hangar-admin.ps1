@@ -1,14 +1,14 @@
-# The steps of Kiri on Windows that need an administrator, run elevated by
+# The steps of Hangar on Windows that need an administrator, run elevated by
 # kiri-win (crates/kiri-win/src/setup.rs and dns.rs): Windows asks for an
-# administrator's approval first. Installed beside kiri-win.exe, which checks
+# administrator's approval first. Installed beside hangar-win.exe, which checks
 # it against the SHA-256 it was built with and runs
-#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File kiri-admin.ps1 -Wsl -Msi <wsl .msi> -Sha256 <hex>
-#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File kiri-admin.ps1 -Components
-#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File kiri-admin.ps1 -Dns -Suffix kiri.local [-Off]
-# A script file with parameters, not script text in kiri-win.exe handed to
+#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File hangar-admin.ps1 -Wsl -Msi <wsl .msi> -Sha256 <hex>
+#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File hangar-admin.ps1 -Components
+#   powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File hangar-admin.ps1 -Dns -Suffix hangar.local [-Off]
+# A script file with parameters, not script text in hangar-win.exe handed to
 # PowerShell encoded: an elevated, hidden PowerShell fed an encoded script
 # is what malware droppers do, and Defender's heuristics quarantined a
-# kiri-win.exe that carried that (as update.rs says of kiri.ps1 -Update).
+# hangar-win.exe that carried that (as update.rs says of hangar.ps1 -Update).
 param(
   [switch]$Wsl,
   [switch]$Components,
@@ -16,13 +16,13 @@ param(
   [string]$Sha256,
   [switch]$Dns,
   [ValidatePattern('^[A-Za-z0-9.-]+$')]
-  [string]$Suffix = "kiri.local",
+  [string]$Suffix = "hangar.local",
   [switch]$Off
 )
 $ErrorActionPreference = "Stop"
 # One mode per run: two switches given at once is a caller's mistake, not a
 # choice between them.
-if (@(@($Wsl.IsPresent, $Components.IsPresent, $Dns.IsPresent) -eq $true).Count -ne 1) { throw "kiri-admin.ps1 needs exactly one of -Wsl, -Components or -Dns" }
+if (@(@($Wsl.IsPresent, $Components.IsPresent, $Dns.IsPresent) -eq $true).Count -ne 1) { throw "hangar-admin.ps1 needs exactly one of -Wsl, -Components or -Dns" }
 # Both WSL optional components in one dism.exe call: they share the Windows
 # Foundation parent package, so it is one servicing transaction. /all brings
 # their parent features, /norestart leaves the restart to setup, and exit
@@ -76,10 +76,10 @@ if ($Dns) {
   $namespace = ".$Suffix"
   Get-DnsClientNrptRule | Where-Object { $_.Namespace -contains $namespace } | Remove-DnsClientNrptRule -Force
   if (-not $Off) {
-    Add-DnsClientNrptRule -Namespace $namespace -NameServers '127.0.0.1' -Comment "Kiri: containers answer at <name>.$Suffix"
+    Add-DnsClientNrptRule -Namespace $namespace -NameServers '127.0.0.1' -Comment "Hangar: containers answer at <name>.$Suffix"
   }
   Clear-DnsClientCache
   exit 0
 }
 
-throw "kiri-admin.ps1 needs -Wsl, -Components or -Dns"
+throw "hangar-admin.ps1 needs -Wsl, -Components or -Dns"

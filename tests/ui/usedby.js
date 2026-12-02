@@ -6,7 +6,7 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 const C = (id, img, state, code) => ({ Id: id, Names: ["/" + id], Image: "x", ImageID: img, State: state, Status: state === "running" ? "Up 1 hour" : `Exited (${code})`, Created: 1, Ports: [], Labels: {} });
 const IMG = (id, tag) => ({ Id: id, RepoTags: [tag], Size: 5e7, Created: 1 });
-kiri.on({ type: "lists", volumes: [], networks: [],
+hangar.on({ type: "lists", volumes: [], networks: [],
   containers: [C("r1", "sha256:mix", "running"), C("r2", "sha256:mix", "running"), C("s1", "sha256:mix", "exited", 0), C("c1", "sha256:mix", "created"),
     C("f1", "sha256:mix", "exited", 1), C("f2", "sha256:mix", "dead"), C("s2", "sha256:off", "exited", 0), C("f3", "sha256:bad", "exited", 2)],
   images: [IMG("sha256:mix", "kiri-test/mix:1"), IMG("sha256:off", "kiri-test/off:1"), IMG("sha256:bad", "kiri-test/bad:1"), IMG("sha256:none", "kiri-test/none:1"), IMG("sha256:dangle", "<none>:<none>")] });

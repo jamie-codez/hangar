@@ -1,5 +1,5 @@
 //! What the Mac's `setup`, `update` and `import` do for the window, as Linux
-//! does it: the package manager installs and updates Kiri, the engine is a
+//! does it: the package manager installs and updates Hangar, the engine is a
 //! system service, and there is no OrbStack to import from.
 
 /// Why the window can't reach the engine, and what to do about it.
@@ -7,10 +7,10 @@ pub fn engine_down() -> std::io::Error {
     let socket = std::path::Path::new(crate::client::SERVICE_SOCKET);
     std::io::Error::other(match std::os::unix::net::UnixStream::connect(socket) {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-            "This session can't reach Hangar yet: log out and back in once, so your account's new kiri group applies"
+            "This session can't reach Hangar yet: log out and back in once, so your account's new hangar group applies"
         }
-        _ if socket.exists() => "Hangar's engine isn't answering: sudo systemctl restart kiri",
-        _ => "Hangar's engine isn't running: sudo systemctl enable --now kiri",
+        _ if socket.exists() => "Hangar's engine isn't answering: sudo systemctl restart hangar",
+        _ => "Hangar's engine isn't running: sudo systemctl enable --now hangar",
     })
 }
 
@@ -22,21 +22,21 @@ pub mod setup {
         Ok(())
     }
 
-    /// `docker build` through Kiri's BuildKit builder, as on the Mac (needs
+    /// `docker build` through Hangar's BuildKit builder, as on the Mac (needs
     /// the docker-buildx package, which the .deb pulls in).
     pub use crate::builds::ensure_builder;
 
     pub fn domains() -> io::Result<()> {
-        Err(io::Error::other("*.kiri.local isn't on Linux yet; containers answer at <name>.kiri.localhost"))
+        Err(io::Error::other("*.hangar.local isn't on Linux yet; containers answer at <name>.hangar.localhost"))
     }
 
     pub fn remove_domains() -> io::Result<()> {
         Ok(())
     }
 
-    /// Where Kiri's daemon listens on Linux (`KIRI_SOCKET` or `/run/kiri/docker.sock`).
+    /// Where Hangar's daemon listens on Linux (`HANGAR_SOCKET` or `/run/hangar/docker.sock`).
     pub fn socket_path() -> std::path::PathBuf {
-        std::env::var_os("KIRI_SOCKET").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(crate::client::SERVICE_SOCKET))
+        std::env::var_os("HANGAR_SOCKET").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from(crate::client::SERVICE_SOCKET))
     }
 
     /// Who owns `/var/run/docker.sock` on Linux.
@@ -44,7 +44,7 @@ pub mod setup {
         crate::dockerctx::sock_at(std::path::Path::new("/var/run/docker.sock"), &socket_path(), &[])
     }
 
-    /// Settings → Network's Docker socket row on Linux (status-only: `kiri.service` links it).
+    /// Settings → Network's Docker socket row on Linux (status-only: `hangar.service` links it).
     pub fn docker_sock_event() -> serde_json::Value {
         let ours = format!("unix://{}", socket_path().display());
         crate::dockerctx::sock_event("/var/run/docker.sock", &docker_sock(), &ours, false)
@@ -55,12 +55,12 @@ pub mod setup {
         Ok(())
     }
 
-    /// The package's service provides /var/run/docker.sock (kiri.service).
+    /// The package's service provides /var/run/docker.sock (hangar.service).
     pub fn docker_socket_note() -> Option<String> {
         None
     }
 
-    /// Whether `docker` resolves to Kiri's packaged wrapper while no context
+    /// Whether `docker` resolves to Hangar's packaged wrapper while no context
     /// is stored in config.json (`DOCKER_HOST` / `DOCKER_CONTEXT` handled first).
     fn wrapper_active() -> bool {
         let Some(docker) = crate::client::docker_cli() else { return false };
@@ -78,17 +78,17 @@ pub mod setup {
         cfg.get("currentContext").and_then(|v| v.as_str()).is_none()
     }
 
-    /// What plain `docker` uses on Linux, factoring in Kiri's wrapper script.
+    /// What plain `docker` uses on Linux, factoring in Hangar's wrapper script.
     pub fn current_cli(endpoint: &crate::dockerctx::Endpoint) -> crate::dockerctx::Cli {
         let ours = format!("unix://{}", socket_path().display());
         let mut cli = crate::dockerctx::current_cli(crate::flavor::CONTEXT.get(), &[&ours], endpoint);
-        if !cli.kiri && cli.context == "default" && cli.pinned.is_none() && wrapper_active() {
-            cli.kiri = true;
+        if !cli.hangar && cli.context == "default" && cli.pinned.is_none() && wrapper_active() {
+            cli.hangar = true;
         }
         cli
     }
 
-    /// Which engine plain `docker` uses: Kiri's context (created if missing),
+    /// Which engine plain `docker` uses: Hangar's context (created if missing),
     /// "default", or another existing context, preserving logins and plugins.
     pub fn use_context(name: &str) -> io::Result<()> {
         let dir = crate::dockerctx::docker_dir().ok_or_else(|| io::Error::other("HOME is not set"))?;
@@ -154,8 +154,8 @@ pub mod update {
         std::env::current_exe()
     }
 
-    /// The engine is the `kiri` system service, so restarting it is root's:
-    /// `kiri host-access --restart` through pkexec (one password prompt),
+    /// The engine is the `hangar` system service, so restarting it is root's:
+    /// `hangar host-access --restart` through pkexec (one password prompt),
     /// then the engine must answer as `expect`.
     pub fn restart_engine(expect: &str) -> io::Result<String> {
         crate::diag::info!("restarting the engine", version = expect);
@@ -172,8 +172,8 @@ pub mod update {
             std::thread::sleep(std::time::Duration::from_millis(250));
         }
         Err(io::Error::other(match last {
-            Some(v) => format!("the engine came back on {v}, not {expect}: is the kiri package upgraded?"),
-            None => "the engine did not come back: journalctl -u kiri says why".to_owned(),
+            Some(v) => format!("the engine came back on {v}, not {expect}: is the hangar package upgraded?"),
+            None => "the engine did not come back: journalctl -u hangar says why".to_owned(),
         }))
     }
 
@@ -230,15 +230,15 @@ pub mod onboarding {
 
     const SOCKET: &str = crate::client::SERVICE_SOCKET;
     /// The package's command; pkexec wants a full path.
-    const KIRI: &str = "/usr/bin/kiri";
+    const KIRI: &str = "/usr/bin/hangar";
 
     /// Each check's state for the page: "ok", "no" (fix it), "bad" (broken:
     /// fix it), "off" (can't tell until an earlier one passes) or "restart"
-    /// (fixed, applies after signing in again). `ready` when Kiri can run
+    /// (fixed, applies after signing in again). `ready` when Hangar can run
     /// containers for this account; docker and builds are offered, not required
     /// (someone may keep docker on another engine on purpose).
     pub fn checks() -> serde_json::Value {
-        let installed = ["/lib/systemd/system/kiri.service", "/usr/lib/systemd/system/kiri.service", "/etc/systemd/system/kiri.service"]
+        let installed = ["/lib/systemd/system/hangar.service", "/usr/lib/systemd/system/hangar.service", "/etc/systemd/system/hangar.service"]
             .iter()
             .any(|p| Path::new(p).exists());
         let (running, access) = match std::os::unix::net::UnixStream::connect(SOCKET) {
@@ -256,7 +256,7 @@ pub mod onboarding {
         let ready = installed && usable;
         // Setup is done when docker and builds pass too, or someone chose to
         // skip them (docker kept on another engine on purpose): until then
-        // the checklist stays and Open Kiri waits.
+        // the checklist stays and Open Hangar waits.
         let skipped = skipped();
         let done = |k: &str, state: &str| state == "ok" || skipped.iter().any(|s| s == k);
         let complete = ready && done("docker", docker) && done("builds", builds);
@@ -276,7 +276,7 @@ pub mod onboarding {
     }
 
     /// The optional checks someone chose to skip ("docker", "builds"), kept
-    /// in the window's settings (~/.kiri/ui.json, `setupSkip`).
+    /// in the window's settings (~/.hangar/ui.json, `setupSkip`).
     fn skipped() -> Vec<String> {
         crate::ui::prefs()["setupSkip"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect()
     }
@@ -292,7 +292,7 @@ pub mod onboarding {
     }
 
     /// Fixes one check, or "all" of them; Err says why it couldn't. Root's
-    /// part (the engine, access) is one `kiri host-access` through pkexec, so
+    /// part (the engine, access) is one `hangar host-access` through pkexec, so
     /// the system asks for the password once.
     pub fn fix(what: &str) -> io::Result<()> {
         let c = checks();
@@ -313,7 +313,7 @@ pub mod onboarding {
         pkexec_host_access(&[])
     }
 
-    /// Restarts the `kiri` service, through the same password prompt.
+    /// Restarts the `hangar` service, through the same password prompt.
     pub fn restart_engine() -> io::Result<()> {
         pkexec_host_access(&["--restart"])
     }
@@ -321,7 +321,7 @@ pub mod onboarding {
     fn pkexec_host_access(flags: &[&str]) -> io::Result<()> {
         let user = user();
         if which("pkexec").is_none() {
-            return Err(io::Error::other(format!("this system has no pkexec to ask for your password: in a terminal, run  sudo kiri host-access {}{user}", flags.iter().map(|f| format!("{f} ")).collect::<String>())));
+            return Err(io::Error::other(format!("this system has no pkexec to ask for your password: in a terminal, run  sudo hangar host-access {}{user}", flags.iter().map(|f| format!("{f} ")).collect::<String>())));
         }
         let out = Command::new("pkexec").arg(KIRI).arg("host-access").args(flags).arg(&user).stdin(Stdio::null()).output()?;
         match out.status.code() {
@@ -330,21 +330,21 @@ pub mod onboarding {
             Some(126) | Some(127) => Err(io::Error::other("Not changed: the password prompt was cancelled")),
             _ => {
                 let why = String::from_utf8_lossy(&out.stderr);
-                let why = why.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("kiri host-access failed").trim_start_matches("kiri: ");
+                let why = why.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("hangar host-access failed").trim_start_matches("hangar: ");
                 Err(io::Error::other(why.to_owned()))
             }
         }
     }
 
-    /// `docker` reaches Kiri: DOCKER_HOST, DOCKER_CONTEXT, config.json,
-    /// /var/run/docker.sock when Kiri serves it, or Kiri's `docker` wrapper.
+    /// `docker` reaches Hangar: DOCKER_HOST, DOCKER_CONTEXT, config.json,
+    /// /var/run/docker.sock when Hangar serves it, or Hangar's `docker` wrapper.
     pub fn docker_uses_kiri() -> bool {
-        crate::client::docker_cli().is_some() && super::setup::current_cli(&super::setup::docker_sock()).kiri
+        crate::client::docker_cli().is_some() && super::setup::current_cli(&super::setup::docker_sock()).hangar
     }
 
-    /// The `kiri` docker context, made if missing, as the current one.
+    /// The `hangar` docker context, made if missing, as the current one.
     fn use_kiri() -> io::Result<()> {
-        let _ = crate::client::docker_cli().ok_or_else(|| io::Error::other("no docker command here: install the kiri package (not kiri-lite) or docker's CLI"))?;
+        let _ = crate::client::docker_cli().ok_or_else(|| io::Error::other("no docker command here: install the hangar package (not hangar-lite) or docker's CLI"))?;
         super::setup::use_context(crate::flavor::CONTEXT.get())
     }
 
@@ -356,11 +356,11 @@ pub mod onboarding {
         dir.is_some_and(|d| d.join("instances").join(crate::builds::BUILDER.get()).exists())
     }
 
-    /// In the kiri group by /etc/group, but this process (this session) isn't.
+    /// In the hangar group by /etc/group, but this process (this session) isn't.
     fn in_group_not_session() -> bool {
         let me = user();
-        let listed = crate::daemon::access::members("kiri").is_ok_and(|m| m.contains(&me));
-        listed && !session_has_group("kiri")
+        let listed = crate::daemon::access::members("hangar").is_ok_and(|m| m.contains(&me));
+        listed && !session_has_group("hangar")
     }
 
     fn session_has_group(group: &str) -> bool {
@@ -395,7 +395,7 @@ pub mod onboarding {
         std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(cmd)).find(|p| p.is_file())
     }
 
-    /// Ends this session, so the next sign-in has the kiri group: the
+    /// Ends this session, so the next sign-in has the hangar group: the
     /// desktop's own log-out (it asks to confirm), else logind.
     pub fn log_out() -> io::Result<()> {
         if which("gnome-session-quit").is_some() && Command::new("gnome-session-quit").arg("--logout").status()?.success() {
@@ -425,9 +425,9 @@ mod tests {
 
     #[test]
     fn linux_sock_event_is_status_only() {
-        let e = sock_event("/var/run/docker.sock", &Endpoint::Free, "unix:///run/kiri/docker.sock", false);
+        let e = sock_event("/var/run/docker.sock", &Endpoint::Free, "unix:///run/hangar/docker.sock", false);
         assert_eq!((e["owner"].as_str(), e["take"].as_bool()), (Some("free"), Some(false)));
-        let e = sock_event("/var/run/docker.sock", &Endpoint::Taken("/run/podman/podman.sock".into()), "unix:///run/kiri/docker.sock", false);
+        let e = sock_event("/var/run/docker.sock", &Endpoint::Taken("/run/podman/podman.sock".into()), "unix:///run/hangar/docker.sock", false);
         assert_eq!((e["owner"].as_str(), e["engine"].as_str(), e["take"].as_bool()), (Some("other"), Some("Podman"), Some(false)));
         let _ = setup::docker_socket();
     }

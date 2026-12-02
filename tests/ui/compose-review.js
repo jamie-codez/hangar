@@ -27,16 +27,16 @@ const SHOP = "services:\n  api:\n    image: api:dev\n    container_name: shop-${
 const BLOG = "services:\n  app:\n    image: app:dev\n  bad: [\n";
 const LONE = "services:\n  web:\n    image: web:dev\n    environment:\n      KEY: ${LONE_KEY:?set it}\n";
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
-const lists = () => kiri.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
-const projects = () => kiri.on({ type: "composeprojects", logos: {}, projects: P });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
+const lists = () => hangar.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
+const projects = () => hangar.on({ type: "composeprojects", logos: {}, projects: P });
 lists(); projects();
 const $c = (q) => document.querySelector("#content " + q), $$c = (q) => [...document.querySelectorAll("#content " + q)];
 const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 const apply = () => document.querySelector("[data-cmpapply]");
 const applyState = () => { const b = apply(); return b && { disabled: b.disabled, busy: b.getAttribute("aria-busy") === "true", title: b.title, spin: !!b.querySelector(".hspin") }; };
 const plans = () => sent.filter((m) => m.type === "composeplan" && m.name === "shop");
-const file = (name, text) => kiri.on({ type: "composefile", name, path: `/w/${name}/compose.yaml`, text, hash: "h-" + name });
+const file = (name, text) => hangar.on({ type: "composefile", name, path: `/w/${name}/compose.yaml`, text, hash: "h-" + name });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const beta = () => !!document.querySelector("#title .beta");
 
@@ -72,7 +72,7 @@ const beta = () => !!document.querySelector("#title .beta");
       eq([cmp.tab, plans().length], [tab, 1], "plan asked for");
       eq(applyState().busy, true, "still busy till it comes");
     });
-    kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "api", act: "same" }, { n: "db", act: "same" }, { n: "mailer", act: "add", to: "axllent/mailpit:latest" }], services: P[0].services });
+    hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "api", act: "same" }, { n: "db", act: "same" }, { n: "mailer", act: "add", to: "axllent/mailpit:latest" }], services: P[0].services });
     t(`opened on ${tab}: Apply enables when the plan comes`, () => eq(applyState(), { disabled: false, busy: false, title: "", spin: false }, "Apply"));
     cmp.open = null; render();
   }

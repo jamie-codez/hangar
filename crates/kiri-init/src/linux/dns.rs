@@ -13,7 +13,7 @@
 //! gateway (192.168.64.1). macOS doesn't always answer there: after a
 //! network change, sleep or a VPN, lookups are refused or go unanswered
 //! while the Mac itself resolves fine. So a lookup the gateway refuses, or
-//! leaves unanswered for `FALLBACK_AFTER`, is asked again through the Kiri
+//! leaves unanswered for `FALLBACK_AFTER`, is asked again through the Hangar
 //! daemon on the Mac, over vsock, which asks the Mac's own resolvers
 //! (crates/kiri/src/daemon/dns.rs). A container's own `--dns` servers are
 //! tried in the order given, as Docker's embedded DNS does (at most
@@ -42,7 +42,7 @@ fn dns_name(n: &str) -> bool {
     n.len() <= 253 && n.split('.').all(|l| (1..=63).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
 }
 
-const HOST_NAMES: &[&str] = &["host.docker.internal", "host.kiri.internal", "gateway.docker.internal"];
+const HOST_NAMES: &[&str] = &["host.docker.internal", "host.hangar.internal", "gateway.docker.internal"];
 /// Forwarded queries not answered within this are dropped.
 const FORWARD_TIMEOUT: Duration = Duration::from_secs(5);
 /// At most this many forwarded queries in flight (each has its own socket);
@@ -1578,7 +1578,7 @@ mod tests {
     #[test]
     fn host_names_answer_on_every_network() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         let q = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x04host\x06docker\x08internal\x00\x00\x01\x00\x01";
         let r = dns.answer(0, q).expect("answered, not forwarded");
         assert_eq!(&r[6..8], &[0, 1], "one answer");
@@ -1586,7 +1586,7 @@ mod tests {
         let other = b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01";
         assert!(dns.answer(0, other).is_none(), "anything else is forwarded");
         // AAAA: answered with no records (NODATA), not forwarded upstream.
-        let q6 = query("host.kiri.internal", 28);
+        let q6 = query("host.hangar.internal", 28);
         let r = dns.answer(0, &q6).expect("AAAA answered, not forwarded");
         assert_eq!((r[3] & 0x0f, answers(&r, q6.len()).len()), (0, 0));
         let q = query("gateway.docker.internal", 255);
@@ -1595,7 +1595,7 @@ mod tests {
         assert!(dns.answer_with_host_fn(0, other, || panic!("host IP lookup called for non-host query")).is_none());
         // On WSL 2 with Windows host relay active, all host names answer 192.168.65.254 (A) and NODATA (AAAA).
         let wsl = super::super::net::WSL_HOST_ADDR;
-        for name in ["host.docker.internal", "host.kiri.internal", "gateway.docker.internal"] {
+        for name in ["host.docker.internal", "host.hangar.internal", "gateway.docker.internal"] {
             let qa = query(name, 1);
             assert_eq!(answers(&dns.answer_with_host(0, &qa, wsl).unwrap(), qa.len()), [(1, wsl.to_vec())], "{name} A");
             let qaaaa = query(name, 28);
@@ -1607,14 +1607,14 @@ mod tests {
     #[test]
     fn a_containers_server_answers_for_each_of_its_networks() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into(), "kiri2".into()], sock: udp_socket().unwrap(), container: Some(42) });
-        dns.register("kiri1", ["web"].iter(), [10, 5, 0, 3]);
-        dns.register("kiri2", ["db"].iter(), [10, 6, 0, 3]);
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into(), "hangar2".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.register("hangar1", ["web"].iter(), [10, 5, 0, 3]);
+        dns.register("hangar2", ["db"].iter(), [10, 6, 0, 3]);
         let q = query("db", 1);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(1, vec![10, 6, 0, 3])]);
         let q = query("web", 1);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(1, vec![10, 5, 0, 3])]);
-        dns.leave(42, "kiri2");
+        dns.leave(42, "hangar2");
         assert!(dns.answer(0, &query("db", 1)).is_none(), "gone with the network");
         dns.drop_container(42);
         assert!(dns.servers.is_empty());
@@ -1626,11 +1626,11 @@ mod tests {
     #[test]
     fn service_names_of_known_containers_are_answered_nodata() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
-        dns.register("kiri1", ["temporal", "api.myproj"].iter(), [10, 5, 0, 3]);
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.register("hangar1", ["temporal", "api.myproj"].iter(), [10, 5, 0, 3]);
         let v6 = [0xfd, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4];
-        dns.register("kiri1", ["_app.temporal"].iter(), [10, 5, 0, 4]);
-        dns.register6("kiri1", ["_app.temporal"].iter(), [10, 5, 0, 4], v6);
+        dns.register("hangar1", ["_app.temporal"].iter(), [10, 5, 0, 4]);
+        dns.register6("hangar1", ["_app.temporal"].iter(), [10, 5, 0, 4], v6);
         for name in ["_grpclb._tcp.temporal", "_http._tcp.api.myproj", "_grpclb._tcp._app.temporal", "_grpclb._tcp.host.docker.internal"] {
             for qtype in [33, 1, 28] {
                 let q = query(name, qtype);
@@ -1672,7 +1672,7 @@ mod tests {
         let server = bind([127, 0, 0, 3]);
         let client = bind([127, 0, 0, 1]);
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: server, container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: server, container: None });
         let q = query("example.com", 1);
         dns.forward(0, &q, addr(client.as_raw_fd()), &[[127, 0, 0, 65]]);
         let p = dns.pending.last_mut().expect("forwarded");
@@ -1706,7 +1706,7 @@ mod tests {
         let _held = std::net::UdpSocket::from(super::bound(ip, 53).unwrap());
         let (client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         let mut first = query("example.com", 1);
         first[0..2].copy_from_slice(&0x1111u16.to_be_bytes());
         dns.forward(0, &first, from, &[ip]);
@@ -1726,7 +1726,7 @@ mod tests {
     fn a_query_with_no_reachable_upstream_is_answered_servfail_at_once() {
         let (client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         for (id, upstream) in [(0x3333u16, &[][..]), (0x4444, &[[255, 255, 255, 255]][..])] {
             let mut q = query("example.com", 1);
             q[0..2].copy_from_slice(&id.to_be_bytes());
@@ -1747,7 +1747,7 @@ mod tests {
         let refused_ip = [127, 0, 0, 67];
         for (id, relay) in [(0x5555u16, false), (0x6666, true)] {
             let mut dns = Dns { relay, ..Default::default() };
-            dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+            dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
             let mut q = query("example.com", 1);
             q[0..2].copy_from_slice(&id.to_be_bytes());
             dns.forward(0, &q, from, &[refused_ip]);
@@ -1769,13 +1769,13 @@ mod tests {
         // (shared network, project network, which one answers)
         for (shared, project, shared_answers) in [("kiri_shared_t", "kra_default", true), ("ddev_default", "ddev-a_default", false), ("zz_shared", "kca_default", false)] {
             let mut dns = Dns::default();
-            dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into(), "kiri2".into()], sock: udp_socket().unwrap(), container: Some(42) });
-            dns.name_network("kiri1", shared);
-            dns.name_network("kiri2", project);
+            dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into(), "hangar2".into()], sock: udp_socket().unwrap(), container: Some(42) });
+            dns.name_network("hangar1", shared);
+            dns.name_network("hangar2", project);
             // This project's db on both networks, another project's on the shared one.
-            dns.register("kiri1", ["db"].iter(), [10, 1, 0, 3]);
-            dns.register("kiri1", ["db"].iter(), [10, 1, 0, 4]);
-            dns.register("kiri2", ["db"].iter(), [10, 2, 0, 3]);
+            dns.register("hangar1", ["db"].iter(), [10, 1, 0, 3]);
+            dns.register("hangar1", ["db"].iter(), [10, 1, 0, 4]);
+            dns.register("hangar2", ["db"].iter(), [10, 2, 0, 3]);
             let q = query("db", 1);
             let got = answers(&dns.answer(0, &q).unwrap(), q.len());
             let want = if shared_answers { vec![(1, vec![10, 1, 0, 3]), (1, vec![10, 1, 0, 4])] } else { vec![(1, vec![10, 2, 0, 3])] };
@@ -1786,8 +1786,8 @@ mod tests {
     #[test]
     fn a_removed_networks_name_goes_with_its_bridge() {
         let mut dns = Dns::default();
-        dns.name_network("kiri1", "frontend");
-        dns.forget_bridge("kiri1");
+        dns.name_network("hangar1", "frontend");
+        dns.forget_bridge("hangar1");
         assert!(dns.networks.is_empty());
     }
 
@@ -1824,7 +1824,7 @@ mod tests {
         let server = bind([127, 0, 0, 3], 0);
         let client = bind([127, 0, 0, 1], 0);
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: server, container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: server, container: None });
         let server_fd = dns.servers[0].sock.as_raw_fd();
         let to = name(server_fd);
         let mut ports = Vec::new();
@@ -1887,7 +1887,7 @@ mod tests {
         // One server still works; refusals move through the list in order.
         for servers in [vec![resolver_ip], vec![[127, 0, 0, 4], resolver_ip], vec![[127, 0, 0, 4], [127, 0, 0, 6], resolver_ip]] {
             let mut dns = Dns { relay: true, ..Default::default() };
-            dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+            dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
             dns.set_container_upstream(42, servers.clone());
             let q = query("example.com", 1);
             dns.forward(0, &q, from, &[]);
@@ -1943,7 +1943,7 @@ mod tests {
         let std::net::SocketAddr::V4(addr) = client.local_addr().unwrap() else { panic!() };
         let from = super::sockaddr(addr.ip().octets(), addr.port());
         let mut dns = Dns { relay: true, ..Default::default() };
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![unsendable, resolver_ip]);
         dns.forward(0, &query("example.com", 1), from, &[]);
         assert_eq!(dns.pending.len(), 1);
@@ -1954,7 +1954,7 @@ mod tests {
         assert_eq!(&buf[..n], &dns.pending[0].query[..]);
         // With nothing to send to, no query is kept and the host is not asked.
         let mut dns = Dns { relay: true, ..Default::default() };
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![unsendable]);
         dns.forward(0, &query("example.com", 1), from, &[]);
         assert!(dns.pending.is_empty());
@@ -1991,7 +1991,7 @@ mod tests {
         };
         for (rcode, servers, answered_by) in [(5u8, vec![first_ip, second_ip], 1usize), (2, vec![first_ip, second_ip], 1), (5, vec![first_ip], 0)] {
             let mut dns = Dns { relay: true, ..Default::default() };
-            dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+            dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
             dns.set_container_upstream(42, servers.clone());
             let q = query("example.com", 1);
             dns.forward(0, &q, from, &[]);
@@ -2047,7 +2047,7 @@ mod tests {
         let next = std::net::UdpSocket::from(super::bound(next_ip, 53).unwrap());
         let (client, from) = client();
         let mut dns = Dns { relay: true, ..Default::default() };
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![silent_ip, next_ip]);
         let q = query("example.com", 1);
         dns.forward(0, &q, from, &[]);
@@ -2092,7 +2092,7 @@ mod tests {
         for servers in [vec![[127, 0, 0, 7]], vec![[127, 0, 0, 7], [127, 0, 0, 8]]] {
             let attempts = servers.len();
             let mut dns = Dns { relay: true, ..Default::default() };
-            dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+            dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
             dns.set_container_upstream(42, servers);
             let q = query("example.com", 1);
             dns.forward(0, &q, from, &[vm_ip]);
@@ -2131,7 +2131,7 @@ mod tests {
         let _held: Vec<_> = ips.iter().map(|ip| std::net::UdpSocket::from(super::bound(*ip, 53).unwrap())).collect();
         let (client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, ips.to_vec());
         dns.forward(0, &query("example.com", 1), from, &[]);
         dns.pending[0].started = Instant::now() - super::OWN_DEADLINE;
@@ -2167,7 +2167,7 @@ mod tests {
         let _b = std::net::UdpSocket::from(super::bound(b, 53).unwrap());
         let (_client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![a, b]);
         dns.forward(0, &query("example.com", 1), from, &[]);
         let first = dns.pending[0].our;
@@ -2186,10 +2186,10 @@ mod tests {
         dns.set_container_upstream(42, vec![[8, 8, 8, 8]]);
         assert_eq!(dns.clients.get(&[10, 5, 0, 2]), Some(&vec![[8, 8, 8, 8]]));
         assert_eq!(dns.container_upstream(42), Some(vec![[8, 8, 8, 8]]));
-        dns.unregister("kiri1", [10, 5, 0, 2]);
+        dns.unregister("hangar1", [10, 5, 0, 2]);
         assert!(dns.clients.is_empty());
         assert_eq!(dns.container_upstream(42), Some(vec![[8, 8, 8, 8]]), "disconnection keeps 127.0.0.11 --dns servers");
-        dns.leave(42, "kiri1");
+        dns.leave(42, "hangar1");
         assert_eq!(dns.container_upstream(42), Some(vec![[8, 8, 8, 8]]));
         dns.drop_container(42);
         assert!(dns.container_upstreams.is_empty());
@@ -2204,9 +2204,9 @@ mod tests {
         let owner = [10, 5, 0, 2];
         let mut dns = Dns::default();
         let gw_id = super::server_id();
-        dns.servers.push(Server { id: gw_id, bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: gw_id, bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         let c_id = super::server_id();
-        dns.servers.push(Server { id: c_id, bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: c_id, bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_upstream(owner, vec![[127, 0, 0, 1], [127, 0, 0, 2]]);
         let mut p = pending();
         p.server = gw_id;
@@ -2222,7 +2222,7 @@ mod tests {
         in_ns.key = super::ClientKey::Container(42);
         in_ns.own = Some(0);
         dns.pending.push(in_ns);
-        dns.unregister("kiri1", owner);
+        dns.unregister("hangar1", owner);
         assert_eq!(dns.pending.len(), 2, "gateway queries for left IP go; 127.0.0.11 and another IP stay");
         assert_eq!(dns.pending[0].key, super::ClientKey::Ip([10, 5, 0, 3]), "another container's stay");
         assert_eq!(dns.pending[1].key, super::ClientKey::Container(42));
@@ -2236,10 +2236,10 @@ mod tests {
     #[test]
     fn servers_are_named_by_a_number_never_reused() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         let first = dns.servers.last().unwrap().id;
         dns.servers.pop();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         assert_ne!(dns.servers.last().unwrap().id, first);
         let mut p = pending();
         p.server = first;
@@ -2268,7 +2268,7 @@ mod tests {
         let _held = std::net::UdpSocket::from(super::bound(ip, 53).unwrap());
         let (client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![ip]);
         for _ in 0..super::MAX_OWN_PER_CLIENT {
             let mut p = pending();
@@ -2294,7 +2294,7 @@ mod tests {
         let _held = std::net::UdpSocket::from(super::bound(ip, 53).unwrap());
         let (client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![ip]);
         for _ in 0..super::MAX_OWN_PER_CLIENT {
             dns.forward(0, &query("example.com", 1), from, &[]);
@@ -2317,7 +2317,7 @@ mod tests {
         next.set_nonblocking(true).unwrap();
         let (_client, from) = client();
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: Some(42) });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: Some(42) });
         dns.set_container_upstream(42, vec![a, b]);
         dns.forward(0, &query("example.com", 1), from, &[]);
         let sent = dns.pending[0].query.clone();
@@ -2376,11 +2376,11 @@ mod tests {
     fn names_answer_a_and_aaaa() {
         let mut dns = Dns::default();
         // A server needs a socket; any UDP socket stands in for the bridge's.
-        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: super::udp_socket().unwrap(), container: None });
-        dns.register("kiri1", ["web", "Alias"].iter(), [10, 5, 0, 2]);
+        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: super::udp_socket().unwrap(), container: None });
+        dns.register("hangar1", ["web", "Alias"].iter(), [10, 5, 0, 2]);
         let v6 = [0xfd, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
-        dns.register6("kiri1", ["web", "Alias"].iter(), [10, 5, 0, 2], v6);
-        dns.register("kiri1", ["old"].iter(), [10, 5, 0, 3]);
+        dns.register6("hangar1", ["web", "Alias"].iter(), [10, 5, 0, 2], v6);
+        dns.register("hangar1", ["old"].iter(), [10, 5, 0, 3]);
 
         let q = query("web", 1);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(1, vec![10, 5, 0, 2])]);
@@ -2395,9 +2395,9 @@ mod tests {
         // Not a container: forwarded.
         assert!(dns.answer(0, &query("example.com", 28)).is_none());
         // Gone with the container's IPv4 address.
-        dns.unregister("kiri1", [10, 5, 0, 2]);
+        dns.unregister("hangar1", [10, 5, 0, 2]);
         assert!(dns.answer(0, &query("web", 28)).is_none());
-        dns.forget_bridge("kiri1");
+        dns.forget_bridge("hangar1");
         assert!(dns.servers.is_empty() && dns.names.is_empty() && dns.names6.is_empty());
     }
 
@@ -2406,15 +2406,15 @@ mod tests {
     #[test]
     fn renaming_replaces_names_but_keeps_aliases() {
         let mut dns = Dns::default();
-        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: super::udp_socket().unwrap(), container: None });
+        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: super::udp_socket().unwrap(), container: None });
         let ip = [10, 5, 0, 2];
         let v6 = [0xfd, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
-        dns.register("kiri1", ["old", "keep-alias"].iter(), ip);
-        dns.register6("kiri1", ["old", "keep-alias"].iter(), ip, v6);
+        dns.register("hangar1", ["old", "keep-alias"].iter(), ip);
+        dns.register6("hangar1", ["old", "keep-alias"].iter(), ip, v6);
         // Another container's name on the same network is left alone.
-        dns.register("kiri1", ["other"].iter(), [10, 5, 0, 3]);
+        dns.register("hangar1", ["other"].iter(), [10, 5, 0, 3]);
         dns.set_upstream(ip, vec![[8, 8, 8, 8]]);
-        dns.rename("kiri1", ip, Some(v6), true, &["new", "keep-alias"]);
+        dns.rename("hangar1", ip, Some(v6), true, &["new", "keep-alias"]);
         let q = query("new", 1);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(1, ip.to_vec())]);
         let q = query("new", 28);
@@ -2434,11 +2434,11 @@ mod tests {
     #[test]
     fn renaming_on_an_ipv6_only_network_makes_no_a_records() {
         let mut dns = Dns::default();
-        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: super::udp_socket().unwrap(), container: None });
+        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: super::udp_socket().unwrap(), container: None });
         let key = [10, 5, 0, 2];
         let v6 = [0xfd, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
-        dns.register6("kiri1", ["old"].iter(), key, v6);
-        dns.rename("kiri1", key, Some(v6), false, &["new"]);
+        dns.register6("hangar1", ["old"].iter(), key, v6);
+        dns.rename("hangar1", key, Some(v6), false, &["new"]);
         let q = query("new", 28);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(28, v6.to_vec())]);
         let q = query("new", 1);
@@ -2451,10 +2451,10 @@ mod tests {
     #[test]
     fn a_rename_never_registers_an_empty_name_or_takes_a_host_name() {
         let mut dns = Dns::default();
-        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: super::udp_socket().unwrap(), container: None });
+        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: super::udp_socket().unwrap(), container: None });
         let ip = [10, 5, 0, 2];
-        dns.rename("kiri1", ip, None, true, &["", ".", "a..b", "web", "host.docker.internal", "gateway.docker.internal"]);
-        assert!(dns.names["kiri1"].keys().all(|n| !n.is_empty() && n != "." && n != "a..b"));
+        dns.rename("hangar1", ip, None, true, &["", ".", "a..b", "web", "host.docker.internal", "gateway.docker.internal"]);
+        assert!(dns.names["hangar1"].keys().all(|n| !n.is_empty() && n != "." && n != "a..b"));
         let q = query("web", 1);
         assert_eq!(answers(&dns.answer(0, &q).unwrap(), q.len()), [(1, ip.to_vec())]);
         for host in ["host.docker.internal", "gateway.docker.internal"] {
@@ -2513,9 +2513,9 @@ mod tests {
         let sid = super::server_id();
         let tcp_listener = super::tcp_bound([127, 0, 0, 1], 0).unwrap();
         let tcp_port = super::local_port(&tcp_listener).unwrap();
-        dns.servers.push(Server { id: sid, bridges: vec!["kiri0".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: sid, bridges: vec!["hangar0".into()], sock: udp_socket().unwrap(), container: None });
         dns.tcp_servers.push((sid, tcp_listener));
-        dns.register("kiri0", ["svc"].iter(), [172, 17, 0, 9]);
+        dns.register("hangar0", ["svc"].iter(), [172, 17, 0, 9]);
 
         let q = query("example.com", 1);
         dns.forward(0, &q, from, &[stub_refused, fallback_ip]);
@@ -2605,7 +2605,7 @@ mod tests {
 
         let mut dns = Dns::default();
         let sid = super::server_id();
-        dns.servers.push(Server { id: sid, bridges: vec!["kiri0".into()], sock: udp_socket().unwrap(), container: Some(77) });
+        dns.servers.push(Server { id: sid, bridges: vec!["hangar0".into()], sock: udp_socket().unwrap(), container: Some(77) });
 
         // 1. >=3 timed-out/failing queries on a closed/reset TCP client:
         // when `flush_tcp_client` drops the broken client on the first EPIPE,
@@ -2711,7 +2711,7 @@ mod tests {
             eof: false,
             started: Instant::now(),
         });
-        dns.unregister("kiri0", [172, 17, 0, 2]);
+        dns.unregister("hangar0", [172, 17, 0, 2]);
         assert_eq!(dns.tcp_clients.len(), 1, "unregistering an IP never drops a Container TCP client");
         dns.send_tcp_reply(cid2, &[0u8; 32]);
         assert!(dns.tcp_clients.is_empty(), "client exceeding MAX_TCP_SEND is dropped");
@@ -2723,12 +2723,12 @@ mod tests {
     #[test]
     fn a_gateway_listener_follows_its_bridges_new_gateway() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri0".into()], sock: super::bound([127, 0, 0, 2], 0).unwrap(), container: None });
-        dns.serve("kiri0", [127, 0, 0, 2]).unwrap();
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar0".into()], sock: super::bound([127, 0, 0, 2], 0).unwrap(), container: None });
+        dns.serve("hangar0", [127, 0, 0, 2]).unwrap();
         assert_eq!(dns.servers.len(), 1, "the same gateway keeps its listener");
         // Port 53 may need privileges this test lacks: either way the old
         // listener is gone.
-        let made = dns.serve("kiri0", [127, 0, 0, 3]).is_ok();
+        let made = dns.serve("hangar0", [127, 0, 0, 3]).is_ok();
         assert!(!dns.serves_at([127, 0, 0, 2]));
         assert_eq!(dns.serves_at([127, 0, 0, 3]), made);
     }
@@ -2736,7 +2736,7 @@ mod tests {
     #[test]
     fn one_client_cant_take_every_forwarded_slot() {
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri0".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar0".into()], sock: udp_socket().unwrap(), container: None });
         let client = super::sockaddr([172, 17, 0, 2], 4000);
         for _ in 0..super::MAX_PER_CLIENT {
             let mut p = pending();
@@ -2809,7 +2809,7 @@ mod tests {
         client.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
         let std::net::SocketAddr::V4(addr) = client.local_addr().unwrap() else { panic!() };
         let mut dns = Dns::default();
-        dns.servers.push(Server { id: super::server_id(), bridges: vec!["kiri1".into()], sock: udp_socket().unwrap(), container: None });
+        dns.servers.push(Server { id: super::server_id(), bridges: vec!["hangar1".into()], sock: udp_socket().unwrap(), container: None });
         let mut fds = [0; 2];
         // SAFETY: `fds` has room for the pair.
         assert_eq!(unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_NONBLOCK, 0, fds.as_mut_ptr()) }, 0);
@@ -2910,7 +2910,7 @@ mod tests {
         let gw = UdpSocket::bind("127.0.0.1:0").unwrap();
         gw.set_nonblocking(true).unwrap();
         let gw_addr = gw.local_addr().unwrap();
-        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["kiri0".into()], sock: gw.into(), container: None });
+        dns.servers.push(super::Server { id: super::server_id(), bridges: vec!["hangar0".into()], sock: gw.into(), container: None });
 
         let client = UdpSocket::bind("127.0.0.1:0").unwrap();
         client.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
@@ -2929,7 +2929,7 @@ mod tests {
         assert!(n >= q_aaaa.len());
 
         // 2. Enabling IPv6 on the bridge allows external AAAA queries to forward upstream.
-        dns.set_bridge_ipv6("kiri0", true);
+        dns.set_bridge_ipv6("hangar0", true);
         client.send_to(&q_aaaa, gw_addr).unwrap();
         wait_readable(srv_fd);
         dns.on_readable(srv_fd, &[[127, 0, 0, 71]]);

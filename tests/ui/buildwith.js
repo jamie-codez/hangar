@@ -6,8 +6,8 @@ const last = (cmd) => sent.filter((m) => m.type === cmd).at(-1);
 const dlg = () => document.getElementById("bw-dlg");
 
 t("asked after the welcome, not over it", () => {
-  kiri.on({ type: "welcome" });
-  kiri.on({ type: "buildask", engine: "OrbStack" });
+  hangar.on({ type: "welcome" });
+  hangar.on({ type: "buildask", engine: "OrbStack" });
   if (dlg()) throw new Error("the build question opened over the welcome");
   document.getElementById("welcome-go").click();
   if (!dlg()) throw new Error("no build question after Continue");
@@ -20,39 +20,39 @@ t("Escape keeps Docker's builder", () => {
   if (dlg()) throw new Error("still open");
   if (last("buildwith")?.value !== "docker") throw new Error("sent " + JSON.stringify(last("buildwith")));
 });
-t("Build with Hangar sends kiri", () => {
-  kiri.on({ type: "buildask", engine: "Docker Desktop" });
-  dlg().querySelector('[data-bwpick="kiri"]').click();
+t("Build with Hangar sends hangar", () => {
+  hangar.on({ type: "buildask", engine: "Docker Desktop" });
+  dlg().querySelector('[data-bwpick="hangar"]').click();
   if (dlg()) throw new Error("still open");
-  if (last("buildwith")?.value !== "kiri") throw new Error("sent " + JSON.stringify(last("buildwith")));
+  if (last("buildwith")?.value !== "hangar") throw new Error("sent " + JSON.stringify(last("buildwith")));
 });
 t("Settings → Builds asks for the state and shows it", () => {
   show("settings");
   document.querySelector('[data-stab="builds"]').click();
   if (!last("buildwith") || last("buildwith").value !== undefined) throw new Error("didn't ask for the state");
-  kiri.on({ type: "buildwith", with: "docker", ask: false, engine: "OrbStack", taken: false, ready: true, builder: "kiri-dev-build", context: "kiri-dev" });
+  hangar.on({ type: "buildwith", with: "docker", ask: false, engine: "OrbStack", taken: false, ready: true, builder: "hangar-dev-build", context: "hangar-dev" });
   const pane = document.querySelector(".settings .pane");
   if (!/OrbStack's builds stay in OrbStack/.test(pane.textContent)) throw new Error("pane says: " + pane.textContent.trim().slice(0, 120));
   if (pane.querySelector('[data-bw="docker"]').getAttribute("aria-pressed") !== "true") throw new Error("Docker isn't pressed");
 });
 t("switching to Hangar sends it and shows it at once", () => {
   const n = sent.length;
-  document.querySelector('[data-bw="kiri"]').click();
-  if (sent.length !== n + 1 || last("buildwith").value !== "kiri") throw new Error("sent " + JSON.stringify(sent.slice(n)));
-  if (document.querySelector('[data-bw="kiri"]').getAttribute("aria-pressed") !== "true") throw new Error("Hangar isn't pressed");
-  kiri.on({ type: "buildwith", with: "kiri", ask: false, engine: "OrbStack", taken: true, ready: true });
+  document.querySelector('[data-bw="hangar"]').click();
+  if (sent.length !== n + 1 || last("buildwith").value !== "hangar") throw new Error("sent " + JSON.stringify(sent.slice(n)));
+  if (document.querySelector('[data-bw="hangar"]').getAttribute("aria-pressed") !== "true") throw new Error("Hangar isn't pressed");
+  hangar.on({ type: "buildwith", with: "hangar", ask: false, engine: "OrbStack", taken: true, ready: true });
   if (!/OrbStack doesn't see them/.test(document.querySelector(".settings .pane").textContent)) throw new Error("no word about OrbStack");
 });
 t("pressing the chosen one again does nothing", () => {
   const n = sent.length;
-  document.querySelector('[data-bw="kiri"]').click();
+  document.querySelector('[data-bw="hangar"]').click();
   if (sent.length !== n) throw new Error("sent " + JSON.stringify(sent.slice(n)));
 });
 t("Hangar chosen but another builder picked since: Hangar again takes it back", () => {
-  kiri.on({ type: "buildwith", with: "kiri", ask: false, engine: null, taken: false, ready: true });
+  hangar.on({ type: "buildwith", with: "hangar", ask: false, engine: null, taken: false, ready: true });
   if (!/Choose Hangar again/.test(document.querySelector(".settings .pane").textContent)) throw new Error("no note");
-  document.querySelector('[data-bw="kiri"]').click();
-  if (last("buildwith").value !== "kiri") throw new Error("didn't send");
+  document.querySelector('[data-bw="hangar"]').click();
+  if (last("buildwith").value !== "hangar") throw new Error("didn't send");
 });
 t("back to Docker", () => {
   document.querySelector('[data-bw="docker"]').click();

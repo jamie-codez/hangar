@@ -1,8 +1,8 @@
-//! `kiri k8s`: a single-node Kubernetes cluster (k3s) in one privileged
-//! Kiri container, as OrbStack and Docker Desktop offer. Its API server is
-//! on `127.0.0.1:6443` (or the next free port), its state in the `kiri-k8s` volume, and `kubectl`
-//! gets a `kiri` context in its own file (src/kubeconfig.rs), at each start, at the engine's
-//! start while the node runs, and by `kiri k8s status`; `delete` takes it out.
+//! `hangar k8s`: a single-node Kubernetes cluster (k3s) in one privileged
+//! Hangar container, as OrbStack and Docker Desktop offer. Its API server is
+//! on `127.0.0.1:6443` (or the next free port), its state in the `hangar-k8s` volume, and `kubectl`
+//! gets a `hangar` context in its own file (src/kubeconfig.rs), at each start, at the engine's
+//! start while the node runs, and by `hangar k8s status`; `delete` takes it out.
 
 use std::io;
 use std::path::PathBuf;
@@ -17,19 +17,19 @@ const IMAGE: (&str, &str) = ("rancher/k3s", "v1.37.1-k3s1");
 /// Default k3s image tag shown in Settings → Kubernetes.
 pub(crate) const DEFAULT_VERSION: &str = IMAGE.1;
 /// The node container; the window reads the cluster through it.
-pub(crate) const NAME: &str = "kiri-k8s";
-const VOLUME: &str = "kiri-k8s";
+pub(crate) const NAME: &str = "hangar-k8s";
+const VOLUME: &str = "hangar-k8s";
 
 fn home() -> io::Result<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))
 }
 
-/// The cluster's settings, in `~/.kiri/k8s.json`: whether its API server
+/// The cluster's settings, in `~/.hangar/k8s.json`: whether its API server
 /// (and, through the daemon, its LoadBalancer services) answers on every
 /// interface rather than 127.0.0.1, extra names for its certificate, its API
 /// server port, an optional custom k3s image tag, and optional extra arguments
 /// passed to `k3s server`. They are applied when the node container is
-/// created, so `kiri k8s set` recreates it; the cluster's state is in the
+/// created, so `hangar k8s set` recreates it; the cluster's state is in the
 /// volume and stays.
 #[derive(Clone, Default, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Config {
@@ -57,11 +57,11 @@ const PORT_TRIES: u16 = 20;
 const MAX_K3S_ARG_LEN: usize = 512;
 /// Maximum number of custom `--k3s-arg` values.
 const MAX_K3S_ARGS: usize = 64;
-/// Maximum size in bytes of an auto-deployed manifest in `~/.kiri/k8s-manifests`.
+/// Maximum size in bytes of an auto-deployed manifest in `~/.hangar/k8s-manifests`.
 const MAX_MANIFEST_BYTES: u64 = 4 << 20;
 
-const USAGE_SET: &str = "usage: kiri k8s set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]";
-const USAGE_K8S: &str = "usage: kiri k8s start [--use] | stop | status [--json] | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]";
+const USAGE_SET: &str = "usage: hangar k8s set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]";
+const USAGE_K8S: &str = "usage: hangar k8s start [--use] | stop | status [--json] | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]";
 
 impl Config {
     pub(crate) fn api_port(&self) -> u16 {
@@ -78,7 +78,7 @@ impl Config {
 }
 
 /// The label that keeps the Mac port a node was made with, for while it's stopped.
-const PORT_LABEL: &str = "dev.kiri.k8s.port";
+const PORT_LABEL: &str = "dev.hangar.k8s.port";
 
 /// The Mac port a node container publishes its API server on: its live
 /// binding while it runs, else the one it was made with.
@@ -88,7 +88,7 @@ pub(crate) fn bound_port(info: &serde_json::Value) -> Option<u16> {
     live.as_str().or(made.as_str()).and_then(|p| p.parse().ok())
 }
 
-/// A port no program on the Mac holds (another Kiri's cluster, Docker
+/// A port no program on the Mac holds (another Hangar's cluster, Docker
 /// Desktop's, a tunnel): nothing answers on it and it can be bound.
 fn port_free(port: u16, lan: bool) -> bool {
     let local = std::net::SocketAddr::from(([127, 0, 0, 1], port));
@@ -104,7 +104,7 @@ fn pick_port(want: u16, lan: bool) -> io::Result<u16> {
     let last = want.saturating_add(PORT_TRIES);
     (want..=last).find(|&p| port_free(p, lan)).ok_or_else(|| {
         io::Error::other(format!(
-            "ports {want}–{last} are all in use on this Mac, so the cluster's API server has none to take. Choose another in Settings → Kubernetes (or `kiri k8s set --port N`), or stop what holds them, such as another Hangar's Kubernetes"
+            "ports {want}–{last} are all in use on this Mac, so the cluster's API server has none to take. Choose another in Settings → Kubernetes (or `hangar k8s set --port N`), or stop what holds them, such as another Hangar's Kubernetes"
         ))
     })
 }
@@ -125,7 +125,7 @@ fn load_config_from(path: &std::path::Path) -> Config {
     std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-/// The settings `kiri k8s set` changes and saves back. Only a missing file is
+/// The settings `hangar k8s set` changes and saves back. Only a missing file is
 /// the defaults: one that can't be read or parsed is an error, not replaced.
 fn load_config_for_edit(path: &std::path::Path) -> io::Result<Config> {
     let bytes = match std::fs::read(path) {
@@ -189,7 +189,7 @@ pub(crate) fn valid_k3s_arg(arg: &str) -> bool {
         && !arg.chars().any(char::is_control)
 }
 
-/// Applies `kiri k8s set` CLI flags to `cfg` without mutating `cfg` on error.
+/// Applies `hangar k8s set` CLI flags to `cfg` without mutating `cfg` on error.
 pub(crate) fn apply_set_args(cfg: &mut Config, args: &[String]) -> io::Result<()> {
     let mut next = cfg.clone();
     let mut custom_args: Option<Vec<String>> = None;
@@ -270,10 +270,10 @@ pub(crate) fn apply_set_args(cfg: &mut Config, args: &[String]) -> io::Result<()
 /// alongside containerd (`imagefs`) rather than on the ZFS container rootfs.
 pub(crate) const ZFS_KUBELET_ROOT_ARG: &str = "--kubelet-arg=root-dir=/var/lib/rancher/k3s/kubelet";
 
-/// Label recorded on the `kiri-k8s` volume when backed by a loopback ext4 image on ZFS.
-const ZFS_BACKING_LABEL: &str = "dev.kiri.k8s.backing";
+/// Label recorded on the `hangar-k8s` volume when backed by a loopback ext4 image on ZFS.
+const ZFS_BACKING_LABEL: &str = "dev.hangar.k8s.backing";
 
-/// Maximum trailing container log lines included when `kiri-k8s` exits during startup.
+/// Maximum trailing container log lines included when `hangar-k8s` exits during startup.
 const CRASH_LOG_LINES: usize = 15;
 
 /// Whether custom `k3s_args` already specify kubelet's `root-dir`.
@@ -335,7 +335,7 @@ pub(crate) fn server_cmd_for(cfg: &Config, zfs: bool) -> Vec<String> {
     cmd
 }
 
-/// Formats the cluster's saved settings line printed by `kiri k8s set`.
+/// Formats the cluster's saved settings line printed by `hangar k8s set`.
 pub(crate) fn format_settings(cfg: &Config) -> String {
     let port = cfg.api_port();
     let host = if cfg.lan { "every interface" } else { "127.0.0.1" };
@@ -348,10 +348,10 @@ pub(crate) fn format_settings(cfg: &Config) -> String {
     format!("API server on {host}:{port}; extra certificate names: {san}; k3s version: {version}; extra k3s args: {args}")
 }
 
-/// Formats the status summary line printed by `kiri k8s status`.
+/// Formats the status summary line printed by `hangar k8s status`.
 pub(crate) fn format_status(info: Option<&serde_json::Value>, cfg: &Config) -> String {
     let Some(info) = info else {
-        let mut out = format!("Kubernetes: not created (kiri k8s start), k3s {}", cfg.version_tag());
+        let mut out = format!("Kubernetes: not created (hangar k8s start), k3s {}", cfg.version_tag());
         if !cfg.k3s_args.is_empty() {
             out.push_str(&format!(", k3s args: {}", cfg.k3s_args.join(" ")));
         }
@@ -378,7 +378,7 @@ fn node_version<'a>(info: &'a serde_json::Value, cfg: &'a Config) -> &'a str {
     }
 }
 
-/// `kiri k8s status --json`: what `format_status` says, as one object. A
+/// `hangar k8s status --json`: what `format_status` says, as one object. A
 /// cluster not created has `state` null and no `port` yet.
 pub(crate) fn status_json(info: Option<&serde_json::Value>, cfg: &Config) -> serde_json::Value {
     serde_json::json!({
@@ -393,7 +393,7 @@ pub(crate) fn status_json(info: Option<&serde_json::Value>, cfg: &Config) -> ser
     })
 }
 
-/// `kiri k8s set [--lan on|off] [--tls-san a,b] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]`:
+/// `hangar k8s set [--lan on|off] [--tls-san a,b] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]`:
 /// saves the settings and, if the cluster exists and they changed, recreates its node with them.
 fn set(args: &[String]) -> io::Result<()> {
     let path = config_path()?;
@@ -429,7 +429,7 @@ fn set(args: &[String]) -> io::Result<()> {
 }
 
 /// The label that keeps the settings a node was made with.
-const CONFIG_LABEL: &str = "dev.kiri.k8s.config";
+const CONFIG_LABEL: &str = "dev.hangar.k8s.config";
 
 /// What of the settings a node is made with, as its label keeps them. The
 /// host folders are in it too, so a node made before it had them (or before
@@ -468,7 +468,7 @@ fn binds() -> Vec<String> {
 
 /// The node's binds for the active storage backend: on ZFS, `:nocopy` skips
 /// cloning the container rootfs for initial volume copy-up while `kiri-init`
-/// loop-mounts the sparse `ext4.img` onto `/var/lib/kiri/volumes/kiri-k8s/_data`.
+/// loop-mounts the sparse `ext4.img` onto `/var/lib/hangar/volumes/hangar-k8s/_data`.
 pub(crate) fn binds_for(zfs: bool) -> Vec<String> {
     let vol_bind = if zfs {
         format!("{VOLUME}:/var/lib/rancher/k3s:nocopy")
@@ -478,14 +478,14 @@ pub(crate) fn binds_for(zfs: bool) -> Vec<String> {
     std::iter::once(vol_bind).chain(host_folders().into_iter().map(|d| format!("{d}:{d}"))).collect()
 }
 
-/// `POST /volumes/create` body for the `kiri-k8s` volume: keeps `DriverOpts`
+/// `POST /volumes/create` body for the `hangar-k8s` volume: keeps `DriverOpts`
 /// empty so `kiri-init`'s `volmount::ensure_k8s_ext4` backs `_data` with a
-/// sparse loopback `ext4` image when `/var/lib/kiri/volumes` sits on ZFS (#607).
+/// sparse loopback `ext4` image when `/var/lib/hangar/volumes` sits on ZFS (#607).
 pub(crate) fn volume_create_body(zfs: bool) -> serde_json::Value {
     let labels = if zfs {
-        json!({"dev.kiri.k8s": "1", ZFS_BACKING_LABEL: "ext4-loop"})
+        json!({"dev.hangar.k8s": "1", ZFS_BACKING_LABEL: "ext4-loop"})
     } else {
-        json!({"dev.kiri.k8s": "1"})
+        json!({"dev.hangar.k8s": "1"})
     };
     json!({"Name": VOLUME, "Driver": "local", "Labels": labels})
 }
@@ -494,7 +494,7 @@ fn ensure_daemon() -> io::Result<()> {
     if client::alive() {
         return Ok(());
     }
-    Err(io::Error::other("kiri daemon is not running: open Hangar.app or run `kiri daemon`"))
+    Err(io::Error::other("hangar daemon is not running: open Hangar.app or run `hangar daemon`"))
 }
 
 fn ok(r: io::Result<client::Response>) -> io::Result<client::Response> {
@@ -509,9 +509,9 @@ pub fn run(args: &[String]) -> io::Result<()> {
         return Ok(());
     }
     let logged = matches!(what, "start" | "stop" | "delete" | "set");
-    // A recreate from the command line (`kiri k8s set`) is attributed to this
+    // A recreate from the command line (`hangar k8s set`) is attributed to this
     // op, so the node's stop is logged as `k8s set`, not as a memory kill. A
-    // child the window started already has its own op (KIRI_OP).
+    // child the window started already has its own op (HANGAR_OP).
     let _op = (logged && crate::diag::op().is_none()).then(|| crate::diag::enter_op(crate::diag::new_op(&format!("k8s{what}"))));
     if logged {
         crate::diag::info!(format!("Kubernetes {what}"));
@@ -535,7 +535,7 @@ fn run_inner(args: &[String]) -> io::Result<()> {
             if !stopped.ok() && stopped.status != 304 {
                 return Err(io::Error::other(stopped.error()));
             }
-            println!("Kubernetes stopped (its state is kept; `kiri k8s start` resumes it)");
+            println!("Kubernetes stopped (its state is kept; `hangar k8s start` resumes it)");
             Ok(())
         }
         Some("status") => status(flag("--json")),
@@ -549,7 +549,7 @@ fn exists() -> io::Result<bool> {
     Ok(client::request("GET", &format!("/containers/{NAME}/json"), None)?.ok())
 }
 
-/// Returns `Some(exit_code)` when `/containers/kiri-k8s/json` shows that the
+/// Returns `Some(exit_code)` when `/containers/hangar-k8s/json` shows that the
 /// node container is no longer running (`State.Running == false` /
 /// `State.Status == "exited"`) or has already crashed and been restarted by its
 /// `unless-stopped` policy (`RestartCount > initial_restarts`).
@@ -611,7 +611,7 @@ pub(crate) fn format_node_crash_error(exit_code: i64, log_lines: &[String]) -> S
 }
 
 /// Polls until `check_kubectl_ready` succeeds, failing fast with the container's
-/// last log lines if `inspect` reports that `kiri-k8s` exited or crash-looped.
+/// last log lines if `inspect` reports that `hangar-k8s` exited or crash-looped.
 pub(crate) fn wait_for_ready_with(
     initial_restarts: Option<u64>,
     timeout: Duration,
@@ -738,8 +738,8 @@ fn start(use_context: bool) -> io::Result<()> {
         let body = json!({
             "Image": cfg.image(),
             "Cmd": cmd,
-            "Hostname": "kiri",
-            "Labels": {"dev.kiri.k8s": "1", PORT_LABEL: port.to_string(), CONFIG_LABEL: made_with_for(&cfg, zfs)},
+            "Hostname": "hangar",
+            "Labels": {"dev.hangar.k8s": "1", PORT_LABEL: port.to_string(), CONFIG_LABEL: made_with_for(&cfg, zfs)},
             "ExposedPorts": {"6443/tcp": {}},
             "HostConfig": {
                 "Privileged": true,
@@ -769,7 +769,7 @@ fn start(use_context: bool) -> io::Result<()> {
         if let Err(e) = sync_user_manifests()
             && client::get(&format!("/containers/{NAME}/json")).ok().is_none_or(|v| node_exit_code(&v, initial_restarts).is_none())
         {
-            println!("user manifests from ~/.kiri/k8s-manifests were not synced: {e}");
+            println!("user manifests from ~/.hangar/k8s-manifests were not synced: {e}");
         }
     }
     println!("waiting for the node…");
@@ -799,19 +799,19 @@ fn k3s_yaml() -> io::Result<String> {
 /// lookups go to CoreDNS, which forwards to the node's resolver, and the
 /// node is on the default bridge, which has no embedded DNS: upstream says
 /// NXDOMAIN. Docker Desktop's and OrbStack's clusters answer them.
-const HOST_NAMES: [&str; 3] = ["host.docker.internal", "host.kiri.internal", "gateway.docker.internal"];
+const HOST_NAMES: [&str; 3] = ["host.docker.internal", "host.hangar.internal", "gateway.docker.internal"];
 /// Where k3s applies manifests from, at its start and whenever one changes.
 /// It is in the cluster's volume, so the file outlives the node container
 /// and k3s upgrades (they replace only k3s' own manifests).
 const MANIFESTS: &str = "/var/lib/rancher/k3s/server/manifests";
 const HOST_MANIFEST: &str = "kiri-host-names.yaml";
 /// Isolated subdirectory under k3s's manifests folder for user manifests from
-/// `~/.kiri/k8s-manifests`, so syncing user manifests never hides or clobbers
+/// `~/.hangar/k8s-manifests`, so syncing user manifests never hides or clobbers
 /// k3s's own built-in manifests (`coredns.yaml`, `local-storage.yaml`, etc.)
 /// or `kiri-host-names.yaml`.
 const USER_MANIFESTS: &str = "/var/lib/rancher/k3s/server/manifests/kiri-user";
 
-/// A safe filename in `~/.kiri/k8s-manifests`: `*.yaml`, `*.yml`, or `*.json`
+/// A safe filename in `~/.hangar/k8s-manifests`: `*.yaml`, `*.yml`, or `*.json`
 /// with only ASCII letters, digits, `.`, `_`, or `-`, not starting with `.` or `-`.
 pub(crate) fn valid_manifest_name(name: &str) -> bool {
     if name.is_empty() || name.len() > 128 || name.starts_with('.') || name.starts_with('-') || name.contains("..") {
@@ -855,7 +855,7 @@ pub(crate) fn collect_user_manifests(dir: &std::path::Path) -> io::Result<Vec<(S
     Ok(out)
 }
 
-/// Syncs `~/.kiri/k8s-manifests` into `/var/lib/rancher/k3s/server/manifests/kiri-user`
+/// Syncs `~/.hangar/k8s-manifests` into `/var/lib/rancher/k3s/server/manifests/kiri-user`
 /// inside the running k3s node container without touching k3s's built-in manifests.
 fn sync_user_manifests() -> io::Result<()> {
     let dir = manifests_dir()?;
@@ -909,7 +909,7 @@ fn host_manifest() -> String {
     };
     let zones: Vec<String> = HOST_NAMES.iter().map(|n| format!("{n}:53")).collect();
     format!(
-        "# Written by Hangar at each `kiri k8s start`: pods resolve the host's names, as containers do.\n\
+        "# Written by Hangar at each `hangar k8s start`: pods resolve the host's names, as containers do.\n\
 apiVersion: v1\n\
 kind: ConfigMap\n\
 metadata:\n\
@@ -930,7 +930,7 @@ data:\n\
 /// A CoreDNS that was running before the manifest was there doesn't see it
 /// (its `reload` watches the Corefile, not what it imports), so once k3s
 /// has applied the ConfigMap, CoreDNS is restarted: only when the manifest
-/// was just written, so a cluster's first start with it, or a Kiri that
+/// was just written, so a cluster's first start with it, or a Hangar that
 /// changes it.
 fn restart_coredns() -> io::Result<()> {
     let script = "k='kubectl -n kube-system'; for i in $(seq 90); do \
@@ -958,9 +958,9 @@ fn host_names() -> io::Result<bool> {
     Ok(out.contains("written"))
 }
 
-/// The cluster's kubeconfig, renamed to `kiri`, at ~/.kiri/kubeconfig, and
+/// The cluster's kubeconfig, renamed to `hangar`, at ~/.hangar/kubeconfig, and
 /// its cluster, user and context put into kubectl's file (src/kubeconfig.rs),
-/// with no kubectl needed: the app's `kiri k8s start` runs with launchd's
+/// with no kubectl needed: the app's `hangar k8s start` runs with launchd's
 /// PATH, where none is found. Whether kubectl's file changed.
 fn kubeconfig(use_context: bool, port: u16) -> io::Result<bool> {
     let ours = crate::kubeconfig::from_k3s(&k3s_yaml()?, CONTEXT.get(), port);
@@ -980,7 +980,7 @@ fn kubeconfig(use_context: bool, port: u16) -> io::Result<bool> {
 }
 
 /// The context of a cluster that is already running, as at the engine's
-/// start, which restarts the node without `kiri k8s start`: written once
+/// start, which restarts the node without `hangar k8s start`: written once
 /// k3s has its kubeconfig (within `wait`), and rewritten if its port or
 /// certificate changed. Nothing when there is no running node.
 pub(crate) fn sync(wait: Duration) -> io::Result<bool> {
@@ -990,7 +990,7 @@ pub(crate) fn sync(wait: Duration) -> io::Result<bool> {
         return Ok(false);
     }
     let initial_restarts = initial["RestartCount"].as_u64();
-    // A cluster made by an older Kiri gets it here too, at the engine's start.
+    // A cluster made by an older Hangar gets it here too, at the engine's start.
     let host_names_written = host_names().unwrap_or_else(|e| {
         crate::diag::warn!("host names manifest not written", error = e);
         false
@@ -1018,14 +1018,14 @@ pub(crate) fn sync(wait: Duration) -> io::Result<bool> {
 
 /// The engine's start: a node it restarts gets its kubectl context, in
 /// the background. A daemon running as root (a Linux host's systemd
-/// service) has root's home, not the user's, and leaves it to `kiri k8s`.
+/// service) has root's home, not the user's, and leaves it to `hangar k8s`.
 pub(crate) fn sync_at_start() {
     #[cfg(target_os = "linux")]
     // SAFETY: geteuid cannot fail.
     if unsafe { libc::geteuid() } == 0 {
         return;
     }
-    let _ = std::thread::Builder::new().name("kiri-k8s-context".into()).spawn(|| {
+    let _ = std::thread::Builder::new().name("hangar-k8s-context".into()).spawn(|| {
         for _ in 0..50 {
             if client::alive() {
                 break;
@@ -1069,7 +1069,7 @@ fn status(json: bool) -> io::Result<()> {
     }
     println!("{}", format_status(Some(&info), &cfg));
     if state == "running" {
-        // A context missing or out of date (written by an older Kiri, or not at all) is put right.
+        // A context missing or out of date (written by an older Hangar, or not at all) is put right.
         if let Err(e) = sync(Duration::ZERO) {
             println!("kubectl context `{CONTEXT}` not written: {e}");
         }
@@ -1100,7 +1100,7 @@ fn delete() -> io::Result<()> {
 mod tests {
     #[test]
     fn editing_rejects_malformed_settings() {
-        let dir = std::env::temp_dir().join(format!("kiri-k8s-edit-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-k8s-edit-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("k8s.json");
         let bad = br#"{"lan":true,"port":6445,"tls_san":["#;
@@ -1113,7 +1113,7 @@ mod tests {
         );
         assert_eq!(std::fs::read(&path).unwrap(), bad);
 
-        // No file yet: the defaults, so a first `kiri k8s set` still saves.
+        // No file yet: the defaults, so a first `hangar k8s set` still saves.
         std::fs::remove_file(&path).unwrap();
         assert_eq!(
             super::load_config_for_edit(&path).unwrap(),
@@ -1135,9 +1135,9 @@ mod tests {
 
     #[test]
     fn the_port_comes_from_the_binding_then_the_label() {
-        let running = serde_json::json!({"NetworkSettings": {"Ports": {"6443/tcp": [{"HostIp": "127.0.0.1", "HostPort": "6444"}]}}, "Config": {"Labels": {"dev.kiri.k8s.port": "6450"}}});
+        let running = serde_json::json!({"NetworkSettings": {"Ports": {"6443/tcp": [{"HostIp": "127.0.0.1", "HostPort": "6444"}]}}, "Config": {"Labels": {"dev.hangar.k8s.port": "6450"}}});
         assert_eq!(super::bound_port(&running), Some(6444));
-        let stopped = serde_json::json!({"NetworkSettings": {"Ports": {}}, "Config": {"Labels": {"dev.kiri.k8s.port": "6450"}}});
+        let stopped = serde_json::json!({"NetworkSettings": {"Ports": {}}, "Config": {"Labels": {"dev.hangar.k8s.port": "6450"}}});
         assert_eq!(super::bound_port(&stopped), Some(6450));
         assert_eq!(super::bound_port(&serde_json::json!({})), None);
     }
@@ -1145,7 +1145,7 @@ mod tests {
     #[test]
     fn the_node_sees_the_host_folders_at_their_own_paths() {
         let b = super::binds();
-        assert_eq!(b[0], "kiri-k8s:/var/lib/rancher/k3s");
+        assert_eq!(b[0], "hangar-k8s:/var/lib/rancher/k3s");
         let home = if cfg!(target_os = "macos") { "/Users" } else { "/home" };
         assert!(b.contains(&format!("{home}:{home}")), "{b:?}");
         // A node made before the folders were bound is made again.
@@ -1174,8 +1174,8 @@ mod tests {
     fn pods_resolve_the_host_names_in_a_server_block_of_their_own() {
         let m = super::host_manifest();
         assert!(m.contains("\n  name: coredns-custom\n  namespace: kube-system\n"), "{m}");
-        assert!(m.contains("\n  kiri-host.server: |\n    host.docker.internal:53 host.kiri.internal:53 gateway.docker.internal:53 {\n"), "{m}");
-        assert!(m.contains(&format!("\n            {} host.docker.internal host.kiri.internal gateway.docker.internal\n", crate::daemon::ports::HOST_ADDR)), "{m}");
+        assert!(m.contains("\n  kiri-host.server: |\n    host.docker.internal:53 host.hangar.internal:53 gateway.docker.internal:53 {\n"), "{m}");
+        assert!(m.contains(&format!("\n            {} host.docker.internal host.hangar.internal gateway.docker.internal\n", crate::daemon::ports::HOST_ADDR)), "{m}");
         // No `fallthrough`: the block is for these names only, and nothing else reaches it.
         assert!(!m.contains("fallthrough") && !m.contains('\t'), "{m}");
     }
@@ -1297,7 +1297,7 @@ mod tests {
         assert_ne!(super::made_with(&cfg), super::made_with(&super::Config::default()));
 
         // Persistence round-trip through k8s.json.
-        let dir = std::env::temp_dir().join(format!("kiri-k8s-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-k8s-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("k8s.json");
         super::save_config_to(&path, &cfg).unwrap();
@@ -1359,7 +1359,7 @@ mod tests {
         );
         assert_eq!(
             super::format_status(None, &cfg),
-            format!("Kubernetes: not created (kiri k8s start), k3s {}", super::IMAGE.1)
+            format!("Kubernetes: not created (hangar k8s start), k3s {}", super::IMAGE.1)
         );
 
         cfg.version = Some("v1.31.4-k3s1".into());
@@ -1370,7 +1370,7 @@ mod tests {
         );
         let running = serde_json::json!({
             "State": {"Status": "running"},
-            "Config": {"Image": "rancher/k3s:v1.31.4-k3s1", "Labels": {"dev.kiri.k8s.port": "6443"}},
+            "Config": {"Image": "rancher/k3s:v1.31.4-k3s1", "Labels": {"dev.hangar.k8s.port": "6443"}},
             "NetworkSettings": {"Ports": {"6443/tcp": [{"HostIp": "127.0.0.1", "HostPort": "6443"}]}}
         });
         assert_eq!(
@@ -1396,7 +1396,7 @@ mod tests {
             assert!(!super::valid_manifest_name(bad), "{bad}");
         }
 
-        let dir = std::env::temp_dir().join(format!("kiri-k8s-manifests-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hangar-k8s-manifests-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(super::collect_user_manifests(&dir).unwrap(), Vec::<(String, String)>::new());
         std::fs::create_dir_all(&dir).unwrap();
@@ -1424,22 +1424,22 @@ mod tests {
         assert_eq!(super::storage_zfs_from_info(&serde_json::json!({})), None);
 
         // Volume create payload keeps DriverOpts empty (so kiri-init's volmount::ensure_k8s_ext4
-        // runs on /var/lib/kiri/volumes/kiri-k8s/_data) and marks ZFS loopback backing in Labels.
+        // runs on /var/lib/hangar/volumes/hangar-k8s/_data) and marks ZFS loopback backing in Labels.
         let std_vol = super::volume_create_body(false);
-        assert_eq!(std_vol["Name"], "kiri-k8s");
+        assert_eq!(std_vol["Name"], "hangar-k8s");
         assert_eq!(std_vol["Driver"], "local");
         assert!(std_vol.get("DriverOpts").is_none());
         assert!(std_vol["Labels"].get(super::ZFS_BACKING_LABEL).is_none());
 
         let zfs_vol = super::volume_create_body(true);
-        assert_eq!(zfs_vol["Name"], "kiri-k8s");
+        assert_eq!(zfs_vol["Name"], "hangar-k8s");
         assert_eq!(zfs_vol["Driver"], "local");
         assert!(zfs_vol.get("DriverOpts").is_none());
         assert_eq!(zfs_vol["Labels"][super::ZFS_BACKING_LABEL], "ext4-loop");
 
         // Binds use :nocopy on ZFS and plain volume bind otherwise.
-        assert_eq!(super::binds_for(false)[0], "kiri-k8s:/var/lib/rancher/k3s");
-        assert_eq!(super::binds_for(true)[0], "kiri-k8s:/var/lib/rancher/k3s:nocopy");
+        assert_eq!(super::binds_for(false)[0], "hangar-k8s:/var/lib/rancher/k3s");
+        assert_eq!(super::binds_for(true)[0], "hangar-k8s:/var/lib/rancher/k3s:nocopy");
 
         // Default ZFS server_cmd adds --kubelet-arg=root-dir=/var/lib/rancher/k3s/kubelet
         // so kubelet (nodefs) sits on the ext4 loop device instead of ZFS rootfs (#607).

@@ -1,8 +1,8 @@
-# Kiri on a Linux host as an RPM: `kiri` (engine + docker CLI, Compose,
-# buildx) or `kiri-lite` (engine only), chosen by packaging/linux/build.sh
+# Hangar on a Linux host as an RPM: `hangar` (engine + docker CLI, Compose,
+# buildx) or `hangar-lite` (engine only), chosen by packaging/linux/build.sh
 # through kiri_name and with_cli. Static (musl) binaries: no runtime
-# dependencies, no debuginfo. With with_window, `kiri` also carries the
-# window (kiri built against GTK 3 and WebKitGTK 4.1), which needs those.
+# dependencies, no debuginfo. With with_window, `hangar` also carries the
+# window (hangar built against GTK 3 and WebKitGTK 4.1), which needs those.
 %global debug_package %{nil}
 %global __strip /bin/true
 %global __brp_mangle_shebangs %{nil}
@@ -13,22 +13,22 @@ Release:        1%{?dist}
 Summary:        Tiny, fast container runtime (Docker API)%{!?with_cli:, engine only}
 License:        Apache-2.0
 URL:            https://runkiri.com
-Source0:        kiri
+Source0:        hangar
 Source1:        kiri-init
-Source2:        kiri.service
+Source2:        hangar.service
 Source3:        LICENSE
 Source4:        NOTICE
-Source18:       dev.kiri.host-access.policy
-Source20:       kiri-nm.conf
+Source18:       dev.hangar.host-access.policy
+Source20:       hangar-nm.conf
 %if 0%{?with_cli}
 Source5:        docker
 Source6:        docker-compose
 Source7:        docker-buildx
 Source8:        docker-wrapper
-Conflicts:      kiri-lite
+Conflicts:      hangar-lite
 %if 0%{?with_window}
 Source9:        kiri-window
-Source10:       kiri.desktop
+Source10:       hangar.desktop
 Source11:       hangar-app-icon.svg
 Source12:       hangar-app-icon-16.png
 Source13:       hangar-app-icon-32.png
@@ -36,14 +36,14 @@ Source14:       hangar-app-icon-64.png
 Source15:       hangar-app-icon-128.png
 Source16:       hangar-app-icon-256.png
 Source17:       hangar-app-icon-512.png
-Source19:       dev.kiri.Kiri.metainfo.xml
+Source19:       dev.hangar.Hangar.metainfo.xml
 Requires:       gtk3
 Requires:       webkit2gtk4.1
 # The window's setup checklist asks for the password through pkexec.
 Recommends:     polkit
 %endif
 %else
-Conflicts:      kiri
+Conflicts:      hangar
 %endif
 BuildArch:      %{kiri_arch}
 # Static binaries: nothing to find by scanning them.
@@ -56,21 +56,21 @@ Requires(posttrans): %{_sbindir}/update-alternatives
 %endif
 
 %description
-Kiri runs containers on this machine's kernel and speaks the Docker API on
-/run/kiri/docker.sock for users in the kiri group (and at
+Hangar runs containers on this machine's kernel and speaks the Docker API on
+/run/hangar/docker.sock for users in the hangar group (and at
 /var/run/docker.sock while no Docker engine has it). No VM, no daemon other
-than kiri itself. Members of the kiri group can run containers as root on
+than hangar itself. Members of the hangar group can run containers as root on
 this machine; treat it like the docker group.
 %if 0%{?with_cli}
 This package brings the docker CLI, Compose and buildx with it, as Hangar.app
 does on the Mac: `docker run` works right after installing. A docker CLI from
 another package keeps precedence on PATH.
 %if 0%{?with_window}
-Kiri's window is in the app menu, or: kiri ui
+Hangar's window is in the app menu, or: hangar ui
 %endif
 %else
 Engine only: point any docker CLI at it with
-  docker context create kiri --docker host=unix:///run/kiri/docker.sock
+  docker context create hangar --docker host=unix:///run/hangar/docker.sock
 %endif
 
 %prep
@@ -78,12 +78,12 @@ Engine only: point any docker CLI at it with
 %build
 
 %install
-install -D -m 755 %{SOURCE0} %{buildroot}%{_bindir}/kiri
+install -D -m 755 %{SOURCE0} %{buildroot}%{_bindir}/hangar
 install -D -m 755 %{SOURCE1} %{buildroot}%{_bindir}/kiri-init
-install -D -m 644 %{SOURCE2} %{buildroot}%{_unitdir}/kiri.service
+install -D -m 644 %{SOURCE2} %{buildroot}%{_unitdir}/hangar.service
 install -D -m 644 %{SOURCE3} %{buildroot}%{_licensedir}/%{name}/LICENSE
 install -D -m 644 %{SOURCE4} %{buildroot}%{_licensedir}/%{name}/NOTICE
-install -D -m 644 %{SOURCE18} %{buildroot}%{_datadir}/polkit-1/actions/dev.kiri.host-access.policy
+install -D -m 644 %{SOURCE18} %{buildroot}%{_datadir}/polkit-1/actions/dev.hangar.host-access.policy
 install -D -m 644 %{SOURCE20} %{buildroot}%{_prefix}/lib/NetworkManager/conf.d/kiri.conf
 %if 0%{?with_cli}
 install -D -m 755 %{SOURCE5} %{buildroot}/usr/libexec/kiri/bin/docker
@@ -93,8 +93,8 @@ install -D -m 755 %{SOURCE7} %{buildroot}/usr/libexec/kiri/cli-plugins/docker-bu
 %endif
 %if 0%{?with_window}
 install -D -m 755 %{SOURCE9} %{buildroot}/usr/lib/kiri/kiri-window
-install -D -m 644 %{SOURCE10} %{buildroot}%{_datadir}/applications/kiri.desktop
-install -D -m 644 %{SOURCE19} %{buildroot}%{_datadir}/metainfo/dev.kiri.Kiri.metainfo.xml
+install -D -m 644 %{SOURCE10} %{buildroot}%{_datadir}/applications/hangar.desktop
+install -D -m 644 %{SOURCE19} %{buildroot}%{_datadir}/metainfo/dev.hangar.Hangar.metainfo.xml
 install -D -m 644 %{SOURCE11} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/kiri.svg
 for s in 16 32 64 128 256 512; do
   install -D -m 644 %{_sourcedir}/hangar-app-icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/kiri.png
@@ -102,7 +102,7 @@ done
 %endif
 
 %pre
-getent group kiri >/dev/null || groupadd --system kiri
+getent group hangar >/dev/null || groupadd --system hangar
 exit 0
 
 %post
@@ -114,51 +114,51 @@ if [ -d /run/systemd/system ] && systemctl is-active -q NetworkManager.service; 
 fi
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload >/dev/null 2>&1 || :
-  # Not started or enabled: it starts when someone sets Kiri up (the window's
-  # Allow access, or `kiri host-access`). An upgrade ($1 >= 2) restarts a
+  # Not started or enabled: it starts when someone sets Hangar up (the window's
+  # Allow access, or `hangar host-access`). An upgrade ($1 >= 2) restarts a
   # running engine on the new binary, as the Mac and Windows apps do after
   # an update; its containers stop, and those with a restart policy start again.
-  if [ "$1" -ge 2 ] && systemctl is-active -q kiri.service; then
-    echo "Kiri is upgraded: restarting the engine on the new version."
-    systemctl try-restart kiri.service || echo "  The engine didn't restart: sudo systemctl restart kiri"
+  if [ "$1" -ge 2 ] && systemctl is-active -q hangar.service; then
+    echo "Hangar is upgraded: restarting the engine on the new version."
+    systemctl try-restart hangar.service || echo "  The engine didn't restart: sudo systemctl restart hangar"
   fi
 fi
-# A `kiri` before /usr/bin on PATH runs instead of this package's.
+# A `hangar` before /usr/bin on PATH runs instead of this package's.
 for d in /usr/local/sbin /usr/local/bin; do
-  if [ -e "$d/kiri" ] && [ "$(readlink -f "$d/kiri")" != /usr/bin/kiri ]; then
-    echo "Warning: $d/kiri comes before /usr/bin/kiri on PATH, so it runs instead of this Kiri."
-    echo "  If it's an older Kiri, remove it:  sudo rm $d/kiri"
+  if [ -e "$d/hangar" ] && [ "$(readlink -f "$d/hangar")" != /usr/bin/hangar ]; then
+    echo "Warning: $d/hangar comes before /usr/bin/hangar on PATH, so it runs instead of this Hangar."
+    echo "  If it's an older Hangar, remove it:  sudo rm $d/hangar"
   fi
 done
 %if 0%{?with_cli}
 # Only a /usr/bin/docker that is absent or already an alternatives link; a
 # real file, or a symlink another package or the administrator put there, is
-# left alone: Kiri's CLI must not take over someone else's docker.
+# left alone: Hangar's CLI must not take over someone else's docker.
 free=1
 if [ -e /usr/bin/docker ] || [ -L /usr/bin/docker ]; then
   case "$(readlink /usr/bin/docker 2>/dev/null)" in /etc/alternatives/*) ;; *) free=0 ;; esac
 fi
 if [ "$free" = 1 ]; then
   %{_sbindir}/update-alternatives --install /usr/bin/docker docker /usr/libexec/kiri/docker 10 || :
-  echo "Kiri is installed with its own docker CLI (docker, docker compose, docker buildx)."
+  echo "Hangar is installed with its own docker CLI (docker, docker compose, docker buildx)."
 else
-  echo "Kiri is installed; /usr/bin/docker belongs to something else and stays. Kiri's CLI: /usr/libexec/kiri/docker"
+  echo "Hangar is installed; /usr/bin/docker belongs to something else and stays. Hangar's CLI: /usr/libexec/kiri/docker"
 fi
 %else
-echo "Kiri is installed (engine only). Point a docker CLI at it:"
-echo "  docker context create kiri --docker host=unix:///run/kiri/docker.sock && docker context use kiri"
+echo "Hangar is installed (engine only). Point a docker CLI at it:"
+echo "  docker context create hangar --docker host=unix:///run/hangar/docker.sock && docker context use hangar"
 %endif
-echo "To use it without sudo:  sudo kiri host-access \$USER   (or open Kiri, which sets it up)"
-echo "Members of the kiri group can run containers as root on this machine; treat it like the docker group."
-echo "While no Docker engine has /var/run/docker.sock, it leads to Kiri too (for Testcontainers, docker-py and other tools that ignore docker contexts)."
+echo "To use it without sudo:  sudo hangar host-access \$USER   (or open Hangar, which sets it up)"
+echo "Members of the hangar group can run containers as root on this machine; treat it like the docker group."
+echo "While no Docker engine has /var/run/docker.sock, it leads to Hangar too (for Testcontainers, docker-py and other tools that ignore docker contexts)."
 exit 0
 
 %preun
 if [ "$1" -eq 0 ]; then
   if [ -d /run/systemd/system ]; then
-    systemctl disable --now kiri.service >/dev/null 2>&1 || :
+    systemctl disable --now hangar.service >/dev/null 2>&1 || :
   fi
-  # Everything else it runs: a window or kiri command still open.
+  # Everything else it runs: a window or hangar command still open.
   for sig in TERM KILL; do
     pkill -$sig -f '^/usr/lib/kiri/kiri-window( |$)' >/dev/null 2>&1 || :
     pkill -$sig -f '^(/usr)?/bin/kiri( |$)' >/dev/null 2>&1 || :
@@ -177,8 +177,8 @@ exit 0
 %posttrans
 # Compose and buildx into /usr/lib/docker/cli-plugins where the slot is free
 # and Docker's own copy isn't in another of the CLI's plugin folders; else
-# Kiri's link goes and Docker's copy is used. In %posttrans because an
-# upgrade from a Kiri that put real files there erases them only after %post;
+# Hangar's link goes and Docker's copy is used. In %posttrans because an
+# upgrade from a Hangar that put real files there erases them only after %post;
 # again whenever another package changes Docker's plugin folders.
 mkdir -p /usr/lib/docker/cli-plugins
 for p in docker-compose docker-buildx; do
@@ -239,20 +239,20 @@ if [ "$1" -eq 0 ]; then
   fi
 fi
 if [ "$1" -eq 0 ]; then
-  echo "Kiri is removed; its images, containers and volumes stay in /var/lib/kiri"
+  echo "Hangar is removed; its images, containers and volumes stay in /var/lib/hangar"
 fi
 exit 0
 
 %files
 %license %{_licensedir}/%{name}/LICENSE
 %license %{_licensedir}/%{name}/NOTICE
-%{_bindir}/kiri
+%{_bindir}/hangar
 %{_bindir}/kiri-init
-%{_unitdir}/kiri.service
-%{_datadir}/polkit-1/actions/dev.kiri.host-access.policy
+%{_unitdir}/hangar.service
+%{_datadir}/polkit-1/actions/dev.hangar.host-access.policy
 %{_prefix}/lib/NetworkManager/conf.d/kiri.conf
 %if 0%{?with_cli}
-%dir /usr/libexec/kiri
+%dir /usr/libexec/hangar
 %dir /usr/libexec/kiri/bin
 /usr/libexec/kiri/bin/docker
 /usr/libexec/kiri/docker
@@ -261,13 +261,13 @@ exit 0
 /usr/libexec/kiri/cli-plugins/docker-buildx
 %endif
 %if 0%{?with_window}
-%dir /usr/lib/kiri
+%dir /usr/lib/hangar
 /usr/lib/kiri/kiri-window
-%{_datadir}/applications/kiri.desktop
+%{_datadir}/applications/hangar.desktop
 %{_datadir}/icons/hicolor/*/apps/kiri.*
-%{_datadir}/metainfo/dev.kiri.Kiri.metainfo.xml
+%{_datadir}/metainfo/dev.hangar.Hangar.metainfo.xml
 %endif
 
 %changelog
-* Sun Oct 25 2026 Kiri <kiri@canestack.com> - %{kiri_version}-1
+* Sun Oct 25 2026 Hangar <hangar@canestack.com> - %{kiri_version}-1
 - Packaged from the static Linux build

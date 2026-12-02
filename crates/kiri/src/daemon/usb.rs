@@ -1,11 +1,11 @@
-//! USB passthrough, the daemon's part: a pipe between `kiri usb serve` (the
+//! USB passthrough, the daemon's part: a pipe between `hangar usb serve` (the
 //! root helper that owns the captured device and speaks USB/IP for it) and
 //! the guest's vhci_hcd, plus the list of what is attached.
 //!
-//! `POST /kiri/usb?location=…&name=…&speed=…&devid=…` opens the guest's USB
+//! `POST /hangar/usb?location=…&name=…&speed=…&devid=…` opens the guest's USB
 //! port, asks it to attach, then upgrades the connection and copies bytes
-//! both ways until either side closes. `GET /kiri/usb` lists the attached
-//! devices; `DELETE /kiri/usb/<location>` detaches one by closing its pipe,
+//! both ways until either side closes. `GET /hangar/usb` lists the attached
+//! devices; `DELETE /hangar/usb/<location>` detaches one by closing its pipe,
 //! which makes the helper give the device back to macOS.
 //!
 //! A device stays attached until it is detached: one that leaves the Mac's
@@ -64,7 +64,7 @@ pub fn list(engine: &Engine) -> Value {
     let mut out: Vec<Value> =
         rows.into_iter().map(|(location, name, port, since)| json!({"Location": location, "Name": name, "Port": port, "Since": since, "Nodes": nodes_on(&lines, port)})).collect();
     // Devices that left and are waited for: listed, so they can be let go
-    // (`DELETE /kiri/usb/<location>`) before they come back.
+    // (`DELETE /hangar/usb/<location>`) before they come back.
     out.extend(waiting().into_iter().map(|(location, name)| json!({"Location": location, "Name": name, "Waiting": true, "Nodes": []})));
     Value::Array(out)
 }
@@ -205,7 +205,7 @@ fn attach_claimed(location: &str, name: &str, speed: u32, devid: u32, engine: &A
             guest: stream.fd.try_clone()?,
             asked: asked.clone(),
         });
-        // Back in Kiri: no longer waited for. Marked here, as the session
+        // Back in Hangar: no longer waited for. Marked here, as the session
         // starts and before it can end, so a board that leaves again at once
         // is waited for again (`note_left` clears it) rather than lost.
         if let Some(ident) = &ident {
@@ -314,7 +314,7 @@ impl Wanted {
 
 const QUICK: Duration = Duration::from_secs(5);
 const MAX_QUICK: u32 = 5;
-/// Attaches that fail in a row before Kiri leaves the device to the Mac.
+/// Attaches that fail in a row before Hangar leaves the device to the Mac.
 const MAX_FAILURES: u32 = 5;
 
 static WANTED: Mutex<Vec<Wanted>> = Mutex::new(Vec::new());

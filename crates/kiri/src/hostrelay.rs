@@ -1,7 +1,7 @@
-//! `kiri hostrelay`: lets Kiri's engine and containers in WSL2 reach services
+//! `hangar hostrelay`: lets Hangar's engine and containers in WSL2 reach services
 //! on Windows' own loopback (`127.0.0.1` / `[::1]`): both Windows loopback
 //! proxies (`127.0.0.1:7892`, where most Windows proxy apps listen) and
-//! `host.docker.internal` / `host.kiri.internal` (`192.168.65.254`). In
+//! `host.docker.internal` / `host.hangar.internal` (`192.168.65.254`). In
 //! WSL's default NAT networking the distro's 127.0.0.1 is its own, and
 //! Windows' firewall keeps the WSL network away from Windows' ports, so a
 //! service or proxy on Windows' loopback was unreachable from WSL and
@@ -12,14 +12,14 @@
 //! starts this and asks it to LISTEN for static proxy ports (on the distro's
 //! 127.0.0.1) and LISTEN_HOST for the dynamic `192.168.65.254` catch-all
 //! host-gateway listener (using `SO_ORIGINAL_DST` with nftables DNAT on
-//! `iifname "kiri*"` and local `OUTPUT` for TCP ports != 53). Each connection
+//! `iifname "hangar*"` and local `OUTPUT` for TCP ports != 53). Each connection
 //! goes back as frames, and kiri-win dials Windows' loopback (`127.0.0.1`,
 //! falling back to `[::1]` on `ConnectionRefused`).
 //!
 //! Both ends share this file. Frames are the bridge's (crates/kiri/src/bridge.rs):
 //! kind, connection id (u32 BE), length (u32 BE), then the data.
 
-// Each build uses one end: the WSL end in Linux's kiri, the Windows end in
+// Each build uses one end: the WSL end in Linux's hangar, the Windows end in
 // kiri-win. The tests run both.
 #![allow(dead_code)]
 
@@ -50,7 +50,7 @@ pub const LISTEN_HOST: u8 = 8;
 /// when it could not listen or configure nftables.
 pub const LISTENING_HOST: u8 = 9;
 
-/// What `host.docker.internal`, `host.kiri.internal`, and `host-gateway`
+/// What `host.docker.internal`, `host.hangar.internal`, and `host-gateway`
 /// resolve to inside WSL 2 containers when the Windows host relay is active,
 /// matching Docker Desktop.
 pub const WSL_HOST_ADDR: [u8; 4] = [192, 168, 65, 254];
@@ -73,12 +73,12 @@ pub fn is_wsl() -> bool {
 }
 
 #[cfg(unix)]
-const HOST_LOCK_FILE: &str = "/run/kiri-hostrelay.lock";
+const HOST_LOCK_FILE: &str = "/run/hangar-hostrelay.lock";
 #[cfg(unix)]
-const HOST_PID_FILE: &str = "/run/kiri-hostrelay.pid";
+const HOST_PID_FILE: &str = "/run/hangar-hostrelay.pid";
 
 /// Checks whether a Linux `/proc/<pid>/cmdline` (NUL-separated argv) belongs
-/// to `kiri hostrelay` (empty cmdline also excludes unreaped zombies).
+/// to `hangar hostrelay` (empty cmdline also excludes unreaped zombies).
 fn is_hostrelay_cmdline(cmdline: &[u8]) -> bool {
     let mut args = cmdline.split(|&b| b == 0);
     let Some(argv0) = args.next() else { return false };
@@ -135,8 +135,8 @@ fn hostrelay_pid_matches(pid: u32) -> bool {
     std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| is_hostrelay_cmdline(&c))
 }
 
-/// True when running on WSL 2 with a live `kiri hostrelay` process owning
-/// `192.168.65.254` (verified via `/run/kiri-hostrelay.pid`, `kill(pid, 0)`,
+/// True when running on WSL 2 with a live `hangar hostrelay` process owning
+/// `192.168.65.254` (verified via `/run/hangar-hostrelay.pid`, `kill(pid, 0)`,
 /// and `/proc/<pid>/cmdline`, catching unclean exits without `getifaddrs()`).
 pub fn wsl_host_active() -> bool {
     #[cfg(target_os = "linux")]
@@ -374,7 +374,7 @@ fn attach(conns: &Arc<Conns>, out: &Out, id: u32, rx: Receiver<Op>, stream: TcpS
     });
 }
 
-/// The WSL end (`kiri hostrelay`): listens as kiri-win asks and sends each
+/// The WSL end (`hangar hostrelay`): listens as kiri-win asks and sends each
 /// connection over `out`, until kiri-win goes, and the listeners with it.
 pub fn listen_side(input: impl Read, out: &Out) -> io::Result<()> {
     // Declared before `_close` so open connections drop (freeing FDs) before
@@ -519,7 +519,7 @@ fn release_host_gateway(lock_path: &std::path::Path, pid_path: &std::path::Path,
 
 /// Active catch-all host-gateway state on Linux (WSL 2): keeps `192.168.65.254/32`
 /// on `lo` and `table ip kiri_host` alive until `listen_side` ends, then cleans
-/// them up if no newer `kiri hostrelay` has taken ownership.
+/// them up if no newer `hangar hostrelay` has taken ownership.
 #[cfg(target_os = "linux")]
 struct HostGateway {
     addr: [u8; 4],
@@ -657,7 +657,7 @@ fn start_host_gateway(addr: [u8; 4], conns: &Arc<Conns>, out: &Out, next: &Arc<A
 }
 
 /// Minimal rtnetlink and nf_tables netlink helpers for WSL 2's catch-all
-/// `192.168.65.254` host-gateway listener (`kiri hostrelay` runs in minimal
+/// `192.168.65.254` host-gateway listener (`hangar hostrelay` runs in minimal
 /// WSL distros with neither `ip` nor `nft` binaries).
 #[cfg(target_os = "linux")]
 mod host_net {
@@ -686,8 +686,8 @@ mod host_net {
     const NFT_MSG_NEWRULE: u16 = 6;
 
     pub const TABLE: &str = "kiri_host";
-    const BRIDGE_PREFIX: &[u8] = b"kiri";
-    /// Runs after conntrack (-200) and before `table ip kiri` (-100) so
+    const BRIDGE_PREFIX: &[u8] = b"hangar";
+    /// Runs after conntrack (-200) and before `table ip hangar` (-100) so
     /// host-gateway traffic is never caught by published-port DNAT rules.
     const NAT_PRIORITY: i32 = -110;
 
@@ -892,13 +892,13 @@ mod host_net {
         c
     }
 
-    /// `[iifname "kiri*"] ip daddr <addr> tcp dport != 53 dnat to <addr>:<port>`.
+    /// `[iifname "hangar*"] ip daddr <addr> tcp dport != 53 dnat to <addr>:<port>`.
     pub fn dnat_rule(chain: &str, addr: [u8; 4], port: u16, from_bridges: bool) -> Msg {
         let mut rule = nft(NFT_MSG_NEWRULE, NLM_F_ACK | NLM_F_CREATE | NLM_F_APPEND);
         rule.attr_str(1, TABLE).attr_str(2, chain);
         rule.nest(4);
         if from_bridges {
-            // meta iifname (6) => reg 1; cmp eq "kiri" prefix
+            // meta iifname (6) => reg 1; cmp eq "hangar" prefix
             rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
             rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
         }
@@ -919,7 +919,7 @@ mod host_net {
         rule
     }
 
-    /// `ip daddr <addr> iifname != "kiri*" iifname != "lo" drop`: keeps
+    /// `ip daddr <addr> iifname != "hangar*" iifname != "lo" drop`: keeps
     /// external LAN / non-container interfaces off the host-gateway relay.
     pub fn input_guard_rule(addr: [u8; 4]) -> Msg {
         let mut lo_full = [0u8; 16];
@@ -930,7 +930,7 @@ mod host_net {
         // payload network header + 16 (daddr), 4 bytes => reg 1; cmp eq addr
         rule.nest(1).attr_str(1, "payload").nest(2).attr_be32(1, 1).attr_be32(2, 1).attr_be32(3, 16).attr_be32(4, 4).end().end();
         rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 0).nest(3).attr(1, &addr).end().end().end();
-        // meta iifname (6) => reg 1; cmp neq "kiri" prefix
+        // meta iifname (6) => reg 1; cmp neq "hangar" prefix
         rule.nest(1).attr_str(1, "meta").nest(2).attr_be32(1, 1).attr_be32(2, 6).end().end();
         rule.nest(1).attr_str(1, "cmp").nest(2).attr_be32(1, 1).attr_be32(2, 1).nest(3).attr(1, BRIDGE_PREFIX).end().end().end();
         // meta iifname (6) => reg 1; cmp neq "lo" exact (16-byte NUL-padded)
@@ -1079,7 +1079,7 @@ pub fn run() -> io::Result<()> {
     listen_side(io::stdin(), &out)
 }
 
-// Over unix socket pairs: these run with kiri's tests, not kiri-win's.
+// Over unix socket pairs: these run with hangar's tests, not kiri-win's.
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -1558,9 +1558,9 @@ mod tests {
         write_pid_file(&pid_path, dead_pid).unwrap();
         assert!(!pid_file_alive(&pid_path, |_| true), "dead PID must be treated as inactive");
 
-        // Cmdline matching: accepts `kiri hostrelay`, rejects zombies and reused PIDs.
+        // Cmdline matching: accepts `hangar hostrelay`, rejects zombies and reused PIDs.
         assert!(is_hostrelay_cmdline(b"/usr/local/bin/kiri\0hostrelay\0"));
-        assert!(is_hostrelay_cmdline(b"kiri\0hostrelay"));
+        assert!(is_hostrelay_cmdline(b"hangar\0hostrelay"));
         assert!(!is_hostrelay_cmdline(b"/usr/local/bin/kiri\0daemon\0"));
         assert!(!is_hostrelay_cmdline(b"/bin/sh\0-c\0hostrelay\0"));
         assert!(!is_hostrelay_cmdline(b""));
@@ -1578,9 +1578,9 @@ mod tests {
         let pre = &batch[7];
         let out = &batch[8];
         let guard = &batch[9];
-        // prerouting DNAT matches iifname "kiri*", daddr 192.168.65.254, tcp dport != 53 -> :45678
+        // prerouting DNAT matches iifname "hangar*", daddr 192.168.65.254, tcp dport != 53 -> :45678
         assert!(has(pre, b"kiri_host\0") && has(pre, b"prerouting\0"));
-        assert!(has(pre, b"kiri") && has(pre, &WSL_HOST_ADDR) && has(pre, &53u16.to_be_bytes()) && has(pre, &45678u16.to_be_bytes()));
+        assert!(has(pre, b"hangar") && has(pre, &WSL_HOST_ADDR) && has(pre, &53u16.to_be_bytes()) && has(pre, &45678u16.to_be_bytes()));
         // output DNAT has no bridge iifname match, still skips port 53
         assert!(has(out, b"output\0") && has(out, &WSL_HOST_ADDR) && has(out, &53u16.to_be_bytes()) && has(out, &45678u16.to_be_bytes()));
         // input guard drops non-kiri*, non-lo traffic to 192.168.65.254

@@ -1,18 +1,18 @@
-//! Kiri Dev: a second Kiri beside the installed one, for trying changes
+//! Hangar Dev: a second Hangar beside the installed one, for trying changes
 //! without touching it (`cargo xtask app-dev` builds `Hangar Dev.app`).
 //!
 //! It is the same binary; running from a bundle whose identifier is
 //! `dev.hangar.app.dev` makes it Dev. Everything two Kiris would share gets
-//! its own name: `~/.kiri-dev` (socket, settings, logs),
-//! `~/Library/Application Support/Kiri Dev` (images, volumes, the VM's
-//! disk), the `dev.kiri.daemon.dev` LaunchAgent, the `kiri-dev` docker and
-//! kubectl contexts and `~/Kiri Dev` in Finder. It leaves to the installed
-//! Kiri what there is one of on a Mac: `*.kiri.local`, the container-name
+//! its own name: `~/.hangar-dev` (socket, settings, logs),
+//! `~/Library/Application Support/Hangar Dev` (images, volumes, the VM's
+//! disk), the `dev.hangar.daemon.dev` LaunchAgent, the `hangar-dev` docker and
+//! kubectl contexts and `~/Hangar Dev` in Finder. It leaves to the installed
+//! Hangar what there is one of on a Mac: `*.hangar.local`, the container-name
 //! routers on ports 80 and 443, docker's default context, the shell PATH
 //! and updates.
 //!
 //! A feature app (`cargo xtask app-dev builds` builds `Hangar Builds.app`,
-//! identifier `dev.hangar.app.builds`) is a Kiri Dev of its own, for
+//! identifier `dev.hangar.app.builds`) is a Hangar Dev of its own, for
 //! trying one unreleased feature: every Dev name with `dev` swapped for the
 //! feature's (`~/.kiri-builds`, the `kiri-builds` context, and so on).
 
@@ -25,14 +25,14 @@ use std::sync::OnceLock;
 /// Hangar Dev.app's bundle identifier.
 pub const DEV_APP_ID: &str = "dev.hangar.app.dev";
 
-/// Whether this binary is Kiri Dev (or a feature app): it runs from a
-/// bundle (directly, or through `~/.kiri-dev/bin/kiri`, a link into it)
+/// Whether this binary is Hangar Dev (or a feature app): it runs from a
+/// bundle (directly, or through `~/.hangar-dev/bin/hangar`, a link into it)
 /// whose identifier is `DEV_APP_ID`, or `dev.hangar.app.<feature>`.
 pub fn dev() -> bool {
     flavor().is_some()
 }
 
-/// `Some("")` for Kiri Dev, `Some("builds")` for Kiri Builds, `None` for Kiri.
+/// `Some("")` for Hangar Dev, `Some("builds")` for Hangar Builds, `None` for Hangar.
 fn flavor() -> Option<&'static str> {
     static FLAVOR: OnceLock<Option<String>> = OnceLock::new();
     FLAVOR
@@ -49,8 +49,8 @@ fn flavor() -> Option<&'static str> {
         .as_deref()
 }
 
-/// A Dev name made a feature's: `Kiri Dev` → `Kiri Builds`, `kiri-dev` →
-/// `kiri-builds`, `dev.kiri.daemon.dev` → `dev.kiri.daemon.builds`.
+/// A Dev name made a feature's: `Hangar Dev` → `Hangar Builds`, `hangar-dev` →
+/// `kiri-builds`, `dev.hangar.daemon.dev` → `dev.hangar.daemon.builds`.
 fn featured(dev_name: &str, feature: &str) -> String {
     let title = feature[..1].to_ascii_uppercase() + &feature[1..];
     if let Some(head) = dev_name.strip_suffix(".dev") {
@@ -90,19 +90,19 @@ impl fmt::Display for Name {
 /// The app's name, as the window and Finder show it.
 pub const APP: Name = Name("Hangar", "Hangar Dev");
 /// Under HOME: the daemon's socket and state, the window's settings.
-pub const STATE: Name = Name(".kiri", ".kiri-dev");
+pub const STATE: Name = Name(".hangar", ".hangar-dev");
 /// The docker context, and the kubectl one.
-pub const CONTEXT: Name = Name("kiri", "kiri-dev");
-pub const AGENT: Name = Name("dev.kiri.daemon", "dev.kiri.daemon.dev");
+pub const CONTEXT: Name = Name("hangar", "hangar-dev");
+pub const AGENT: Name = Name("dev.hangar.daemon", "dev.hangar.daemon.dev");
 pub const APP_ID: Name = Name("dev.hangar.app", DEV_APP_ID);
 
-/// Kiri Dev keeps its images, volumes and VM disk apart: `KIRI_DATA_DIR`,
+/// Hangar Dev keeps its images, volumes and VM disk apart: `HANGAR_DATA_DIR`,
 /// which `Store::default_root` reads, set before any thread starts.
 pub fn init() {
-    if dev() && std::env::var_os("KIRI_DATA_DIR").is_none() {
+    if dev() && std::env::var_os("HANGAR_DATA_DIR").is_none() {
         if let Some(home) = std::env::var_os("HOME") {
             // SAFETY: called first thing in main, before any other thread.
-            unsafe { std::env::set_var("KIRI_DATA_DIR", std::path::Path::new(&home).join("Library/Application Support").join(APP.get())) };
+            unsafe { std::env::set_var("HANGAR_DATA_DIR", std::path::Path::new(&home).join("Library/Application Support").join(APP.get())) };
         }
     }
 }
@@ -112,17 +112,17 @@ mod tests {
     #[test]
     fn a_test_binary_is_not_dev() {
         assert!(!super::dev());
-        assert_eq!((super::STATE.get(), super::CONTEXT.to_string()), (".kiri", "kiri".to_owned()));
+        assert_eq!((super::STATE.get(), super::CONTEXT.to_string()), (".hangar", "hangar".to_owned()));
     }
 
     #[test]
     fn a_feature_renames_every_dev_name() {
         use super::featured;
         assert_eq!(featured("Hangar Dev", "builds"), "Hangar Builds");
-        assert_eq!(featured(".kiri-dev", "builds"), ".kiri-builds");
-        assert_eq!(featured("kiri-dev", "builds"), "kiri-builds");
-        assert_eq!(featured("kiri-dev-build", "builds"), "kiri-builds-build");
-        assert_eq!(featured("dev.kiri.daemon.dev", "builds"), "dev.kiri.daemon.builds");
+        assert_eq!(featured(".hangar-dev", "builds"), ".hangar-builds");
+        assert_eq!(featured("hangar-dev", "builds"), "hangar-builds");
+        assert_eq!(featured("hangar-dev-build", "builds"), "hangar-builds-build");
+        assert_eq!(featured("dev.hangar.daemon.dev", "builds"), "dev.hangar.daemon.builds");
         assert_eq!(featured("dev.hangar.app.dev", "builds"), "dev.hangar.app.builds");
     }
 }

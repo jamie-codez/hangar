@@ -6,7 +6,7 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 const last = (cmd) => sent.filter((m) => m.type === cmd).at(-1);
 
 t("Resources disk description links to Settings → Storage instead of saying never shrinks", () => {
-  kiri.on({
+  hangar.on({
     type: "resources", cpus: 4, memory_mib: 8192, disk_gb: 64,
     running_cpus: 4, running_memory_mib: 8192, running_disk_gb: 64,
     awake: true, max_cpus: 12, max_memory_mib: 32768, min_disk_gb: 64, max_disk_gb: 1024, overridden: false,
@@ -22,7 +22,7 @@ t("Resources disk description links to Settings → Storage instead of saying ne
 });
 
 t("Storage: VM disk space row reclaims online on macOS and disables when clean", () => {
-  kiri.on({
+  hangar.on({
     type: "storage",
     path: "/Users/me/.kiri/data",
     default: "/Users/me/.kiri/data",
@@ -40,7 +40,7 @@ t("Storage: VM disk space row reclaims online on macOS and disables when clean",
   if (!last("storagereclaim")) throw new Error("didn't send storagereclaim");
   if (!document.querySelector(".settings .pane .hspin")) throw new Error("missing busy spinner while reclaiming");
 
-  kiri.on({ type: "storagereclaimed", before: 29_400_000_000, after: 17_300_000_000, reclaimed: 12_100_000_000, in_use: 17_300_000_000, elapsed_ms: 800 });
+  hangar.on({ type: "storagereclaimed", before: 29_400_000_000, after: 17_300_000_000, reclaimed: 12_100_000_000, in_use: 17_300_000_000, elapsed_ms: 800 });
   const afterPane = document.querySelector(".settings .pane");
   if (!afterPane.textContent.includes("Freed")) throw new Error("missing Freed summary after reclaim");
   const afterBtn = afterPane.querySelector("[data-streclaim]");
@@ -62,17 +62,17 @@ t("Storage: Unused Docker data row confirms and sends storageprune", () => {
   ui.containers = [];
   ui.images = [];
   ui.builderVolume = null;
-  kiri.on({ type: "storagepruned", freed: 500_000_000, containers: 1, images: 1 });
+  hangar.on({ type: "storagepruned", freed: 500_000_000, containers: 1, images: 1 });
   const pane = document.querySelector(".settings .pane");
   if (!pane.textContent.includes("No stopped containers")) throw new Error("missing clean summary");
   if (!pane.querySelector("[data-stprune]")?.disabled) throw new Error("Clean up… should be disabled when clean");
 });
 
-t("Builds: Build cache limit slider and idle timeout wire /kiri/builder", () => {
+t("Builds: Build cache limit slider and idle timeout wire /hangar/builder", () => {
   document.querySelector('[data-stab="builds"]').click();
   if (!last("buildersettings")) throw new Error("opening Builds did not request buildersettings");
-  kiri.on({ type: "buildwith", with: "kiri", ask: false, engine: null, taken: true, ready: true });
-  kiri.on({ type: "buildersettings", cache_gb: 20, default_cache_gb: 20, idle_secs: 600, state: "running", overridden: false });
+  hangar.on({ type: "buildwith", with: "hangar", ask: false, engine: null, taken: true, ready: true });
+  hangar.on({ type: "buildersettings", cache_gb: 20, default_cache_gb: 20, idle_secs: 600, state: "running", overridden: false });
   const slider = document.getElementById("bld-cache");
   if (!slider || slider.value !== "20") throw new Error("missing or wrong #bld-cache");
   slider.value = "40";
@@ -89,15 +89,15 @@ t("Builds: Build cache limit slider and idle timeout wire /kiri/builder", () => 
   if (!savedIdle || savedIdle.value?.idle_secs !== 1800) throw new Error("bad setbuildersettings for idle: " + JSON.stringify(savedIdle));
   if (document.querySelector('[data-bldidle="1800"]').getAttribute("aria-pressed") !== "true") throw new Error("30 min button not pressed");
 
-  kiri.on({ type: "buildersettings", cache_gb: 40, default_cache_gb: 20, idle_secs: 1800, overridden: true });
-  if (!document.querySelector(".settings .pane").textContent.includes("KIRI_BUILD_CACHE_GB")) throw new Error("missing env override note");
+  hangar.on({ type: "buildersettings", cache_gb: 40, default_cache_gb: 20, idle_secs: 1800, overridden: true });
+  if (!document.querySelector(".settings .pane").textContent.includes("HANGAR_BUILD_CACHE_GB")) throw new Error("missing env override note");
 });
 
 t("Network: Outbound VM traffic toggles macOS NAT and Host relay", () => {
   document.querySelector('[data-stab="network"]').click();
   if (!last("vmnet")) throw new Error("opening Network did not request vmnet");
-  kiri.on({ type: "proxy", settings: { mode: "system", containers: false }, effective: { http: null, https: null, no_proxy: [], pac: false } });
-  kiri.on({ type: "vmnet", supported: true, shared_nat: true, env: false, awake: true, running_shared_nat: true });
+  hangar.on({ type: "proxy", settings: { mode: "system", containers: false }, effective: { http: null, https: null, no_proxy: [], pac: false } });
+  hangar.on({ type: "vmnet", supported: true, shared_nat: true, env: false, awake: true, running_shared_nat: true });
   const natOn = document.querySelector('[data-vmnat="1"]');
   const natOff = document.querySelector('[data-vmnat="0"]');
   if (!natOn || !natOff || natOn.getAttribute("aria-pressed") !== "true") throw new Error("Outbound VM traffic buttons wrong");
@@ -106,13 +106,13 @@ t("Network: Outbound VM traffic toggles macOS NAT and Host relay", () => {
   if (!req || req.value?.shared_nat !== false) throw new Error("bad setvmnet: " + JSON.stringify(req));
   if (document.querySelector('[data-vmnat="0"]').getAttribute("aria-pressed") !== "true") throw new Error("Host relay not pressed");
 
-  kiri.on({ type: "vmnet", supported: false });
+  hangar.on({ type: "vmnet", supported: false });
   if (document.querySelector('[data-vmnat="0"]')) throw new Error("Outbound VM traffic should hide when unsupported");
 });
 
 t("Kubernetes: Cluster section exposes k3s version, extra server flags, and startup manifests", () => {
-  kiri.on({
-    type: "k8s", state: "running", ready: true, context: "kiri", port: 6443, want_port: 6443,
+  hangar.on({
+    type: "k8s", state: "running", ready: true, context: "hangar", port: 6443, want_port: 6443,
     default_version: "v1.37.1-k3s1", manifests_dir: "/Users/me/.kiri/k8s-manifests",
     config: { lan: false, tls_san: [], version: null, k3s_args: [] },
     pods: [], services: [],
@@ -130,7 +130,7 @@ t("Kubernetes: Cluster section exposes k3s version, extra server flags, and star
   if (!setVer || setVer.value?.version !== "v1.31.4-k3s1") throw new Error("bad k8s set version: " + JSON.stringify(setVer));
 
   // Clear pending op so we can test k3s args and manifests.
-  kiri.on({ type: "k8sop", op: "set", state: "done", context: "kiri", port: 6443, want_port: 6443 });
+  hangar.on({ type: "k8sop", op: "set", state: "done", context: "hangar", port: 6443, want_port: 6443 });
   const argsInput = document.getElementById("k8s-args");
   const argsBtn = document.querySelector("[data-k8sargs]");
   if (!argsInput || !argsBtn?.disabled) throw new Error("k8s-args missing or save not initially disabled");
@@ -150,7 +150,7 @@ t("Kubernetes: Cluster section exposes k3s version, extra server flags, and star
 
 t("Appearance & About: shell PATH toggle and Uninstall Hangar confirmation", () => {
   document.querySelector('[data-stab="appearance"]').click();
-  kiri.on({ type: "shellpath", supported: true, enabled: true });
+  hangar.on({ type: "shellpath", supported: true, enabled: true });
   const shOff = document.querySelector('[data-shellpath="0"]');
   const shOn = document.querySelector('[data-shellpath="1"]');
   if (!shOff || !shOn || shOn.getAttribute("aria-pressed") !== "true") throw new Error("shellpath controls missing");
@@ -159,7 +159,7 @@ t("Appearance & About: shell PATH toggle and Uninstall Hangar confirmation", () 
   if (!setSh || setSh.value?.enabled !== false) throw new Error("bad setshellpath: " + JSON.stringify(setSh));
 
   document.querySelector('[data-stab="about"]').click();
-  kiri.on({ type: "about", app: "0.2.0", running: true, engine: "0.2.0", api: "1.47", kernel: "6.12", cpus: 4, memory: 8 * 1073741824, awake: true, can_uninstall: true });
+  hangar.on({ type: "about", app: "0.2.0", running: true, engine: "0.2.0", api: "1.47", kernel: "6.12", cpus: 4, memory: 8 * 1073741824, awake: true, can_uninstall: true });
   const unBtn = document.querySelector("[data-uninstall]");
   if (!unBtn) throw new Error("missing Uninstall Hangar… button");
   unBtn.click();

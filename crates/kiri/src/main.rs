@@ -1,4 +1,4 @@
-//! The `kiri` command.
+//! The `hangar` command.
 
 // Share's roots, aliased at the crate root so its crate::roots::trusted()
 // resolves; kiri-win mounts the same file by #[path] instead.
@@ -20,7 +20,7 @@ mod builds;
 // for Windows).
 #[cfg(unix)]
 mod appwatch;
-// Which builder plain `docker build` uses: Docker's or Kiri's.
+// Which builder plain `docker build` uses: Docker's or Hangar's.
 #[cfg(any(unix, windows))]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod buildwith;
@@ -52,13 +52,13 @@ mod docker;
 #[cfg(any(target_os = "macos", all(target_os = "linux", feature = "window"), windows, test))]
 #[cfg_attr(not(any(target_os = "macos", all(target_os = "linux", feature = "window"))), allow(dead_code))]
 mod dockerctx;
-// `kiri doctor`: whether this installation works (Windows: docker here, the engine in WSL).
+// `hangar doctor`: whether this installation works (Windows: docker here, the engine in WSL).
 #[cfg(any(unix, windows))]
 mod doctor;
-// `kiri engine`: start, stop, restart and inspect Kiri's engine (#983).
+// `hangar engine`: start, stop, restart and inspect Hangar's engine (#983).
 #[cfg(any(unix, windows))]
 mod engine_cli;
-// `kiri domains`: the container-domain routers' ports (Windows: in WSL).
+// `hangar domains`: the container-domain routers' ports (Windows: in WSL).
 #[cfg(unix)]
 mod domains_cli;
 mod flavor;
@@ -75,7 +75,7 @@ mod import;
 mod k8s;
 mod kube_api;
 mod lab;
-// kubectl's own file, which `kiri k8s` puts its context in.
+// kubectl's own file, which `hangar k8s` puts its context in.
 #[cfg(unix)]
 mod kubeconfig;
 #[cfg(unix)]
@@ -87,7 +87,7 @@ mod run;
 #[cfg(unix)]
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod scan;
-// `kiri scan`: vulnerability scanning from the terminal (Windows: in WSL).
+// `hangar scan`: vulnerability scanning from the terminal (Windows: in WSL).
 #[cfg(unix)]
 mod scan_cli;
 #[cfg(target_os = "macos")]
@@ -115,52 +115,52 @@ mod tools;
 mod update;
 
 const USAGE_LINES: &[&str] = &[
-    "usage: kiri COMMAND          docker's commands, on Hangar: kiri run, ps, exec,",
+    "usage: hangar COMMAND          docker's commands, on Hangar: hangar run, ps, exec,",
     "                             logs, stop, rm, images, pull, build, compose…",
-    "       kiri start                 start Hangar after a Stop (the window's Start)",
-    "       kiri engine start | stop | restart | status [--json]   start, stop, restart or inspect Hangar's engine",
+    "       hangar start                 start Hangar after a Stop (the window's Start)",
+    "       hangar engine start | stop | restart | status [--json]   start, stop, restart or inspect Hangar's engine",
     #[cfg(unix)]
-    "       kiri daemon",
+    "       hangar daemon",
     #[cfg(target_os = "linux")]
-    "       kiri bridge [--socket PATH]   (WSL2: the end of kiri-win.exe)",
+    "       hangar bridge [--socket PATH]   (WSL2: the end of hangar-win.exe)",
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    "       kiri ui [--start] [--view containers|images|volumes|networks|builds]",
+    "       hangar ui [--start] [--view containers|images|volumes|networks|builds]",
     #[cfg(target_os = "macos")]
-    "       kiri setup [--use] [--no-agent] [--no-profiles] | kiri setup --uninstall",
+    "       hangar setup [--use] [--no-agent] [--no-profiles] | hangar setup --uninstall",
     #[cfg(windows)]
-    "       kiri setup [--use]         ensure Hangar's docker context and CLI plugins in ~/.docker",
+    "       hangar setup [--use]         ensure Hangar's docker context and CLI plugins in ~/.docker",
     #[cfg(any(unix, windows))]
-    "       kiri build-with [docker|kiri|status]   which builder docker build uses",
-    "       kiri domains [set [--http N] [--https N] | reset]   the *.kiri.local routers' ports",
-    "       kiri storage [status | reclaim]   storage location, disk usage, and reclaiming VM disk space",
-    "       kiri registry [insecure|mirror] [list | add X... | remove X...]   daemon.json's insecure registries and Docker Hub mirrors",
-    "       kiri scan [--json] [--history] <image>   known vulnerabilities in an image, found by Grype",
+    "       hangar build-with [docker|hangar|status]   which builder docker build uses",
+    "       hangar domains [set [--http N] [--https N] | reset]   the *.hangar.local routers' ports",
+    "       hangar storage [status | reclaim]   storage location, disk usage, and reclaiming VM disk space",
+    "       hangar registry [insecure|mirror] [list | add X... | remove X...]   daemon.json's insecure registries and Docker Hub mirrors",
+    "       hangar scan [--json] [--history] <image>   known vulnerabilities in an image, found by Grype",
     #[cfg(target_os = "macos")]
-    "       kiri update [--check]      update Hangar (with a container: docker's update)",
+    "       hangar update [--check]      update Hangar (with a container: docker's update)",
     #[cfg(target_os = "linux")]
-    "       kiri update --check        check for a newer Hangar (with a container: docker's update)",
-    "       kiri doctor [--json]       whether Hangar works here, and what to run when a part doesn't",
-    "       kiri diag logs [-f] [--ui|--engine|--cli] [--errors] [-n N]",
-    "       kiri diag report [--out PATH] [--send]   (a file to send us, tokens taken out)",
-    "       kiri PORT [NAME]           share a local port on the internet (same as kiri share PORT)",
-    "       kiri share PORT|CONTAINER [--name N] | share login | logout | status",
-    "       kiri k8s start [--use] | stop | status | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
-    "       kiri usb [list] | attach DEVICE | detach DEVICE   USB devices for containers, beta (Mac: pass through to the VM)",
-    "       kiri machine create NAME [--distro D] | list | shell NAME | stop | delete NAME",
+    "       hangar update --check        check for a newer Hangar (with a container: docker's update)",
+    "       hangar doctor [--json]       whether Hangar works here, and what to run when a part doesn't",
+    "       hangar diag logs [-f] [--ui|--engine|--cli] [--errors] [-n N]",
+    "       hangar diag report [--out PATH] [--send]   (a file to send us, tokens taken out)",
+    "       hangar PORT [NAME]           share a local port on the internet (same as hangar share PORT)",
+    "       hangar share PORT|CONTAINER [--name N] | share login | logout | status",
+    "       hangar k8s start [--use] | stop | status | delete | set [--lan on|off] [--tls-san NAME,…] [--port N] [--version TAG|default] [--k3s-arg ARG]… [--clear-k3s-args]",
+    "       hangar usb [list] | attach DEVICE | detach DEVICE   USB devices for containers, beta (Mac: pass through to the VM)",
+    "       hangar machine create NAME [--distro D] | list | shell NAME | stop | delete NAME",
     #[cfg(target_os = "macos")]
-    "       kiri vm [status | set --shared-nat on|off]   VM networking (off avoids macOS InternetSharing)",
+    "       hangar vm [status | set --shared-nat on|off]   VM networking (off avoids macOS InternetSharing)",
     #[cfg(target_os = "macos")]
-    "       kiri import [orbstack | desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]",
+    "       hangar import [orbstack | desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]",
     #[cfg(windows)]
-    "       kiri import [desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]",
+    "       hangar import [desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]",
     #[cfg(target_os = "macos")]
-    "       kiri bench [--runs N] [--image IMAGE] [--network none|bridge]",
+    "       hangar bench [--runs N] [--image IMAGE] [--network none|bridge]",
     #[cfg(target_os = "macos")]
-    "       kiri boot [--console] [--pings N]",
+    "       hangar boot [--console] [--pings N]",
     #[cfg(unix)]
-    "       kiri raw run [--rm] [-e KEY=VALUE]... IMAGE [COMMAND...]   (its own guest, no daemon)",
+    "       hangar raw run [--rm] [-e KEY=VALUE]... IMAGE [COMMAND...]   (its own guest, no daemon)",
     #[cfg(unix)]
-    "       kiri raw pull <image> | raw images | raw rmi <image>...",
+    "       hangar raw pull <image> | raw images | raw rmi <image>...",
 ];
 
 fn usage() -> String {
@@ -168,15 +168,15 @@ fn usage() -> String {
 }
 
 #[cfg(any(windows, test))]
-const WINDOWS_DAEMON_ERROR: &str = "on Windows, Hangar's engine runs in WSL without `kiri daemon`: run `kiri start` or open Hangar";
+const WINDOWS_DAEMON_ERROR: &str = "on Windows, Hangar's engine runs in WSL without `hangar daemon`: run `hangar start` or open Hangar";
 
-const START_USAGE: &str = "usage: kiri start                 start Hangar after a Stop (the window's Start)";
+const START_USAGE: &str = "usage: hangar start                 start Hangar after a Stop (the window's Start)";
 #[cfg(unix)]
-const DAEMON_USAGE: &str = "usage: kiri daemon";
+const DAEMON_USAGE: &str = "usage: hangar daemon";
 #[cfg(unix)]
-const RAW_USAGE: &str = "usage: kiri raw run [--rm] [-e KEY=VALUE]... [-u USER] [-w DIR] [--timings] IMAGE [COMMAND...]\n       kiri raw pull <image> | raw images | raw rmi <image>...";
+const RAW_USAGE: &str = "usage: hangar raw run [--rm] [-e KEY=VALUE]... [-u USER] [-w DIR] [--timings] IMAGE [COMMAND...]\n       hangar raw pull <image> | raw images | raw rmi <image>...";
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
-const UI_USAGE: &str = "usage: kiri ui [--start] [--view containers|images|volumes|networks|builds]";
+const UI_USAGE: &str = "usage: hangar ui [--start] [--view containers|images|volumes|networks|builds]";
 
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 fn parse_ui_args(rest: &[String]) -> std::io::Result<Option<(bool, Option<String>)>> {
@@ -302,13 +302,13 @@ impl<'a> Command<'a> {
             Some("setup") => Some(Command::Setup(&args[1..])),
             #[cfg(any(unix, windows))]
             Some("share") => Some(Command::Share(&args[1..])),
-            // `kiri 3000`: share a port straight away.
+            // `hangar 3000`: share a port straight away.
             #[cfg(any(unix, windows))]
             Some(a) if share::is_shorthand(a) => Some(Command::Share(args)),
-            // Bare (or `-h`/`--help`): the window's Start (`kiri start NAME` is docker's start).
+            // Bare (or `-h`/`--help`): the window's Start (`hangar start NAME` is docker's start).
             #[cfg(unix)]
             Some("start") if args[1..].iter().all(|a| matches!(a.as_str(), "-h" | "--help")) => Some(Command::Start(&args[1..])),
-            // On Windows, by the `kiri` in WSL, once kiri-start has the daemon up.
+            // On Windows, by the `hangar` in WSL, once hangar-start has the daemon up.
             #[cfg(windows)]
             Some("start") if args[1..].iter().all(|a| matches!(a.as_str(), "-h" | "--help")) => Some(Command::Start(args)),
             #[cfg(any(unix, windows))]
@@ -345,7 +345,7 @@ impl<'a> Command<'a> {
             Some("ui") => Some(Command::Ui(args)),
             #[cfg(any(unix, windows))]
             Some(c) if docker::handles(c) => Some(Command::Docker(args)),
-            // Windows: the engine's commands, by the `kiri` in WSL.
+            // Windows: the engine's commands, by the `hangar` in WSL.
             #[cfg(windows)]
             Some(c) if wsl::COMMANDS.contains(&c) => Some(Command::Wsl(args)),
             _ => None,
@@ -363,7 +363,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Some(Command::Version) => {
-            println!("kiri {}", env!("CARGO_PKG_VERSION"));
+            println!("hangar {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
         }
         _ => {}
@@ -375,7 +375,7 @@ fn main() -> ExitCode {
             || matches!(args.get(1).map(String::as_str), Some("help"));
         diag::init(match args.first().map(String::as_str) {
             Some("daemon") if !asking_help && args.len() == 1 => diag::Part::Daemon,
-            // Only a build with the window: elsewhere `kiri ui` is a plain
+            // Only a build with the window: elsewhere `hangar ui` is a plain
             // command whose message must reach the terminal, not the log's pipe.
             #[cfg(any(target_os = "macos", all(target_os = "linux", feature = "window")))]
             Some("ui") if !asking_help => diag::Part::Ui,
@@ -414,7 +414,7 @@ fn main() -> ExitCode {
         Some(Command::Bridge(rest)) => bridge::run(rest),
         #[cfg(target_os = "linux")]
         Some(Command::HostRelay(rest)) => {
-            const HOSTRELAY_USAGE: &str = "usage: kiri hostrelay";
+            const HOSTRELAY_USAGE: &str = "usage: hangar hostrelay";
             if rest.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
                 || matches!(rest.first().map(String::as_str), Some("help"))
             {
@@ -543,25 +543,25 @@ fn main() -> ExitCode {
                 // Opened from Finder or the Dock there is none: "open" (#250).
                 diag::warn!("command failed", command = args.first().map_or(Some("open"), |a| (a.len() <= 20 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')).then_some(a.as_str())).unwrap_or(""), error = e);
             }
-            eprintln!("kiri: {e}");
+            eprintln!("hangar: {e}");
             ExitCode::FAILURE
         }
     }
 }
 
-/// Where the `kiri` package puts the window: the same command built with
+/// Where the `hangar` package puts the window: the same command built with
 /// GTK and WebKitGTK (packaging/linux/build.sh).
 #[cfg(all(target_os = "linux", not(feature = "window")))]
 const WINDOW: &str = "/usr/lib/kiri/kiri-window";
 
-/// `kiri ui` on Linux: runs the package's window, or says why there is none.
+/// `hangar ui` on Linux: runs the package's window, or says why there is none.
 #[cfg(all(target_os = "linux", not(feature = "window")))]
 fn window(args: &[String]) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
     if !std::path::Path::new(WINDOW).exists() {
         return Err(std::io::Error::other(
-            "this Hangar has no window. It comes with the kiri package for x86-64 (Debian, Ubuntu, Fedora); \
-             kiri-lite and the ARM packages are the engine and CLI only",
+            "this Hangar has no window. It comes with the hangar package for x86-64 (Debian, Ubuntu, Fedora); \
+             hangar-lite and the ARM packages are the engine and CLI only",
         ));
     }
     // exec returns only when it failed.
@@ -572,8 +572,8 @@ fn window(args: &[String]) -> std::io::Result<()> {
 fn engine_version_check() {}
 
 /// Before a docker command: when the engine runs another version than this
-/// `kiri`, say so (on stderr, so output stays clean). Either an update whose
-/// engine restart was put off, or another `kiri` earlier on PATH.
+/// `hangar`, say so (on stderr, so output stays clean). Either an update whose
+/// engine restart was put off, or another `hangar` earlier on PATH.
 #[cfg(unix)]
 fn engine_version_check() {
     let me = env!("CARGO_PKG_VERSION");
@@ -582,8 +582,8 @@ fn engine_version_check() {
     }
     let Some(engine) = client::request("GET", "/version", None).ok().filter(|r| r.ok()).and_then(|r| client::kiri_version(&r.json()).map(str::to_owned)) else { return };
     if engine != me && engine != "0.0.0" {
-        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "kiri".into());
-        eprintln!("kiri: this kiri ({exe}) is {me}, but the engine runs {engine}. Restart the engine to use one version (Hangar → Restart engine), or remove the older kiri.");
+        let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "hangar".into());
+        eprintln!("hangar: this hangar ({exe}) is {me}, but the engine runs {engine}. Restart the engine to use one version (Hangar → Restart engine), or remove the older kiri.");
     }
 }
 
@@ -599,7 +599,7 @@ mod tests {
 
     fn advertised_subcommands(help: &str) -> Vec<&str> {
         help.lines()
-            .filter_map(|line| line.strip_prefix("usage: ").unwrap_or(line).trim_start().strip_prefix("kiri "))
+            .filter_map(|line| line.strip_prefix("usage: ").unwrap_or(line).trim_start().strip_prefix("hangar "))
             .filter_map(|rest| rest.split_whitespace().next())
             .collect()
     }
@@ -607,7 +607,7 @@ mod tests {
     #[test]
     fn usage_lists_scan_command() {
         let help = usage();
-        assert!(help.contains("kiri scan [--json] [--history] <image>"));
+        assert!(help.contains("hangar scan [--json] [--history] <image>"));
         assert!(!help.ends_with('\n'));
     }
 
@@ -618,15 +618,15 @@ mod tests {
         for common in ["COMMAND", "start", "engine", "doctor", "domains", "storage", "registry", "scan", "diag", "PORT", "share", "k8s", "usb", "machine"] {
             assert!(cmds.contains(&common), "help missing `{common}`:\n{help}");
         }
-        assert!(help.contains("kiri storage [status | reclaim]"), "help missing `kiri storage`:\n{help}");
+        assert!(help.contains("hangar storage [status | reclaim]"), "help missing `hangar storage`:\n{help}");
         #[cfg(unix)]
         {
             for unix_cmd in ["daemon", "ui", "build-with", "update", "raw"] {
                 assert!(cmds.contains(&unix_cmd), "unix help missing `{unix_cmd}`:\n{help}");
             }
             assert!(
-                help.contains("kiri ui [--start] [--view containers|images|volumes|networks|builds]"),
-                "unix help missing `kiri ui` views (including builds):\n{help}"
+                help.contains("hangar ui [--start] [--view containers|images|volumes|networks|builds]"),
+                "unix help missing `hangar ui` views (including builds):\n{help}"
             );
         }
         #[cfg(target_os = "macos")]
@@ -635,18 +635,18 @@ mod tests {
                 assert!(cmds.contains(&mac_cmd), "macOS help missing `{mac_cmd}`:\n{help}");
             }
             assert!(
-                help.contains("kiri setup [--use] [--no-agent] [--no-profiles] | kiri setup --uninstall"),
-                "macOS help missing `kiri setup` flags:\n{help}"
+                help.contains("hangar setup [--use] [--no-agent] [--no-profiles] | hangar setup --uninstall"),
+                "macOS help missing `hangar setup` flags:\n{help}"
             );
-            assert!(help.contains("kiri update [--check]"), "macOS help missing `kiri update [--check]`:\n{help}");
+            assert!(help.contains("hangar update [--check]"), "macOS help missing `hangar update [--check]`:\n{help}");
             assert!(!cmds.contains(&"bridge"), "macOS help must not list Linux-only `bridge`:\n{help}");
         }
         #[cfg(target_os = "linux")]
         {
             assert!(cmds.contains(&"bridge"), "Linux help missing `bridge`:\n{help}");
             assert!(cmds.contains(&"update"), "Linux help missing `update`:\n{help}");
-            assert!(help.contains("kiri update --check"), "Linux help missing `kiri update --check`:\n{help}");
-            assert!(!help.contains("kiri update [--check]"), "Linux help must not list macOS `kiri update [--check]`:\n{help}");
+            assert!(help.contains("hangar update --check"), "Linux help missing `hangar update --check`:\n{help}");
+            assert!(!help.contains("hangar update [--check]"), "Linux help must not list macOS `hangar update [--check]`:\n{help}");
             for mac_cmd in ["setup", "vm", "import", "bench", "boot"] {
                 assert!(!cmds.contains(&mac_cmd), "Linux help must not list macOS-only `{mac_cmd}`:\n{help}");
             }
@@ -657,8 +657,8 @@ mod tests {
                 assert!(cmds.contains(&win_cmd), "Windows help missing `{win_cmd}`:\n{help}");
             }
             assert!(
-                help.contains("kiri import [desktop-linux] [--images] [--volumes] [--containers]"),
-                "Windows help missing `kiri import [desktop-linux] [--images] [--volumes] [--containers]`:\n{help}"
+                help.contains("hangar import [desktop-linux] [--images] [--volumes] [--containers]"),
+                "Windows help missing `hangar import [desktop-linux] [--images] [--volumes] [--containers]`:\n{help}"
             );
             for unix_or_mac in ["daemon", "bridge", "ui", "update", "vm", "bench", "boot", "raw"] {
                 assert!(!cmds.contains(&unix_or_mac), "Windows help must not list `{unix_or_mac}`:\n{help}");
@@ -671,11 +671,11 @@ mod tests {
         let help = usage();
         let mut count = 0;
         for line in help.lines() {
-            let Some(rest) = line.strip_prefix("usage: ").unwrap_or(line).trim_start().strip_prefix("kiri ") else {
+            let Some(rest) = line.strip_prefix("usage: ").unwrap_or(line).trim_start().strip_prefix("hangar ") else {
                 continue;
             };
             let mut words = rest.split_whitespace();
-            let subcmd = words.next().expect("subcommand after `kiri `");
+            let subcmd = words.next().expect("subcommand after `hangar `");
             count += 1;
             match subcmd {
                 "COMMAND" => {
@@ -695,7 +695,7 @@ mod tests {
                             let parsed = Command::parse(&args);
                             assert!(
                                 parsed.is_some() && !matches!(parsed, Some(Command::Docker(_))),
-                                "`kiri raw {verb}` advertised in usage has no dispatch arm in main"
+                                "`hangar raw {verb}` advertised in usage has no dispatch arm in main"
                             );
                         }
                     }
@@ -705,7 +705,7 @@ mod tests {
                     let parsed = Command::parse(&args);
                     assert!(
                         parsed.is_some() && !matches!(parsed, Some(Command::Docker(_))),
-                        "`kiri {other}` advertised in usage has no dispatch arm in main"
+                        "`hangar {other}` advertised in usage has no dispatch arm in main"
                     );
                 }
             }
@@ -717,9 +717,9 @@ mod tests {
         for v in ["--version", "-V", "-v"] {
             assert_eq!(Command::parse(&[v.to_owned()]), Some(Command::Version), "{v}");
         }
-        // `kiri version` (without leading dash) remains Docker's `version` passthrough.
+        // `hangar version` (without leading dash) remains Docker's `version` passthrough.
         assert!(matches!(Command::parse(&["version".to_owned()]), Some(Command::Docker(_))));
-        // `kiri start --help` / `-h` dispatches to Kiri's Start, while `kiri start web --help` stays Docker's.
+        // `hangar start --help` / `-h` dispatches to Hangar's Start, while `hangar start web --help` stays Docker's.
         assert!(matches!(Command::parse(&["start".to_owned(), "--help".to_owned()]), Some(Command::Start(_))));
         assert!(matches!(Command::parse(&["start".to_owned(), "-h".to_owned()]), Some(Command::Start(_))));
         assert!(matches!(Command::parse(&["engine".to_owned(), "status".to_owned()]), Some(Command::Engine(_))));
@@ -750,22 +750,22 @@ mod tests {
         assert!(parse(&["bridge"]).is_none());
         #[cfg(target_os = "linux")]
         for mac_cmd in ["setup", "vm", "import", "bench", "boot"] {
-            assert!(parse(&[mac_cmd]).is_none(), "`kiri {mac_cmd}` should not dispatch on Linux");
+            assert!(parse(&[mac_cmd]).is_none(), "`hangar {mac_cmd}` should not dispatch on Linux");
         }
         #[cfg(windows)]
         {
             for unix_cmd in ["bridge", "ui", "vm", "bench", "boot", "raw"] {
-                assert!(parse(&[unix_cmd]).is_none(), "`kiri {unix_cmd}` should not dispatch on Windows");
+                assert!(parse(&[unix_cmd]).is_none(), "`hangar {unix_cmd}` should not dispatch on Windows");
             }
             for win_cmd in ["setup", "build-with", "import"] {
-                assert!(parse(&[win_cmd]).is_some(), "`kiri {win_cmd}` must dispatch on Windows");
+                assert!(parse(&[win_cmd]).is_some(), "`hangar {win_cmd}` must dispatch on Windows");
             }
             let daemon_args = ["daemon".to_owned()];
             assert_eq!(Command::parse(&daemon_args), Some(Command::Daemon(&[])));
         }
         assert_eq!(
             super::WINDOWS_DAEMON_ERROR,
-            "on Windows, Hangar's engine runs in WSL without `kiri daemon`: run `kiri start` or open Hangar"
+            "on Windows, Hangar's engine runs in WSL without `hangar daemon`: run `hangar start` or open Hangar"
         );
     }
 
@@ -786,11 +786,11 @@ mod tests {
 
     #[test]
     fn cli_help_and_version_exit_zero_on_stdout_without_side_effects() {
-        let Some(bin) = option_env!("CARGO_BIN_EXE_kiri").map(std::path::PathBuf::from).or_else(|| {
-            // In `cargo test --bin kiri`, the `kiri` binary sits in the parent of `deps/`.
+        let Some(bin) = option_env!("CARGO_BIN_EXE_hangar").map(std::path::PathBuf::from).or_else(|| {
+            // In `cargo test --bin hangar`, the `hangar` binary sits in the parent of `deps/`.
             let test_exe = std::env::current_exe().ok()?;
             let dir = test_exe.parent()?.parent()?;
-            let name = if cfg!(windows) { "kiri.exe" } else { "kiri" };
+            let name = if cfg!(windows) { "hangar.exe" } else { "hangar" };
             Some(dir.join(name)).filter(|p| p.is_file())
         }) else {
             return;
@@ -798,34 +798,34 @@ mod tests {
         let run_kiri = |args: &[&str]| {
             std::process::Command::new(&bin)
                 .args(args)
-                .env("KIRI_SOCKET", "/nonexistent/kiri-test.sock")
+                .env("HANGAR_SOCKET", "/nonexistent/kiri-test.sock")
                 .output()
-                .expect("spawn kiri")
+                .expect("spawn hangar")
         };
 
-        // Bare `kiri` prints usage to stderr and exits 1.
+        // Bare `hangar` prints usage to stderr and exits 1.
         let bare = run_kiri(&[]);
         assert!(!bare.status.success());
         assert!(bare.stdout.is_empty());
-        assert!(String::from_utf8_lossy(&bare.stderr).starts_with("usage: kiri COMMAND"));
+        assert!(String::from_utf8_lossy(&bare.stderr).starts_with("usage: hangar COMMAND"));
 
         // Top-level help flags print usage to stdout and exit 0.
         for flag in ["--help", "-h", "help"] {
             let out = run_kiri(&[flag]);
-            assert!(out.status.success(), "`kiri {flag}` failed: {:?}", String::from_utf8_lossy(&out.stderr));
-            assert!(out.stderr.is_empty(), "`kiri {flag}` wrote stderr: {:?}", String::from_utf8_lossy(&out.stderr));
+            assert!(out.status.success(), "`hangar {flag}` failed: {:?}", String::from_utf8_lossy(&out.stderr));
+            assert!(out.stderr.is_empty(), "`hangar {flag}` wrote stderr: {:?}", String::from_utf8_lossy(&out.stderr));
             assert_eq!(String::from_utf8_lossy(&out.stdout).trim_end(), usage());
         }
 
-        // Top-level version flags print `kiri <version>` to stdout and exit 0.
+        // Top-level version flags print `hangar <version>` to stdout and exit 0.
         for flag in ["--version", "-V", "-v"] {
             let out = run_kiri(&[flag]);
-            assert!(out.status.success(), "`kiri {flag}` failed");
+            assert!(out.status.success(), "`hangar {flag}` failed");
             assert!(out.stderr.is_empty());
-            assert_eq!(String::from_utf8_lossy(&out.stdout), format!("kiri {}\n", env!("CARGO_PKG_VERSION")));
+            assert_eq!(String::from_utf8_lossy(&out.stdout), format!("hangar {}\n", env!("CARGO_PKG_VERSION")));
         }
 
-        // Every Kiri subcommand prints usage to stdout and exits 0 on `--help` and `-h` with zero side effects.
+        // Every Hangar subcommand prints usage to stdout and exits 0 on `--help` and `-h` with zero side effects.
         let mut subcommands: Vec<&[&str]> = vec![
             &["daemon"],
             &["start"],
@@ -883,21 +883,21 @@ mod tests {
                 let out = run_kiri(&argv);
                 assert!(
                     out.status.success(),
-                    "`kiri {}` exited {:?}, stderr: {}",
+                    "`hangar {}` exited {:?}, stderr: {}",
                     argv.join(" "),
                     out.status.code(),
                     String::from_utf8_lossy(&out.stderr)
                 );
                 assert!(
                     out.stderr.is_empty(),
-                    "`kiri {}` wrote unexpected stderr: {}",
+                    "`hangar {}` wrote unexpected stderr: {}",
                     argv.join(" "),
                     String::from_utf8_lossy(&out.stderr)
                 );
                 let stdout = String::from_utf8_lossy(&out.stdout);
                 assert!(
-                    stdout.starts_with("usage: kiri "),
-                    "`kiri {}` stdout did not start with usage: {stdout:?}",
+                    stdout.starts_with("usage: hangar "),
+                    "`hangar {}` stdout did not start with usage: {stdout:?}",
                     argv.join(" ")
                 );
             }

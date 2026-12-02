@@ -1,4 +1,4 @@
-//! Moving to Kiri from OrbStack or Docker Desktop: images, volumes and
+//! Moving to Hangar from OrbStack or Docker Desktop: images, volumes and
 //! containers, copied through the docker CLI so each engine speaks its own
 //! API. The source is only read: `docker save` for images, `inspect` for
 //! containers, and for a volume a short-lived official GNU tar helper that
@@ -7,7 +7,7 @@
 //! lose; falling back to `docker cp` when offline without GNU tar).
 //! Containers arrive stopped, with the files they wrote outside their
 //! volumes: what `docker diff` lists, read path by path with `docker cp`
-//! into the container's writable layer in Kiri (#410).
+//! into the container's writable layer in Hangar (#410).
 
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use crate::client;
 
-/// The engines Kiri can import from: docker context name, label. Docker
+/// The engines Hangar can import from: docker context name, label. Docker
 /// Desktop's context has the same name on Windows; OrbStack is Mac-only.
 pub const SOURCES: &[(&str, &str)] = if cfg!(windows) { &[("desktop-linux", "Docker Desktop")] } else { &[("orbstack", "OrbStack"), ("desktop-linux", "Docker Desktop")] };
 
@@ -84,16 +84,16 @@ fn anonymous(name: &str) -> bool {
     name.len() == 64 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// What the source has, and which of it Kiri already has. Containers come
+/// What the source has, and which of it Hangar already has. Containers come
 /// oldest first, the order they were made in, so one that joins another's
 /// network (`container:`) comes after that one.
 pub fn inventory(source: &str) -> io::Result<Value> {
     let ctx = known(source)?;
-    let kiri = crate::flavor::CONTEXT.get();
+    let hangar = crate::flavor::CONTEXT.get();
     let mine = |args: &[&str], key: &str| -> Vec<String> {
-        json_lines(kiri, args).unwrap_or_default().iter().filter_map(|v| v[key].as_str().map(str::to_owned)).collect()
+        json_lines(hangar, args).unwrap_or_default().iter().filter_map(|v| v[key].as_str().map(str::to_owned)).collect()
     };
-    let kiri_images = image_names(kiri).unwrap_or_default();
+    let kiri_images = image_names(hangar).unwrap_or_default();
     let kiri_volumes = mine(&["volume", "ls", "--format", "{{json .}}"], "Name");
     let kiri_containers = mine(&["ps", "-a", "--format", "{{json .}}"], "Names");
     // An import's own reader, left by one that was stopped, is no one's.
@@ -115,13 +115,13 @@ pub fn inventory(source: &str) -> io::Result<Value> {
         if images.iter().any(|i| i["name"] == name.as_str()) || (name.contains('@') && !used.contains(&name)) {
             continue;
         }
-        // Kiri lists an image pinned by digest by that reference, which
+        // Hangar lists an image pinned by digest by that reference, which
         // `image ls` can't show: it is asked for by name.
-        let have = kiri_images.contains(&name) || (name.contains('@') && has(kiri, "image", &name));
+        let have = kiri_images.contains(&name) || (name.contains('@') && has(hangar, "image", &name));
         images.push(json!({"name": name, "size": v["Size"], "have": have}));
     }
     let names: Vec<String> = json_lines(ctx, &["volume", "ls", "--format", "{{json .}}"])?.into_iter().filter_map(|v| v["Name"].as_str().map(str::to_owned)).collect();
-    // "Already in Hangar" only when Kiri's copy has files in and was finished:
+    // "Already in Hangar" only when Hangar's copy has files in and was finished:
     // an empty one, left by a container's create, or one a copy stopped
     // half-way in, is offered again. Without an image to look with, none is
     // taken as there.
@@ -223,7 +223,7 @@ fn pipe_with(mut from: Command, mut to: Command, from_ctx: &str, allow_file_chan
     // A writer that stopped reading breaks the reader's pipe: its reason first.
     let broke = copied.as_ref().is_err_and(|e| e.kind() == io::ErrorKind::BrokenPipe);
     if !written && (broke || read) {
-        return Err(io::Error::other(format!("kiri: {to_said}")));
+        return Err(io::Error::other(format!("hangar: {to_said}")));
     }
     // The filter's own reason first; what the reader said, if anything,
     // after it.
@@ -238,14 +238,14 @@ fn pipe_with(mut from: Command, mut to: Command, from_ctx: &str, allow_file_chan
         return Err(io::Error::other(format!("{from_ctx}: the copy stopped")));
     }
     if !written {
-        return Err(io::Error::other(format!("kiri: {to_said}")));
+        return Err(io::Error::other(format!("hangar: {to_said}")));
     }
     Ok(())
 }
 
-/// `docker --context src save IMAGE | docker --context kiri load`. What
+/// `docker --context src save IMAGE | docker --context hangar load`. What
 /// `docker save` writes for an image pinned by digest (`repo@sha256:…`)
-/// has no name, so Kiri would know it only by its id and the container
+/// has no name, so Hangar would know it only by its id and the container
 /// that names it would not find it (#377): its manifest gets the name.
 pub fn image(source: &str, name: &str) -> io::Result<()> {
     let ctx = known(source)?;
@@ -529,22 +529,22 @@ fn pick_helper(images: &[Value]) -> Option<String> {
     pick_gnu_helper(images).or_else(|| pick_helper_matching(images, false))
 }
 
-/// Kiri's image records (`RepoTags`, `RepoDigests`), read once from its API.
+/// Hangar's image records (`RepoTags`, `RepoDigests`), read once from its API.
 fn kiri_images() -> io::Result<Vec<Value>> {
     let r = client::request("GET", "/images/json", None)?;
     if !r.ok() {
-        return Err(io::Error::other(format!("kiri: {}", r.error())));
+        return Err(io::Error::other(format!("hangar: {}", r.error())));
     }
     Ok(r.json().as_array().cloned().unwrap_or_default())
 }
 
-/// [`pick_helper`] of the images Kiri has (GNU tar preferred, else
+/// [`pick_helper`] of the images Hangar has (GNU tar preferred, else
 /// alpine/busybox).
 fn helper_in_kiri() -> io::Result<Option<String>> {
     Ok(pick_helper(&kiri_images()?))
 }
 
-/// [`pick_gnu_helper`] of the images Kiri has (official debian/ubuntu only).
+/// [`pick_gnu_helper`] of the images Hangar has (official debian/ubuntu only).
 fn gnu_helper_in_kiri() -> io::Result<Option<String>> {
     Ok(pick_gnu_helper(&kiri_images()?))
 }
@@ -567,13 +567,13 @@ fn pull_gnu_image(ctx: &str) -> bool {
         || (!has(ctx, "image", "debian:trixie") && pull("debian:trixie"))
 }
 
-/// When Kiri last failed to fetch a GNU tar helper: tried once per import,
+/// When Hangar last failed to fetch a GNU tar helper: tried once per import,
 /// not once per volume.
 static PULL_FAILED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
-/// [`gnu_helper_in_kiri`], else Debian fetched by Kiri: from a public mirror,
+/// [`gnu_helper_in_kiri`], else Debian fetched by Hangar: from a public mirror,
 /// else from Docker Hub when no image of the person's is called that. When
-/// offline, falls back to an official `alpine`/`busybox` already in Kiri so
+/// offline, falls back to an official `alpine`/`busybox` already in Hangar so
 /// volume import still works without xattrs (#376). Nothing is taken from
 /// the source.
 fn helper() -> io::Result<String> {
@@ -585,8 +585,8 @@ fn helper() -> io::Result<String> {
     if failed.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(60)) {
         return helper_in_kiri()?.ok_or_else(none);
     }
-    let kiri = crate::flavor::CONTEXT.get();
-    if pull_gnu_image(kiri)
+    let hangar = crate::flavor::CONTEXT.get();
+    if pull_gnu_image(hangar)
         && let Some(name) = gnu_helper_in_kiri()?
     {
         return Ok(name);
@@ -596,7 +596,7 @@ fn helper() -> io::Result<String> {
 }
 
 /// Official GNU tar image already present on the source engine `ctx`,
-/// verified by `RepoDigests` just like Kiri's helper (#506).
+/// verified by `RepoDigests` just like Hangar's helper (#506).
 fn gnu_helper_in_source(ctx: &str) -> io::Result<Option<String>> {
     let rows = json_lines(ctx, &["image", "ls", "--no-trunc", "--format", "{{json .}}"])?;
     let mut ids: Vec<String> = Vec::new();
@@ -641,12 +641,12 @@ fn source_gnu_helper(ctx: &str) -> io::Result<Option<String>> {
 }
 
 /// The label on the containers an import makes for itself.
-const HELPER: &str = "dev.kiri.import-helper=1";
+const HELPER: &str = "dev.hangar.import-helper=1";
 
-/// In a Kiri volume while a copy fills it; gone once the copy is whole.
-const UNFINISHED: &str = ".kiri-import-unfinished";
+/// In a Hangar volume while a copy fills it; gone once the copy is whole.
+const UNFINISHED: &str = ".hangar-import-unfinished";
 
-/// What a Kiri volume holds, for an import.
+/// What a Hangar volume holds, for an import.
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Filled {
     /// Nothing: a copy may go in.
@@ -657,7 +657,7 @@ enum Filled {
     Yes,
 }
 
-/// How full each of `names`, volumes Kiri has, is: one helper mounts them all
+/// How full each of `names`, volumes Hangar has, is: one helper mounts them all
 /// read-only and says which have files in and which a copy left unfinished.
 fn kiri_states(names: &[String], img: &str) -> io::Result<Vec<(String, Filled)>> {
     let mut cmd = cli()?;
@@ -668,7 +668,7 @@ fn kiri_states(names: &[String], img: &str) -> io::Result<Vec<(String, Filled)>>
     let script = format!(r#"for d in /v/*; do if [ -e "$d/{UNFINISHED}" ]; then echo "${{d#/v/}} u"; elif [ -n "$(ls -A "$d")" ]; then echo "${{d#/v/}} y"; fi; done; true"#);
     let out = cmd.args(["--pull", "never", "--entrypoint", "sh", img, "-c", &script]).stderr(Stdio::piped()).output()?;
     if !out.status.success() {
-        return Err(io::Error::other(format!("kiri: {}", String::from_utf8_lossy(&out.stderr).trim())));
+        return Err(io::Error::other(format!("hangar: {}", String::from_utf8_lossy(&out.stderr).trim())));
     }
     let said = String::from_utf8_lossy(&out.stdout).into_owned();
     Ok(names
@@ -687,15 +687,15 @@ fn users(ctx: &str, name: &str) -> io::Result<Vec<String>> {
     Ok(users.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())
 }
 
-/// Every container Kiri has with the volume `name`, in any state (a paused
+/// Every container Hangar has with the volume `name`, in any state (a paused
 /// one, one waiting on its restart policy, a stopped one all write to it
 /// again): (name, whether it is an import's own helper).
 fn mounting(ctx: &str, name: &str) -> io::Result<Vec<(String, bool)>> {
-    let rows = json_lines(ctx, &["ps", "-a", "--filter", &format!("volume={name}"), "--format", r#"{"name":{{json .Names}},"helper":{{json (.Label "dev.kiri.import-helper")}}}"#])?;
+    let rows = json_lines(ctx, &["ps", "-a", "--filter", &format!("volume={name}"), "--format", r#"{"name":{{json .Names}},"helper":{{json (.Label "dev.hangar.import-helper")}}}"#])?;
     Ok(rows.iter().filter_map(|v| Some((v["name"].as_str()?.to_owned(), v["helper"] == "1"))).collect())
 }
 
-/// Why a volume a copy left unfinished in Kiri is not emptied while
+/// Why a volume a copy left unfinished in Hangar is not emptied while
 /// containers there have it: what they wrote in it since would go.
 fn in_use_in_kiri(name: &str, users: &[(String, bool)]) -> Option<String> {
     if users.is_empty() {
@@ -719,7 +719,7 @@ fn in_use(name: &str, label: &str, users: &[String]) -> Option<String> {
     let them = if users.len() == 1 { "it" } else { "them" };
     (!users.is_empty()).then(|| {
         format!(
-            "{name} is in use by {}, running on {label}: a copy taken now can be cut off mid-write. Stop {them} there and import again for an exact copy (in a terminal, kiri import --force copies it anyway)",
+            "{name} is in use by {}, running on {label}: a copy taken now can be cut off mid-write. Stop {them} there and import again for an exact copy (in a terminal, hangar import --force copies it anyway)",
             users.join(", ")
         )
     })
@@ -731,18 +731,18 @@ pub fn volume(source: &str, name: &str) -> io::Result<()> {
 }
 
 /// [`volume`]; `force` copies it even while a running container on the
-/// source uses it. A volume Kiri already has files in is left as it is;
+/// source uses it. A volume Hangar already has files in is left as it is;
 /// one a copy left unfinished is emptied and copied again.
 pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
     let ctx = known(source)?;
-    let kiri = crate::flavor::CONTEXT.get();
+    let hangar = crate::flavor::CONTEXT.get();
     // Reading it below would make it on the source.
     if !has(ctx, "volume", name) {
         return Err(io::Error::other(format!("{ctx}: no such volume: {name}")));
     }
-    let there = has(kiri, "volume", name);
+    let there = has(hangar, "volume", name);
     let already = || io::Error::new(io::ErrorKind::AlreadyExists, format!("Hangar already has {name} with files in it, and it is left as it is"));
-    // Asked first with an image Kiri has, before anything is fetched.
+    // Asked first with an image Hangar has, before anything is fetched.
     let kiri_img = helper_in_kiri()?;
     let mut state = match (&kiri_img, there) {
         (_, false) => Some(Filled::No),
@@ -765,17 +765,17 @@ pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
     if state == Some(Filled::Yes) {
         return Err(already());
     }
-    // Emptying it is safe only while no container in Kiri has it, in any
+    // Emptying it is safe only while no container in Hangar has it, in any
     // state; --force is about the source and does not change that. A helper
     // of this import that looked into it may take a moment to go.
     if state == Some(Filled::Unfinished) {
-        let mut users = mounting(kiri, name)?;
+        let mut users = mounting(hangar, name)?;
         for _ in 0..10 {
             if users.is_empty() || users.iter().any(|(_, helper)| !helper) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(500));
-            users = mounting(kiri, name)?;
+            users = mounting(hangar, name)?;
         }
         if let Some(why) = in_use_in_kiri(name, &users) {
             return Err(io::Error::other(why));
@@ -784,7 +784,7 @@ pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
     let src_gnu = if gnu_tar(&img) { source_gnu_helper(ctx)? } else { None };
     let reader = format!("kiri-import-{name}");
     let leftover = json_lines(ctx, &["inspect", "--type", "container", "--format", "{{json .Config.Labels}}", &reader]).unwrap_or_default();
-    if leftover.first().is_some_and(|l| l["dev.kiri.import-helper"] == "1") {
+    if leftover.first().is_some_and(|l| l["dev.hangar.import-helper"] == "1") {
         let _ = cli()?.args(["--context", ctx, "rm", "-fv", &reader]).stdout(Stdio::null()).stderr(Stdio::null()).status();
     }
     let copied = if let Some(src_img) = src_gnu {
@@ -804,7 +804,7 @@ pub fn volume_with(source: &str, name: &str, force: bool) -> io::Result<()> {
         // Offline / no official GNU tar helper on both engines: fall back to
         // a stopped reader + `docker cp` so volume import still works (#376)
         // without running any unverified image on the source (#506).
-        eprintln!("kiri: importing volume {name} without extended attributes (no official Debian or Ubuntu image available on both engines)");
+        eprintln!("hangar: importing volume {name} without extended attributes (no official Debian or Ubuntu image available on both engines)");
         let names = image_names(ctx)?;
         let reader_image = match names.first() {
             Some(n) => n.clone(),
@@ -862,7 +862,7 @@ fn volume_reader_args<'a>(ctx: &'a str, reader: &'a str, mount: &'a str, img: &'
     args
 }
 
-/// Shell script run in Kiri's helper container to clear an unfinished copy,
+/// Shell script run in Hangar's helper container to clear an unfinished copy,
 /// mark the volume unfinished, and unpack the tar stream from stdin.
 fn restore_script(with_gnu_tar: bool) -> String {
     let flags = if with_gnu_tar { format!(" {RESTORE_XATTRS}") } else { String::new() };
@@ -873,27 +873,27 @@ fn restore_script(with_gnu_tar: bool) -> String {
 }
 
 /// A tar stream out of the reader on the source, through [`retar`], untarred
-/// into the volume by a helper on Kiri that removes itself. The helper marks
+/// into the volume by a helper on Hangar that removes itself. The helper marks
 /// the volume unfinished first (emptying what an unfinished copy left), and
 /// the mark goes only once every part of the copy succeeded.
 fn copy_volume(read: Command, ctx: &str, name: &str, img: &str, allow_file_changed: bool) -> io::Result<()> {
-    let kiri = crate::flavor::CONTEXT.get();
+    let hangar = crate::flavor::CONTEXT.get();
     let dst_mount = format!("{name}:/to");
     let mut write = cli()?;
     // Emptied in one pass, all but the mark (a folder by that name counts as
     // it); anything still there after, hidden names too, stops the copy with
     // the mark left on.
     let script = restore_script(gnu_tar(img));
-    write.args(["--context", kiri, "run", "--rm", "-i", "--network", "none", "--label", HELPER, "-v", &dst_mount, "--pull", "never", "--entrypoint", "sh", img, "-c", &script]);
+    write.args(["--context", hangar, "run", "--rm", "-i", "--network", "none", "--label", HELPER, "-v", &dst_mount, "--pull", "never", "--entrypoint", "sh", img, "-c", &script]);
     pipe_with(read, write, ctx, allow_file_changed, |from, to| retar(from, to, None))?;
-    let done = cli()?.args(["--context", kiri, "run", "--rm", "--network", "none", "--label", HELPER, "-v", &dst_mount, "--pull", "never", "--entrypoint", "rm", img, "-rf", "--", &format!("/to/{UNFINISHED}")]).stdout(Stdio::null()).stderr(Stdio::piped()).output()?;
+    let done = cli()?.args(["--context", hangar, "run", "--rm", "--network", "none", "--label", HELPER, "-v", &dst_mount, "--pull", "never", "--entrypoint", "rm", img, "-rf", "--", &format!("/to/{UNFINISHED}")]).stdout(Stdio::null()).stderr(Stdio::piped()).output()?;
     if !done.status.success() {
-        return Err(io::Error::other(format!("kiri: {}", String::from_utf8_lossy(&done.stderr).trim())));
+        return Err(io::Error::other(format!("hangar: {}", String::from_utf8_lossy(&done.stderr).trim())));
     }
     Ok(())
 }
 
-/// The container, made again in Kiri from the source's `inspect`, stopped.
+/// The container, made again in Hangar from the source's `inspect`, stopped.
 /// One brought already as the network another joins, earlier in the same
 /// run of the window, is done.
 pub fn container(source: &str, name: &str) -> io::Result<()> {
@@ -912,22 +912,22 @@ pub fn container(source: &str, name: &str) -> io::Result<()> {
 static BROUGHT: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
 
 /// [`container`]: its image, its volumes with their files (named and
-/// anonymous, unless Kiri has them with files already; `force` as for
+/// anonymous, unless Hangar has them with files already; `force` as for
 /// [`volume_with`]), the container whose network it joins and its own
 /// networks are brought first. `joining`: the containers waiting on this
 /// one for its network, so a loop stops.
 pub fn container_with(source: &str, name: &str, force: bool, joining: &[&str]) -> io::Result<()> {
     let ctx = known(source)?;
-    let kiri = crate::flavor::CONTEXT.get();
+    let hangar = crate::flavor::CONTEXT.get();
     if joining.contains(&name) {
         return Err(io::Error::other(format!("{name}: the containers {} join each other's network in a loop", joining.join(", "))));
     }
     let info = json_lines(ctx, &["inspect", "--type", "container", "--format", "{{json .}}", name])?.into_iter().next().ok_or_else(|| io::Error::other(format!("{name}: not found in {ctx}")))?;
     let image = info["Config"]["Image"].as_str().unwrap_or("").to_owned();
-    if !has(kiri, "image", &image) {
+    if !has(hangar, "image", &image) {
         self::image(source, &image).map_err(|e| io::Error::other(format!("image {image}: {e}")))?;
     }
-    // Else create would make them in Kiri, empty.
+    // Else create would make them in Hangar, empty.
     for v in volumes_of(&info) {
         match volume_with(source, &v, force) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
@@ -937,13 +937,13 @@ pub fn container_with(source: &str, name: &str, force: bool, joining: &[&str]) -
     let mut mode = info["HostConfig"]["NetworkMode"].as_str().unwrap_or("default").to_owned();
     let mut networks = serde_json::Map::new();
     if let Some(target) = mode.strip_prefix("container:") {
-        // The source's id for it is no name in Kiri; its own name is, once
+        // The source's id for it is no name in Hangar; its own name is, once
         // it is there.
         let target = json_lines(ctx, &["inspect", "--type", "container", "--format", "{{json .Name}}", target])?
             .first()
             .and_then(|v| v.as_str().map(|n| n.trim_start_matches('/').to_owned()))
             .ok_or_else(|| io::Error::other(format!("{name}: the container whose network it joins is not in {ctx}")))?;
-        if !has(kiri, "container", &target) {
+        if !has(hangar, "container", &target) {
             let chain: Vec<&str> = joining.iter().copied().chain([name]).collect();
             container_with(source, &target, force, &chain)?;
             BROUGHT.lock().unwrap_or_else(|e| e.into_inner()).push((source.to_owned(), target.clone()));
@@ -952,9 +952,9 @@ pub fn container_with(source: &str, name: &str, force: bool, joining: &[&str]) -
     }
     for (net, ep) in info["NetworkSettings"]["Networks"].as_object().into_iter().flatten().filter(|_| !mode.starts_with("container:")) {
         if !["bridge", "host", "none", "default"].contains(&net.as_str()) {
-            let _ = cli()?.args(["--context", kiri, "network", "create", net]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+            let _ = cli()?.args(["--context", hangar, "network", "create", net]).stdout(Stdio::null()).stderr(Stdio::null()).status();
         }
-        // The source's own short ID is no name in Kiri.
+        // The source's own short ID is no name in Hangar.
         let short = info["Id"].as_str().unwrap_or("").get(..12).unwrap_or("").to_owned();
         let aliases: Vec<&Value> = ep["Aliases"].as_array().into_iter().flatten().filter(|a| a.as_str() != Some(short.as_str())).collect();
         networks.insert(net.clone(), json!({"Aliases": aliases}));
@@ -993,7 +993,7 @@ const READ_AHEAD_TOTAL: u64 = 64 << 20;
 /// The container's writable layer on the source (#410): the files it wrote
 /// outside its volumes, its changes to the image's files and what it
 /// deleted of them, as `docker diff` lists them, become the writable layer
-/// of the container just made as `name` in Kiri, before it first runs.
+/// of the container just made as `name` in Hangar, before it first runs.
 /// Nothing is made on the source: each path is read with `docker cp`, only
 /// what changed, never the image's unchanged files, and nothing at or under
 /// the container's mounts (volumes are copied as volumes, binds stay where
@@ -1008,7 +1008,7 @@ fn writable_layer(ctx: &str, info: &Value, name: &str) -> io::Result<()> {
     if plan.is_empty() {
         return Ok(());
     }
-    let r = client::post_stream(&format!("/kiri/containers/{name}/upper"), "application/x-tar", |w| write_layer(ctx, id, &plan, w))?;
+    let r = client::post_stream(&format!("/hangar/containers/{name}/upper"), "application/x-tar", |w| write_layer(ctx, id, &plan, w))?;
     if !r.ok() {
         return Err(io::Error::other(create_error(r.status, &r.error())));
     }
@@ -1518,7 +1518,7 @@ fn create_error(status: u16, msg: &str) -> String {
     if trimmed.is_empty() { format!("HTTP {status}") } else { trimmed.to_owned() }
 }
 
-/// Translates Docker Desktop's VM-internal host-mount paths to host paths Kiri
+/// Translates Docker Desktop's VM-internal host-mount paths to host paths Hangar
 /// can bind directly (#411):
 /// - macOS Docker Desktop: `/host_mnt/<path>` -> `/<path>`
 /// - Windows Docker Desktop: `/run/desktop/mnt/host/<drive>/<path>` and
@@ -1584,12 +1584,12 @@ fn volumes_of(info: &Value) -> Vec<String> {
     names
 }
 
-/// What Kiri's create takes of the source's `inspect`: command, environment,
+/// What Hangar's create takes of the source's `inspect`: command, environment,
 /// labels, ports, mounts, restart policy, devices, DNS, healthcheck, limits
-/// and the rest Kiri keeps, with `mode` its network mode in Kiri and
+/// and the rest Hangar keeps, with `mode` its network mode in Hangar and
 /// `networks` its endpoints. Anonymous volumes (`-v /path`, an image's
-/// VOLUME) are named, as the copies already in Kiri are; else Kiri would make
-/// new empty ones. Beside `container:` mode, what Docker and Kiri refuse
+/// VOLUME) are named, as the copies already in Hangar are; else Hangar would make
+/// new empty ones. Beside `container:` mode, what Docker and Hangar refuse
 /// there is left out: the source fills some of it in itself (#375).
 fn create_body(info: &Value, mode: &str, networks: Value) -> Value {
     create_body_for(info, mode, networks, cfg!(windows))
@@ -1700,11 +1700,11 @@ fn pick(given: Option<&str>, answers: impl Fn(&str) -> bool) -> io::Result<&'sta
 
 const KINDS: [&str; 3] = ["image", "volume", "container"];
 #[cfg(windows)]
-const USAGE: &str = "usage: kiri import [desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]";
+const USAGE: &str = "usage: hangar import [desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]";
 #[cfg(not(windows))]
-const USAGE: &str = "usage: kiri import [orbstack|desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]";
+const USAGE: &str = "usage: hangar import [orbstack|desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]";
 
-/// Which resource kinds a bulk `kiri import` or `kiri import --list` includes.
+/// Which resource kinds a bulk `hangar import` or `hangar import --list` includes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct KindFilter {
     images: bool,
@@ -1716,7 +1716,7 @@ impl KindFilter {
     const ALL: Self = Self { images: true, volumes: true, containers: true };
 }
 
-/// What `kiri import` was asked to do.
+/// What `hangar import` was asked to do.
 #[derive(Debug, PartialEq)]
 enum Ask<'a> {
     Everything(KindFilter),
@@ -1726,7 +1726,7 @@ enum Ask<'a> {
 
 /// The source named (if any), what to do, and whether `--force` copies
 /// volumes that running containers on the source use. A kind without
-/// exactly one name, `--list` with an item or with `--force`, or a flag Kiri
+/// exactly one name, `--list` with an item or with `--force`, or a flag Hangar
 /// doesn't know is a usage error, never "import everything".
 fn parse<'a>(args: &[&'a str]) -> io::Result<(Option<&'a str>, Ask<'a>, bool)> {
     let usage = || io::Error::other(USAGE);
@@ -1787,8 +1787,8 @@ fn ensure_windows_kiri_context() {
     );
 }
 
-/// `kiri import [orbstack|desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]`:
-/// one item, or every image, named volume and container Kiri lacks.
+/// `hangar import [orbstack|desktop-linux] [--images] [--volumes] [--containers] [--list | [--force] [image|volume|container NAME]]`:
+/// one item, or every image, named volume and container Hangar lacks.
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub fn run(args: &[String]) -> io::Result<()> {
     if args.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
@@ -1868,7 +1868,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     if !failures.is_empty() { Err(io::Error::other(format_failures(&failures))) } else { Ok(()) }
 }
 
-/// Why a container in `kiri import` is skipped without calling `container_with` (#411).
+/// Why a container in `hangar import` is skipped without calling `container_with` (#411).
 fn container_skip_reason(already_had: bool, already_imported: bool) -> Option<&'static str> {
     if already_had {
         Some("already in Hangar")
@@ -1900,7 +1900,7 @@ mod tests {
         assert!(!super::anonymous("pgdata"));
     }
 
-    /// #410: what of a container's writable layer `kiri import` reads. `/etc`
+    /// #410: what of a container's writable layer `hangar import` reads. `/etc`
     /// changed because a file was added to it brings that file and `/etc`'s
     /// own entry, never the rest of `/etc`; a new directory comes whole in
     /// one read, unless something is mounted under it; nothing at or under a
@@ -2310,12 +2310,12 @@ mod tests {
         assert_eq!(super::in_use("pg", "OrbStack", &[]), None);
         assert_eq!(
             super::in_use("pg", "OrbStack", &["db".into()]).unwrap(),
-            "pg is in use by db, running on OrbStack: a copy taken now can be cut off mid-write. Stop it there and import again for an exact copy (in a terminal, kiri import --force copies it anyway)"
+            "pg is in use by db, running on OrbStack: a copy taken now can be cut off mid-write. Stop it there and import again for an exact copy (in a terminal, hangar import --force copies it anyway)"
         );
         assert!(super::in_use("pg", "Docker Desktop", &["db".into(), "backup".into()]).unwrap().starts_with("pg is in use by db, backup, running on Docker Desktop: a copy taken now can be cut off mid-write. Stop them there"));
     }
 
-    // An unfinished volume in Kiri is not emptied while any container there
+    // An unfinished volume in Hangar is not emptied while any container there
     // has it; only our own helpers there means another import is at it.
     #[test]
     fn refuses_to_empty_a_volume_kiri_has_in_use() {
@@ -2330,9 +2330,9 @@ mod tests {
         assert_eq!(in_use_in_kiri("pg", &[("x".into(), true), ("y".into(), true)]).unwrap(), "another import of pg is running in Hangar: let it finish, then import again if it did not");
     }
 
-    // #375: beside `container:` mode, what Kiri refuses is left out (the
+    // #375: beside `container:` mode, what Hangar refuses is left out (the
     // source fills in a hostname and the image's ports itself); devices,
-    // DNS, healthcheck and the rest Kiri keeps come along.
+    // DNS, healthcheck and the rest Hangar keeps come along.
     #[test]
     fn builds_the_create_body() {
         use serde_json::{Value, json};
@@ -2398,8 +2398,8 @@ mod tests {
     }
 
     // #377: an image pinned by digest gets its reference in the archive's
-    // manifest, so Kiri knows it by that name; the rest passes unchanged.
-    // (The tar crate is a test dependency of crates/kiri only.)
+    // manifest, so Hangar knows it by that name; the rest passes unchanged.
+    // (The tar crate is a test dependency of crates/hangar only.)
     #[cfg(not(windows))]
     #[test]
     fn names_an_image_pinned_by_digest() {
@@ -2666,7 +2666,7 @@ mod tests {
     }
 
     // #411: Windows Docker Desktop bind sources under `/run/desktop/mnt/host/<drive>/...`
-    // and `/host_mnt/<drive>/...` translate to `<DRIVE>:/...` so Kiri's WSL bind
+    // and `/host_mnt/<drive>/...` translate to `<DRIVE>:/...` so Hangar's WSL bind
     // parser maps them to the active automount root; `/mnt/wsl/...`, look-alikes,
     // non-drive prefixes and `..` traversals stay unchanged.
     #[test]

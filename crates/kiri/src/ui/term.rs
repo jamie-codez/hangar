@@ -1,5 +1,5 @@
 //! The built-in terminal's shells on the Mac and Linux: each tab or pane is
-//! a shell on its own pseudo-terminal, in the home folder, with Kiri's
+//! a shell on its own pseudo-terminal, in the home folder, with Hangar's
 //! tools first on the PATH. What goes to and from the page is in
 //! termwire.rs; Windows does the same with a ConPTY (kiri-win's term.rs).
 
@@ -106,7 +106,7 @@ fn end(s: &Session) {
 
 /// A program on its own pseudo-terminal, for a sign-in that wants one
 /// (weblogin.rs): what it prints, what to type to it, a way to stop it, and
-/// its exit code. Kiri's tools first on the PATH, as for a shell.
+/// its exit code. Hangar's tools first on the PATH, as for a shell.
 pub fn captured(program: &Path, args: &[&str]) -> std::io::Result<super::weblogin::Run> {
     let (master, slave_path) = new_pty()?;
     let master = Arc::new(File::from(master));
@@ -248,8 +248,8 @@ fn executable(p: &Path) -> bool {
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// Kiri's own tools, put first on the shell's PATH: `kiri`, `docker` and
-/// the rest of what Kiri installs, and the copies inside the app.
+/// Hangar's own tools, put first on the shell's PATH: `hangar`, `docker` and
+/// the rest of what Hangar installs, and the copies inside the app.
 fn tool_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(home) = std::env::var_os("HOME") {
@@ -542,7 +542,7 @@ mod tests {
 
         handle("open", "t1", &serde_json::json!({"shell": "/bin/bash", "cols": 91, "rows": 17}), record);
         let typed = |s: &str| handle("input", "t1", &Value::String(termwire::b64(s.as_bytes())), record);
-        // A terminal of the size asked for, Kiri's tools on the PATH, and
+        // A terminal of the size asked for, Hangar's tools on the PATH, and
         // the TERM programs expect.
         typed("stty size; echo \"T=$TERM\"; test -t 0 && echo IS-A-TTY; echo DONE$((40+2))\n");
         let (out, _) = output_until(&rx, "t1", "DONE42");

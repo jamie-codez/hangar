@@ -1,5 +1,5 @@
 //! Pull-through mirrors of Docker Hub, as daemon.json's `registry-mirrors`
-//! (Settings → Registries, `kiri registry mirror`) lists them: a host (with
+//! (Settings → Registries, `hangar registry mirror`) lists them: a host (with
 //! an optional port) and, for mirrors that keep the upstream registry in the
 //! path (`mirror.example.com/docker.io`, say), a path prefix. As Docker's,
 //! they apply to `docker.io` only: other registries are pulled from directly.
@@ -21,7 +21,7 @@ pub struct Mirror {
 
 impl Mirror {
     /// Parses what a person types in Settings or passes to
-    /// `kiri registry mirror add`: `mirror.example.com`, `https://mirror.example.com`,
+    /// `hangar registry mirror add`: `mirror.example.com`, `https://mirror.example.com`,
     /// `https://mirror.example.com/docker.io`, `http://mirror.lan:5000`.
     ///
     /// A mirror is HTTPS unless it is written `http://`, as with Docker, and
@@ -65,7 +65,7 @@ impl Mirror {
         Ok(Mirror { http: scheme == "http", host, prefix: (!path.is_empty()).then(|| path.to_owned()) })
     }
 
-    /// What Settings shows, `kiri registry mirror` prints and daemon.json
+    /// What Settings shows, `hangar registry mirror` prints and daemon.json
     /// keeps.
     pub fn as_url(&self) -> String {
         let scheme = if self.http { "http" } else { "https" };
@@ -109,7 +109,7 @@ mod tests {
         assert_eq!(Mirror::parse("http://127.0.0.1:5000").unwrap().as_url(), "http://127.0.0.1:5000");
         assert!(!Mirror::parse("127.0.0.1:5000").unwrap().http);
         assert_eq!(Mirror::parse("https://mirror.example.net/docker.io").unwrap().buildkit(), "mirror.example.net/docker.io");
-        // Docker asks a mirror written http:// over plain HTTP; so does Kiri.
+        // Docker asks a mirror written http:// over plain HTTP; so does Hangar.
         let plain = Mirror::parse("http://Mirror.Lan:5000/").unwrap();
         assert_eq!((plain.host.as_str(), plain.http, plain.as_url().as_str()), ("mirror.lan:5000", true, "http://mirror.lan:5000"));
         assert!(!Mirror::parse("mirror.lan:5000").unwrap().http);

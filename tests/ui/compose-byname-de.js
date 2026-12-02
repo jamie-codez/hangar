@@ -11,14 +11,14 @@ const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, 
 const NOTE = "Hangar kann die Variablen dieser Datei nicht prüfen und verwaltet dieses Projekt daher über seinen Namen. Wende Änderungen im Terminal an.", EN = "Hangar can't check this file's variables, so it manages this project by name. Apply changes from a terminal.";
 const NAMES = "Von Docker angezeigte Namen können geheime Werte enthalten.";
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [{ Id: "d1", Names: ["/loose-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "loose", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [{ Id: "d1", Names: ["/loose-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "loose", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
 const warn = { text: EN, errkey: "byName", errargs: {} };
 const row = (o = {}) => ({ name: "loose", dir: "/w/loose", files: ["/w/loose/compose.yaml"], readable: false, error: null, byname: true, warn, updated: 1,
   services: [{ name: "db", image: "postgres:16", build: "", ports: [], volumes: [], depends: [], networks: [], kinds: [] }],
   containers: [{ service: "db", id: "d1", name: "loose-db-1", image: "postgres:16", state: "running", status: "Up" }],
   namewarn: { text: "Names Docker shows may contain secret values.", errkey: "namesShown", errargs: {} }, ...o });
 const fresh = { name: "idle", dir: "/w/idle", files: ["/w/idle/compose.yaml"], readable: false, error: null, byname: true, warn, services: [], containers: [], fresh: true };
-kiri.on({ type: "composeprojects", logos: {}, projects: [row(), fresh] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [row(), fresh] });
 show("compose");
 const said = (el) => (el?.textContent || "").split(NOTE).length - 1;
 // The list's notices: rows of their own under the project's row, each its whole text in its title.
@@ -50,7 +50,7 @@ t("Structure: its services as plain cards, no lines", () => {
 t("the file tab: read-only, the notice where the plan would be, no plan asked", () => {
   sent.length = 0;
   click(document.querySelector('[data-cmptab="file"]'));
-  kiri.on({ type: "composefile", name: "loose", path: "/w/loose/compose.yaml", mtime: 1, text: "include:\n  - ${SUBDIR:-sub}/compose.yaml\n", hash: "h1" });
+  hangar.on({ type: "composefile", name: "loose", path: "/w/loose/compose.yaml", mtime: 1, text: "include:\n  - ${SUBDIR:-sub}/compose.yaml\n", hash: "h1" });
   const ta = $("cmp-ta");
   eq([ta?.readOnly, said($("cmp-plan")), said($("content"))], [true, 1, 1], $("content").textContent);
   eq([!!document.querySelector("[data-cmpapply]"), !!document.querySelector("[data-cmpdiscard]"), !!document.querySelector("#cmp-plan h4")], [false, false, false], "no Apply, Discard or plan");

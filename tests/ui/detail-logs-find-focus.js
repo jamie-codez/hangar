@@ -5,7 +5,7 @@ const test = (name, fn) => { try { fn(); results.push("PASS " + name); } catch (
 const check = (ok, message) => { if (!ok) throw new Error(message); };
 const container = { Id: "redis", Names: ["/redis"], Image: "redis:alpine", State: "running", Ports: [] };
 const other = { Id: "pg", Names: ["/pg"], Image: "postgres:17", State: "running", Ports: [] };
-const lists = (containers) => kiri.on({ type: "lists", containers, images: [], volumes: [], networks: [] });
+const lists = (containers) => hangar.on({ type: "lists", containers, images: [], volumes: [], networks: [] });
 
 lists([container, other]);
 show("containers");

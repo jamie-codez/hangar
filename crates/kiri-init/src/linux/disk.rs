@@ -108,12 +108,12 @@ mod tests {
     }
 
     /// Real online ext4 resize check when driven on a Linux host with a
-    /// mounted loop device (`KIRI_TEST_EXT4_DEV` + `KIRI_TEST_EXT4_MOUNT`).
+    /// mounted loop device (`HANGAR_TEST_EXT4_DEV` + `HANGAR_TEST_EXT4_MOUNT`).
     #[test]
     fn grows_mounted_ext4_online_when_configured() {
         let (Ok(dev), Ok(mnt)) = (
-            std::env::var("KIRI_TEST_EXT4_DEV"),
-            std::env::var("KIRI_TEST_EXT4_MOUNT"),
+            std::env::var("HANGAR_TEST_EXT4_DEV"),
+            std::env::var("HANGAR_TEST_EXT4_MOUNT"),
         ) else {
             return;
         };

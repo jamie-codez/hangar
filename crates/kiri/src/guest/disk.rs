@@ -14,7 +14,7 @@ const GIB: u64 = 1 << 30;
 fn invalid_size() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
-        "KIRI_DISK_GB must be a positive whole number of GiB that fits the disk image",
+        "HANGAR_DISK_GB must be a positive whole number of GiB that fits the disk image",
     )
 }
 
@@ -39,8 +39,8 @@ pub fn parse_size(value: &str) -> io::Result<u64> {
     size_bytes(parse_size_gb(value)?)
 }
 
-/// Resolves the requested disk size in bytes: `KIRI_DISK_GB` takes precedence
-/// over a persistent `vm.json` `"disk_gb"` value. An invalid `KIRI_DISK_GB`
+/// Resolves the requested disk size in bytes: `HANGAR_DISK_GB` takes precedence
+/// over a persistent `vm.json` `"disk_gb"` value. An invalid `HANGAR_DISK_GB`
 /// returns `InvalidInput` rather than silently falling back.
 pub fn resolve_requested_size(
     env_val: Option<&str>,
@@ -52,16 +52,16 @@ pub fn resolve_requested_size(
     configured_gb.map(size_bytes).transpose()
 }
 
-/// Resolves the requested disk size from `KIRI_DISK_GB` in the process
+/// Resolves the requested disk size from `HANGAR_DISK_GB` in the process
 /// environment, falling back to `configured_gb` from `vm.json`.
 pub fn requested_size(configured_gb: Option<u64>) -> io::Result<Option<u64>> {
-    let env_os = std::env::var_os("KIRI_DISK_GB");
+    let env_os = std::env::var_os("HANGAR_DISK_GB");
     let env_str = env_os.as_ref().map(|v| v.to_str().unwrap_or_default());
     resolve_requested_size(env_str, configured_gb)
 }
 
 /// Resolves the effective disk size in GiB for Settings and status reporting:
-/// `KIRI_DISK_GB` (if valid), else `vm.json`'s `disk_gb` (if valid), else
+/// `HANGAR_DISK_GB` (if valid), else `vm.json`'s `disk_gb` (if valid), else
 /// `DEFAULT_GB`, and never smaller than the existing `data.img` (`current_gb`).
 pub fn effective_gb(env_val: Option<&str>, configured_gb: Option<u64>, current_gb: u64) -> u64 {
     let min_gb = current_gb.max(DEFAULT_GB);
@@ -165,24 +165,24 @@ mod tests {
 
     #[test]
     fn env_precedence_over_vm_json_and_invalid_env_is_rejected() {
-        // KIRI_DISK_GB wins over vm.json.
+        // HANGAR_DISK_GB wins over vm.json.
         assert_eq!(
             resolve_requested_size(Some("256"), Some(128)).unwrap(),
             Some(256 << 30)
         );
-        // Even a smaller KIRI_DISK_GB wins in resolution (grow() then refuses to shrink).
+        // Even a smaller HANGAR_DISK_GB wins in resolution (grow() then refuses to shrink).
         assert_eq!(
             resolve_requested_size(Some("96"), Some(256)).unwrap(),
             Some(96 << 30)
         );
-        // Without KIRI_DISK_GB, vm.json's disk_gb is used.
+        // Without HANGAR_DISK_GB, vm.json's disk_gb is used.
         assert_eq!(
             resolve_requested_size(None, Some(128)).unwrap(),
             Some(128 << 30)
         );
         // Neither set means keep template/current size.
         assert_eq!(resolve_requested_size(None, None).unwrap(), None);
-        // Invalid KIRI_DISK_GB fails loudly rather than silently falling back to vm.json.
+        // Invalid HANGAR_DISK_GB fails loudly rather than silently falling back to vm.json.
         assert_eq!(
             resolve_requested_size(Some("0"), Some(128))
                 .unwrap_err()

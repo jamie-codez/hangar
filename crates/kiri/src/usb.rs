@@ -1,11 +1,11 @@
-//! `kiri usb`: USB devices for containers (beta).
+//! `hangar usb`: USB devices for containers (beta).
 //!
 //! On a Mac the containers run in a VM with no USB controller, so a device
-//! has to be passed through: `kiri usb attach` captures it from macOS
+//! has to be passed through: `hangar usb attach` captures it from macOS
 //! (through the USB helper, `helper.rs`, installed on first use with one
 //! administrator prompt) and hands it to the VM, where
 //! it shows up like on any Linux machine (`/dev/ttyUSB0`, `/dev/input/…`,
-//! `/dev/bus/usb/…`) for `docker run --device`. `kiri usb detach` gives it
+//! `/dev/bus/usb/…`) for `docker run --device`. `hangar usb detach` gives it
 //! back to macOS.
 //!
 //! On Linux the containers run on the host's own kernel and already see its
@@ -25,7 +25,7 @@ mod usbip;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod sysfs;
 
-const USAGE: &str = "usage: kiri usb [list [--json]] | attach DEVICE | detach DEVICE | helper remove\n\
+const USAGE: &str = "usage: hangar usb [list [--json]] | attach DEVICE | detach DEVICE | helper remove\n\
     DEVICE is a location (0x02114000), vendor:product (1532:00d7) or part of the name";
 
 pub fn run(args: &[String]) -> io::Result<()> {
@@ -54,7 +54,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
     }
 }
 
-/// `kiri usb list --json`: the devices as the window's USB view has them.
+/// `hangar usb list --json`: the devices as the window's USB view has them.
 fn list_json() -> io::Result<()> {
     let v = ui_list();
     if let Some(e) = v["error"].as_str() {
@@ -90,7 +90,7 @@ fn list() -> io::Result<()> {
         let kind = match d.kind() { "" => "usb", k => k };
         println!("{:<12} {:04x}:{:04x}  {:<6} {:<10} {:<9} {}", d.location(), d.vendor, d.product, d.speed_name(), state, kind, d.name);
     }
-    // Left the bus: Kiri attaches them again when they come back.
+    // Left the bus: Hangar attaches them again when they come back.
     for (l, name) in waiting.iter().filter(|(l, _)| !devices.iter().any(|d| &d.location() == l)) {
         println!("{:<12} {:<10} {:<6} {:<10} {:<9} {}", l, "-", "-", "waiting", "-", name);
     }
@@ -99,7 +99,7 @@ fn list() -> io::Result<()> {
 
 #[cfg(target_os = "macos")]
 pub fn attached() -> Vec<String> {
-    crate::client::get("/kiri/usb")
+    crate::client::get("/hangar/usb")
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default()
@@ -109,11 +109,11 @@ pub fn attached() -> Vec<String> {
         .collect()
 }
 
-/// The devices that left and that Kiri attaches again when they come back,
+/// The devices that left and that Hangar attaches again when they come back,
 /// as (location, name).
 #[cfg(target_os = "macos")]
 fn waiting() -> Vec<(String, String)> {
-    crate::client::get("/kiri/usb")
+    crate::client::get("/hangar/usb")
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default()
@@ -132,7 +132,7 @@ fn attach(which: &str) -> io::Result<()> {
     }
     attach_device(&d)?;
     println!("{} is in Hangar now. In a container: --device /dev/ttyUSB0 (serial), /dev/input (HID) or /dev/bus/usb (raw).", d.name);
-    println!("It is gone from the Mac until `kiri usb detach {}`.", d.location());
+    println!("It is gone from the Mac until `hangar usb detach {}`.", d.location());
     Ok(())
 }
 
@@ -141,14 +141,14 @@ fn attach(which: &str) -> io::Result<()> {
 #[cfg(target_os = "macos")]
 pub fn attach_device(d: &mac::Device) -> io::Result<()> {
     // Wake the engine first, so the attach doesn't wait on a boot.
-    crate::client::request("POST", "/kiri/wake", None)?;
+    crate::client::request("POST", "/hangar/wake", None)?;
     helper::attach(&d.location(), &d.name, d.linux_speed(), d.devid()).map_err(|e| io::Error::other(format!("{} was not attached: {e}", d.name)))
 }
 
 /// Gives a device back to macOS.
 #[cfg(target_os = "macos")]
 pub fn detach_location(location: &str) -> io::Result<()> {
-    let r = crate::client::request("DELETE", &format!("/kiri/usb/{location}"), None)?;
+    let r = crate::client::request("DELETE", &format!("/hangar/usb/{location}"), None)?;
     if !r.ok() {
         return Err(io::Error::other(r.error()));
     }
@@ -159,7 +159,7 @@ pub fn detach_location(location: &str) -> io::Result<()> {
 fn detach(which: &str) -> io::Result<()> {
     let d = match mac::find(which) {
         Ok(d) => d,
-        // Away from the bus and waited for: `kiri usb ls` gives its location.
+        // Away from the bus and waited for: `hangar usb ls` gives its location.
         Err(e) => {
             return match waiting().into_iter().find(|(l, _)| l == which) {
                 Some((l, name)) => detach_location(&l).map(|()| println!("Hangar stops waiting for {name}; it stays on the Mac when it comes back.")),
@@ -295,13 +295,13 @@ mod kind_tests {
 // One shape on every system: { type: "usb", devices: [{ key, name, id,
 // speed, state, path, kind, maker, serial, bus, dev, busid, since }], note }.
 // maker, serial, bus/dev (or Windows' busid) and since (Unix seconds, when
-// it went into Kiri) are there when the system knows them. `state` is "kiri" (in the VM), "host" (on
+// it went into Hangar) are there when the system knows them. `state` is "hangar" (in the VM), "host" (on
 // this computer, can be attached) or "shared" (containers see it as it is).
 
 /// The devices for the window's USB view.
 #[cfg(target_os = "macos")]
 pub fn ui_list() -> serde_json::Value {
-    let daemon: Vec<serde_json::Value> = crate::client::get("/kiri/usb").ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
+    let daemon: Vec<serde_json::Value> = crate::client::get("/hangar/usb").ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
     let mut rows: Vec<serde_json::Value> = Vec::new();
     let devices = match mac::devices() {
         Ok(d) => d,
@@ -330,12 +330,12 @@ pub fn ui_list() -> serde_json::Value {
 }
 
 /// A device's `state` from its row in the daemon's list: "waiting" when it
-/// left and Kiri attaches it again when it comes back.
+/// left and Hangar attaches it again when it comes back.
 #[cfg(target_os = "macos")]
 fn state_of(inside: Option<&serde_json::Value>) -> &'static str {
     match inside {
         Some(a) if a["Waiting"] == true => "waiting",
-        Some(_) => "kiri",
+        Some(_) => "hangar",
         None => "host",
     }
 }
@@ -370,7 +370,7 @@ pub fn ui_list() -> serde_json::Value {
         "note": "Containers run on this computer's own kernel, so they see its USB devices as they are: docker run --device with the path shown."})
 }
 
-/// The engine's `GET /kiri/usb/nodes` on Linux and in WSL: each device's
+/// The engine's `GET /hangar/usb/nodes` on Linux and in WSL: each device's
 /// id, serial number and nodes, so the Windows window can say where a
 /// device it attached to WSL shows up.
 #[cfg(not(target_os = "macos"))]

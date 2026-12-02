@@ -1,8 +1,8 @@
-//! Settings → Resources on Windows. Kiri's engine runs in WSL's one VM,
+//! Settings → Resources on Windows. Hangar's engine runs in WSL's one VM,
 //! whose CPUs and memory are `processors` and `memory` under `[wsl2]` in
 //! %USERPROFILE%\.wslconfig (memory is half of the PC's when unset). Saving
 //! writes those two keys and keeps the rest of the file; they apply when
-//! WSL restarts, which stops every WSL distro, not only Kiri's.
+//! WSL restarts, which stops every WSL distro, not only Hangar's.
 
 use std::io;
 use std::path::PathBuf;
@@ -16,10 +16,10 @@ fn path() -> Option<PathBuf> {
 }
 
 fn integration_path() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Kiri").join("wsl-integration.json"))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Hangar").join("wsl-integration.json"))
 }
 
-/// Enabled WSL integration distros from `%LOCALAPPDATA%\Kiri\wsl-integration.json`
+/// Enabled WSL integration distros from `%LOCALAPPDATA%\Hangar\wsl-integration.json`
 /// (off by default).
 pub fn enabled_distros() -> Vec<String> {
     integration_path()
@@ -38,7 +38,7 @@ fn save_enabled_distros(distros: &[String]) -> io::Result<()> {
     std::fs::rename(&tmp, &p)
 }
 
-/// User WSL distros discovered by `wsl.exe --list --quiet` (excluding `kiri`
+/// User WSL distros discovered by `wsl.exe --list --quiet` (excluding `hangar`
 /// and `docker-desktop*`).
 fn user_distros() -> Vec<String> {
     let mut cmd = crate::win::tool("wsl.exe");
@@ -70,7 +70,7 @@ fn run_distro_script(distro: &str, script: &str) -> io::Result<String> {
 static WSL_SYNC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Applies the current WSL integration settings to all enabled distros and updates
-/// the daemon's per-distro sockets in `/mnt/wsl/kiri/sockets/<NAME>/docker.sock`.
+/// the daemon's per-distro sockets in `/mnt/wsl/hangar/sockets/<NAME>/docker.sock`.
 pub fn apply_wsl_integration(disabled: Option<&str>, background: bool) -> io::Result<()> {
     if background && crate::serve::is_stopped() {
         return Ok(());
@@ -79,10 +79,10 @@ pub fn apply_wsl_integration(disabled: Option<&str>, background: bool) -> io::Re
     let enabled = enabled_distros();
     if enabled.is_empty() && disabled.is_none() {
         if background && crate::client::alive_quick() {
-            if let Ok(v) = crate::client::get_background("/kiri/wsl")
+            if let Ok(v) = crate::client::get_background("/hangar/wsl")
                 && v["distros"].as_array().is_some_and(|a| !a.is_empty())
             {
-                let _ = crate::client::request_with("POST", "/kiri/wsl", Some(&json!({"distros": []})), true);
+                let _ = crate::client::request_with("POST", "/hangar/wsl", Some(&json!({"distros": []})), true);
             }
         }
         return Ok(());
@@ -113,7 +113,7 @@ pub fn apply_wsl_integration(disabled: Option<&str>, background: bool) -> io::Re
             }
         }
     }
-    let res = crate::client::request_with("POST", "/kiri/wsl", Some(&json!({"distros": active})), background);
+    let res = crate::client::request_with("POST", "/hangar/wsl", Some(&json!({"distros": active})), background);
     if let Err(e) = crate::engine::expect_ok(res)
         && first_err.is_none()
     {
@@ -134,7 +134,7 @@ pub fn apply_wsl_integration(disabled: Option<&str>, background: bool) -> io::Re
     }
 }
 
-/// Re-applies enabled WSL distros in the background when Kiri starts or
+/// Re-applies enabled WSL distros in the background when Hangar starts or
 /// reconnects to the engine (handling `wsl --shutdown`).
 pub fn sync_wsl_integration_soon() {
     std::thread::spawn(|| {
@@ -232,7 +232,7 @@ fn physical_mib() -> u64 {
 }
 
 /// What the running VM has: CPUs, and memory in MiB as Linux reports it
-/// (MemTotal; see `as_set`). None while Kiri's engine isn't running, so
+/// (MemTotal; see `as_set`). None while Hangar's engine isn't running, so
 /// that Settings never starts WSL.
 fn running() -> Option<(u64, u64)> {
     if crate::serve::is_stopped() || !crate::client::alive() {
@@ -323,7 +323,7 @@ pub fn resources(body: Option<Value>) {
         let ev = event();
         let running = ev["awake"] == true || !crate::serve::is_stopped();
         match saved {
-            // While Kiri's engine is on, the toast offers to restart WSL now.
+            // While Hangar's engine is on, the toast offers to restart WSL now.
             Some(Ok(())) => emit(json!({"type": "notice", "kind": "ok", "text": tr("Saved in .wslconfig. WSL uses these from its next start"), "act": if running { "restartvm" } else { "" }}).to_string()),
             Some(Err(e)) => emit(notice("error", &trf("Could not save .wslconfig: {error}", &[("error", &e)]))),
             None => {}
@@ -332,7 +332,7 @@ pub fn resources(body: Option<Value>) {
     });
 }
 
-/// Restart to apply: WSL stops and Kiri's engine starts again.
+/// Restart to apply: WSL stops and Hangar's engine starts again.
 pub fn restart() {
     std::thread::spawn(|| {
         emit(json!({"type": "state", "state": "stopping"}).to_string());

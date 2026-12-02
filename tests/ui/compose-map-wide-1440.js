@@ -15,9 +15,9 @@ L4.forEach((n, i) => D[n] = [L3[i % 4]]);
 L5.forEach((n, i) => D[n] = [L4[i], L4[(i + 1) % 6]]);
 ["public-docs", "edge-gateway", "synthetic-monitor", "status-page"].forEach((n, i) => D[n] = [L5[i], L5[i + 2]]);
 const names = Object.keys(D);
-kiri.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n, Names: [`/${P}-${n}-1`], Image: "x", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: names.map((n) => ({ Id: "id-" + n, Names: [`/${P}-${n}-1`], Image: "x", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": P, "com.docker.compose.service": n } })), images: [], volumes: [], networks: [] });
 const svc = (name) => ({ name, image: "alpine:3.20", build: "", ports: [], volumes: [], depends: D[name], networks: ["default"], kinds: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: P, dir: "/w/p", files: ["/w/p/compose.yaml"], readable: true, updated: 1,
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: P, dir: "/w/p", files: ["/w/p/compose.yaml"], readable: true, updated: 1,
   services: names.map(svc), containers: names.map((n) => ({ service: n, id: "id-" + n, name: `${P}-${n}-1`, image: "x", state: "running", status: "Up" })) }] });
 show("compose"); cmpOpen(P);
 document.querySelector('[data-cmpz="fit"]').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));

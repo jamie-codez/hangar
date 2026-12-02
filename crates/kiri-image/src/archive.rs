@@ -642,7 +642,7 @@ mod tests {
             b.append_data(&mut h, name, data).unwrap();
         };
         let mut layer = tar::Builder::new(Vec::new());
-        add(&mut layer, "etc/hello.txt", b"hello kiri\n");
+        add(&mut layer, "etc/hello.txt", b"hello hangar\n");
         let layer = layer.into_inner().unwrap();
         let config = json!({"architecture": "arm64", "os": "linux", "created": "2026-11-09T00:00:00Z",
             "config": {"Env": ["PATH=/usr/bin"], "Cmd": ["/bin/true"]},

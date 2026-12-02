@@ -12,14 +12,14 @@ show("settings");
 document.querySelector('[data-stab="resources"]').click();
 
 t("WSL pane hidden when wsl_distros is absent on non-Windows", () => {
-  kiri.on({ ...baseRes });
+  hangar.on({ ...baseRes });
   if (document.querySelector("[data-wsldistro]")) throw new Error("unexpected distro toggle");
   const titles = [...document.querySelectorAll(".settings .pane h3")].map((h) => h.textContent.trim());
   if (titles.includes("WSL integration")) throw new Error("WSL integration pane shown without wsl_distros");
 });
 
 t("WSL pane shows empty message when no other distros are installed", () => {
-  kiri.on({ ...baseRes, wsl_distros: [] });
+  hangar.on({ ...baseRes, wsl_distros: [] });
   const panes = [...document.querySelectorAll(".settings .pane")];
   const wsl = panes.find((p) => p.querySelector("h3")?.textContent.trim() === "WSL integration");
   if (!wsl) throw new Error("WSL integration pane missing");
@@ -30,7 +30,7 @@ t("WSL pane shows empty message when no other distros are installed", () => {
 
 t("WSL pane renders distros, toggles On/Off, ignores no-op clicks, and reflects round-trip", () => {
   sent.length = 0;
-  kiri.on({
+  hangar.on({
     ...baseRes,
     wsl_distros: [
       { name: "Ubuntu", on: false },
@@ -71,7 +71,7 @@ t("WSL pane renders distros, toggles On/Off, ignores no-op clicks, and reflects 
   }
 
   // Round-trip reply from host reconciles authoritative state (e.g., if Ubuntu stayed on and NixOS turned off).
-  kiri.on({
+  hangar.on({
     ...baseRes,
     wsl_distros: [
       { name: "Ubuntu", on: true },

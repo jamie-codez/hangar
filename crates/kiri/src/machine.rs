@@ -1,9 +1,9 @@
-//! `kiri machine`: long-lived Linux machines, as OrbStack has. A machine is
+//! `hangar machine`: long-lived Linux machines, as OrbStack has. A machine is
 //! a container that keeps running, from a distro image, with the host user's
 //! name and uid inside (and passwordless sudo), and the homes folder
 //! (`/Users` on a Mac, `/home` on Linux) at the same path as on the host.
-//! `kiri machine shell` opens a login shell in it. On Windows the commands
-//! run as root in Kiri's WSL distro (crates/kiri/src/wsl.rs), so the
+//! `hangar machine shell` opens a login shell in it. On Windows the commands
+//! run as root in Hangar's WSL distro (crates/kiri/src/wsl.rs), so the
 //! machine's user is root there.
 
 use std::io;
@@ -13,9 +13,9 @@ use serde_json::json;
 
 use crate::client;
 
-pub(crate) const LABEL: &str = "dev.kiri.machine";
+pub(crate) const LABEL: &str = "dev.hangar.machine";
 
-/// `kiri machine create NAME --distro ubuntu` picks one of these.
+/// `hangar machine create NAME --distro ubuntu` picks one of these.
 const DISTROS: [(&str, &str); 7] = [
     ("ubuntu", "ubuntu:24.04"),
     ("debian", "debian:trixie"),
@@ -35,10 +35,10 @@ fn ok(r: io::Result<client::Response>) -> io::Result<client::Response> {
     if r.ok() { Ok(r) } else { Err(io::Error::other(r.error())) }
 }
 
-pub(crate) const USAGE: &str = "usage: kiri machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n                      [--cpus N] [--memory 512m|2g] [--startup FILE] [--ssh-agent] [--net NETWORK]...\n       kiri machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME";
+pub(crate) const USAGE: &str = "usage: hangar machine create NAME [--distro ubuntu|debian|alpine|fedora|arch|rocky|opensuse | --image IMAGE] [--systemd]\n                      [--cpus N] [--memory 512m|2g] [--startup FILE] [--ssh-agent] [--net NETWORK]...\n       hangar machine list [--json] | shell NAME [-- CMD...] | start | stop | restart | delete NAME";
 
-/// True when `args` asks for `kiri machine`'s own help rather than passing
-/// `--help` to a command inside `kiri machine shell NAME -- <cmd> --help`.
+/// True when `args` asks for `hangar machine`'s own help rather than passing
+/// `--help` to a command inside `hangar machine shell NAME -- <cmd> --help`.
 pub(crate) fn wants_help(args: &[String]) -> bool {
     if matches!(args.first().map(String::as_str), Some("help")) {
         return true;
@@ -60,7 +60,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
         return Err(io::Error::other(USAGE));
     }
     if !client::alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Hangar.app or run `kiri daemon`"));
+        return Err(io::Error::other("hangar daemon is not running: open Hangar.app or run `hangar daemon`"));
     }
     let name = args.get(1).map(String::as_str).unwrap_or_default();
     let need_name = || if name.is_empty() || name.starts_with('-') { Err(io::Error::other("name a machine")) } else { Ok(()) };
@@ -80,7 +80,7 @@ pub fn run(args: &[String]) -> io::Result<()> {
         Some(verb @ ("start" | "stop" | "restart")) => {
             need_name()?;
             // Already running, or already stopped: Docker's 304, with no
-            // body, is done (it printed an empty `kiri: ` and failed).
+            // body, is done (it printed an empty `hangar: ` and failed).
             let r = client::request("POST", &format!("/containers/{}/{verb}", container(name)), None)?;
             if !r.ok() && r.status != 304 {
                 return Err(io::Error::other(r.error()));
@@ -115,7 +115,7 @@ fn home(user: &str) -> String {
     if user == "root" { "/root".to_owned() } else { format!("{HOMES}/{user}") }
 }
 
-/// A parsed image reference for `kiri machine create`: the full reference
+/// A parsed image reference for `hangar machine create`: the full reference
 /// passed to `/images/{ref}/json` and `POST /containers/create`, plus the
 /// `fromImage` and `tag` query values for `POST /images/create` when pulling.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,11 +206,11 @@ if ! id -u {user} >/dev/null 2>&1; then
   old=$(getent passwd {uid} | cut -d: -f1)
   {{ [ -n "$old" ] && usermod -l {user} -d {home} "$old" 2>/dev/null; }} || useradd -o -M -u {uid} -g "${{g:-{gid}}}" -d {home} -s /bin/sh {user} 2>/dev/null || adduser -D -H -u {uid} -G "${{g:-{user}}}" -h {home} {user} 2>/dev/null || true
 fi
-mkdir -p /etc/sudoers.d && echo '{user} ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/kiri && chmod 440 /etc/sudoers.d/kiri
+mkdir -p /etc/sudoers.d && echo '{user} ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/hangar && chmod 440 /etc/sudoers.d/hangar
 # Slim images have no sudo: fetch it once, in the background.
 command -v sudo >/dev/null 2>&1 || (apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo || apk add -q sudo || dnf -y -q install sudo || pacman -Sy --noconfirm sudo || zypper -n -q in sudo) >/dev/null 2>&1 &
-# A startup script (`kiri machine create --startup`) runs as root at every start, before the machine idles.
-if [ -n "${{KIRI_STARTUP_B64:-}}" ]; then printf '%s' "$KIRI_STARTUP_B64" | base64 -d > /var/lib/kiri-startup.sh && sh /var/lib/kiri-startup.sh || echo "kiri: the startup script failed" >&2; fi
+# A startup script (`hangar machine create --startup`) runs as root at every start, before the machine idles.
+if [ -n "${{HANGAR_STARTUP_B64:-}}" ]; then printf '%s' "$HANGAR_STARTUP_B64" | base64 -d > /var/lib/hangar-startup.sh && sh /var/lib/hangar-startup.sh || echo "hangar: the startup script failed" >&2; fi
 {tail}"#,
         tail = if systemd {
             // A full init: systemd as PID 1 (installed first if the image lacks it).
@@ -242,7 +242,7 @@ if [ -n "${{KIRI_STARTUP_B64:-}}" ]; then printf '%s' "$KIRI_STARTUP_B64" | base
     body
 }
 
-/// What `kiri machine create` (or the window's new machine) asks beyond the distro.
+/// What `hangar machine create` (or the window's new machine) asks beyond the distro.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Options {
     /// CPUs the machine may use (fractions allowed: 0.5 is half a CPU). None: no limit.
@@ -330,7 +330,7 @@ fn apply_options(body: &mut serde_json::Value, opts: &Options) -> io::Result<()>
         if script.len() > STARTUP_MAX {
             return Err(io::Error::other("the startup script is longer than 64 KB"));
         }
-        body["Env"] = json!([format!("KIRI_STARTUP_B64={}", base64(script.as_bytes()))]);
+        body["Env"] = json!([format!("HANGAR_STARTUP_B64={}", base64(script.as_bytes()))]);
     }
     if opts.ssh_agent {
         let sock = std::env::var("SSH_AUTH_SOCK").ok().filter(|s| !s.is_empty()).ok_or_else(|| io::Error::other("no SSH agent is running on this computer (SSH_AUTH_SOCK is not set)"))?;
@@ -412,7 +412,7 @@ where
 fn create(name: &str, pick: &str, systemd: bool, opts: &Options) -> io::Result<()> {
     let (user, uid, gid) = user();
     let image = create_full(name, pick, systemd, opts, (&user, uid, gid), client::request, client::exec, |img| println!("pulling {img}…"))?;
-    println!("machine {name} ({image}) is running: kiri machine shell {name}");
+    println!("machine {name} ({image}) is running: hangar machine shell {name}");
     Ok(())
 }
 
@@ -448,7 +448,7 @@ fn list(json: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// `kiri machine list --json`: each machine's name, image, state (Docker's
+/// `hangar machine list --json`: each machine's name, image, state (Docker's
 /// `running`, `exited`…) and status (`Up 2 hours`…).
 fn list_json(rows: &serde_json::Value) -> serde_json::Value {
     rows.as_array()
@@ -472,8 +472,8 @@ fn shell(name: &str, cmd: &[&str]) -> io::Result<()> {
     let cwd = std::env::current_dir().ok().filter(|d| d.starts_with(HOMES)).map_or_else(|| home.clone(), |d| d.display().to_string());
     let mut c = Command::new(docker);
     // The engine the other machine commands use (client::socket(), so
-    // KIRI_SOCKET too), as `kiri exec` does, not a docker context: with
-    // `--context kiri`, a second Kiri's machines (or any, once that context
+    // HANGAR_SOCKET too), as `hangar exec` does, not a docker context: with
+    // `--context hangar`, a second Hangar's machines (or any, once that context
     // was removed or pointed elsewhere) were "No such container".
     c.env("DOCKER_HOST", format!("unix://{}", client::socket()?.display())).env_remove("DOCKER_CONTEXT");
     // SAFETY: isatty has no preconditions.
@@ -782,11 +782,11 @@ mod tests {
         let script = "apt-get install -y -qq htop\necho ready\n";
         apply_options(&mut body, &Options { startup: Some(script.into()), ..Default::default() }).unwrap();
         let env = body["Env"][0].as_str().unwrap();
-        assert_eq!(env, format!("KIRI_STARTUP_B64={}", base64(script.as_bytes())));
+        assert_eq!(env, format!("HANGAR_STARTUP_B64={}", base64(script.as_bytes())));
         // The start script runs it, once per start, before the machine idles.
         let init = body["Cmd"][2].as_str().unwrap();
-        assert!(init.contains("KIRI_STARTUP_B64") && init.contains("/var/lib/kiri-startup.sh"));
-        assert!(init.find("kiri-startup").unwrap() < init.find("trap 'exit 0' TERM INT").unwrap());
+        assert!(init.contains("HANGAR_STARTUP_B64") && init.contains("/var/lib/hangar-startup.sh"));
+        assert!(init.find("hangar-startup").unwrap() < init.find("trap 'exit 0' TERM INT").unwrap());
         let too_big = Options { startup: Some("x".repeat(STARTUP_MAX + 1)), ..Default::default() };
         assert!(apply_options(&mut body, &too_big).unwrap_err().to_string().contains("64 KB"));
     }

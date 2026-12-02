@@ -77,7 +77,7 @@ pub struct Config {
     pub distro: Option<String>,
     pub pipe: String,
     pub socket: String,
-    pub kiri: String,
+    pub hangar: String,
 }
 
 impl Config {
@@ -87,10 +87,10 @@ impl Config {
         Config {
             // The distro setup chose, unless one is named.
             distro: flag("--distro").or_else(crate::setup::distro),
-            pipe: flag("--pipe").unwrap_or_else(|| r"\\.\pipe\kiri".into()),
+            pipe: flag("--pipe").unwrap_or_else(|| r"\\.\pipe\hangar".into()),
             // Where contrib/wsl/install.sh runs the daemon.
-            socket: flag("--socket").unwrap_or_else(|| "/var/lib/kiri-daemon/.kiri/run/docker.sock".into()),
-            kiri: flag("--kiri").unwrap_or_else(|| "/usr/local/bin/kiri".into()),
+            socket: flag("--socket").unwrap_or_else(|| "/var/lib/hangar-daemon/.hangar/run/docker.sock".into()),
+            hangar: flag("--kiri").unwrap_or_else(|| "/usr/local/bin/hangar".into()),
         }
     }
 }
@@ -101,29 +101,29 @@ static HUB: std::sync::OnceLock<Arc<Hub>> = std::sync::OnceLock::new();
 /// told so, rather than having its connection simply closed.
 static SETUP_PENDING: AtomicBool = AtomicBool::new(false);
 
-/// User explicitly stopped Kiri (Stop in the window or tray): mirrored at
-/// `%LOCALAPPDATA%\Kiri\stopped` so `kiri-win.exe` does not respawn `wsl.exe`
-/// in the background until Start or `kiri start` (`POST /kiri/wake`).
+/// User explicitly stopped Hangar (Stop in the window or tray): mirrored at
+/// `%LOCALAPPDATA%\Hangar\stopped` so `hangar-win.exe` does not respawn `wsl.exe`
+/// in the background until Start or `hangar start` (`POST /hangar/wake`).
 static STOPPED: crate::refuse::StoppedGate = crate::refuse::StoppedGate::new();
 
 fn stopped_marker() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Kiri").join("stopped"))
+    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Hangar").join("stopped"))
 }
 
-/// Initializes the stopped gate from `%LOCALAPPDATA%\Kiri\stopped` at startup.
+/// Initializes the stopped gate from `%LOCALAPPDATA%\Hangar\stopped` at startup.
 pub fn init_stopped() {
     if STOPPED.init_from(stopped_marker().as_deref()) {
-        log("stopped marker present; keeping WSL off until Start or `kiri start`");
+        log("stopped marker present; keeping WSL off until Start or `hangar start`");
     }
 }
 
-/// Whether Kiri is stopped on the Windows side and must not spawn `wsl.exe`.
+/// Whether Hangar is stopped on the Windows side and must not spawn `wsl.exe`.
 pub fn is_stopped() -> bool {
     STOPPED.is_stopped()
 }
 
-/// Marks Kiri stopped or running on the Windows side, keeping
-/// `%LOCALAPPDATA%\Kiri\stopped` in sync.
+/// Marks Hangar stopped or running on the Windows side, keeping
+/// `%LOCALAPPDATA%\Hangar\stopped` in sync.
 pub fn set_stopped(stopped: bool) {
     STOPPED.set(stopped, stopped_marker().as_deref());
     if !stopped
@@ -187,13 +187,13 @@ fn refuse_client(pipe: &Pipe, prefetched: Option<&[u8]>, message: &str) -> bool 
 }
 
 /// Docker's own pipe. docker-py, the Go and Java SDKs, Testcontainers and
-/// IDE plugins open it without reading docker contexts, so Kiri serves it
+/// IDE plugins open it without reading docker contexts, so Hangar serves it
 /// too while no other engine does.
 pub const DOCKER_ENGINE: &str = r"\\.\pipe\docker_engine";
 
 /// Processes that serve docker_engine themselves: while one runs, the pipe
-/// is theirs, and Kiri lets go of it (Docker Desktop cannot start its own
-/// while any instance of Kiri's is open).
+/// is theirs, and Hangar lets go of it (Docker Desktop cannot start its own
+/// while any instance of Hangar's is open).
 const OTHER_ENGINES: &[&str] = &["Docker Desktop.exe", "com.docker.backend.exe", "dockerd.exe", "Rancher Desktop.exe"];
 
 static DOCKER_ENGINE_OWNER: std::sync::LazyLock<Mutex<Option<crate::dockerctx::Endpoint>>> = std::sync::LazyLock::new(|| Mutex::new(None));
@@ -216,11 +216,11 @@ pub fn distro() -> Option<String> {
     HUB.get().and_then(|hub| hub.cfg.lock().unwrap_or_else(PoisonError::into_inner).distro.clone())
 }
 
-/// The `kiri` binary path inside WSL configured for the pipe bridge.
-pub fn kiri() -> String {
+/// The `hangar` binary path inside WSL configured for the pipe bridge.
+pub fn hangar() -> String {
     HUB.get()
-        .map(|hub| hub.cfg.lock().unwrap_or_else(PoisonError::into_inner).kiri.clone())
-        .unwrap_or_else(|| "/usr/local/bin/kiri".to_owned())
+        .map(|hub| hub.cfg.lock().unwrap_or_else(PoisonError::into_inner).hangar.clone())
+        .unwrap_or_else(|| "/usr/local/bin/hangar".to_owned())
 }
 
 /// Carries connections to `distro` from now on (setup has just made it);
@@ -258,7 +258,7 @@ pub fn start(cfg: Config) -> io::Result<()> {
     thread::Builder::new().name("kiri-docker-engine".into()).spawn(move || docker_engine(&h))?;
     // Start WSL and the Windows host relay now, so the first docker command
     // gets both the daemon and host.docker.internal without waiting for the UI.
-    // When stopped, keep WSL untouched until Start or `kiri start`.
+    // When stopped, keep WSL untouched until Start or `hangar start`.
     if !is_stopped() {
         crate::relay::ensure_started();
         let h = hub.clone();
@@ -325,7 +325,7 @@ fn docker_engine(hub: &Arc<Hub>) {
                 continue;
             }
         };
-        set_docker_engine_owner(crate::dockerctx::Endpoint::Kiri);
+        set_docker_engine_owner(crate::dockerctx::Endpoint::Hangar);
         say(format!("serving {DOCKER_ENGINE} as well (no other engine has it)"));
         if !is_stopped() {
             crate::relay::ensure_started();
@@ -346,9 +346,9 @@ fn docker_engine(hub: &Arc<Hub>) {
     }
 }
 
-/// How often Kiri looks for another engine while it serves docker_engine.
+/// How often Hangar looks for another engine while it serves docker_engine.
 /// Docker Desktop's backend creates the pipe about 0.4 s after Docker
-/// Desktop starts, and gives up if an instance of Kiri's is open then.
+/// Desktop starts, and gives up if an instance of Hangar's is open then.
 const ENGINE_CHECK: Duration = Duration::from_millis(100);
 /// How many fast ticks between PID-reuse scans (200 ms, within Docker
 /// Desktop's ~0.4 s pipe-creation window).
@@ -1198,7 +1198,7 @@ where
             }
             Err(e) => log(&format!("{name} connect: {e}")),
         }
-        // Every instance in use: wait for a client to go, as for Kiri's pipe.
+        // Every instance in use: wait for a client to go, as for Hangar's pipe.
         pipe = loop {
             if lock.lock().unwrap_or_else(PoisonError::into_inner).stop {
                 break 'serve;
@@ -1473,7 +1473,7 @@ impl Hub {
             return Err(io::Error::new(io::ErrorKind::NotConnected, crate::refuse::STOPPED));
         }
         let cfg = self.cfg.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        // Until setup has made Kiri's Linux there is nothing to bridge to.
+        // Until setup has made Hangar's Linux there is nothing to bridge to.
         if cfg.distro.is_none() {
             return Err(io::Error::new(io::ErrorKind::NotConnected, "Hangar is not set up yet"));
         }
@@ -1564,7 +1564,7 @@ impl Bridge {
             cmd.args(["-d", d]);
         }
         let mut child = cmd
-            .args(["-u", "root", "--", &cfg.kiri, "bridge", "--socket", &cfg.socket])
+            .args(["-u", "root", "--", &cfg.hangar, "bridge", "--socket", &cfg.socket])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -1721,7 +1721,7 @@ impl Bridge {
                 return Answer::Gone;
             }
             if self.started.elapsed() > limits.hello {
-                return Answer::No(format!("wsl.exe was started {} s ago and Kiri's Linux has not answered", self.started.elapsed().as_secs()));
+                return Answer::No(format!("wsl.exe was started {} s ago and Hangar's Linux has not answered", self.started.elapsed().as_secs()));
             }
             thread::sleep(Duration::from_millis(5));
         }
@@ -1739,7 +1739,7 @@ impl Bridge {
                 return Answer::Gone;
             }
             if began.elapsed() > limits.ping {
-                return Answer::No(format!("its wsl.exe runs, but Kiri's Linux did not answer in {} s", limits.ping.as_secs()));
+                return Answer::No(format!("its wsl.exe runs, but Hangar's Linux did not answer in {} s", limits.ping.as_secs()));
             }
             thread::sleep(Duration::from_millis(2));
         }
@@ -1811,7 +1811,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
         first.truncate(n);
         match STOPPED.inspect_request(&first, stopped_marker().as_deref()) {
             crate::refuse::GateDecision::Wake => {
-                log("pipe: POST /kiri/wake received while stopped; waking Hangar");
+                log("pipe: POST /hangar/wake received while stopped; waking Hangar");
                 *hub.silent.lock().unwrap_or_else(PoisonError::into_inner) = None;
                 prefetched = Some(first);
                 woke = true;
@@ -1923,7 +1923,7 @@ fn serve_shared(hub: &Hub, pipe: Arc<Pipe>) {
             silent += 1;
             dying_since = Instant::now();
             if silent >= SILENT_MOST {
-                let why = format!("WSL is not answering (wsl.exe ran {silent} times, {} s in all, and Kiri's Linux said nothing)", began.elapsed().as_secs());
+                let why = format!("WSL is not answering (wsl.exe ran {silent} times, {} s in all, and Hangar's Linux said nothing)", began.elapsed().as_secs());
                 // Logged once for the clients that waited together.
                 let mut told = hub.silent.lock().unwrap_or_else(PoisonError::into_inner);
                 if !told.as_ref().is_some_and(|(at, _)| at.elapsed() < hub.limits.told_hold) {
@@ -2205,11 +2205,11 @@ fn read_frame(r: &mut impl Read) -> io::Result<Option<(u8, u32, Vec<u8>)>> {
     Ok(Some((h[0], id, data)))
 }
 
-/// Appends to %LOCALAPPDATA%\Kiri\kiri-win.log: there is no console.
+/// Appends to %LOCALAPPDATA%\Hangar\hangar-win.log: there is no console.
 pub fn log(msg: &str) {
-    let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Kiri")) else { return };
+    let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Hangar")) else { return };
     let _ = std::fs::create_dir_all(&dir);
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("kiri-win.log")) {
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("hangar-win.log")) {
         // UTC to the millisecond, as the engine's /var/log/kiri.log writes
         // it, so a moment reads the same in both.
         let t = crate::daemon::time::rfc3339(std::time::SystemTime::now());
@@ -2320,16 +2320,16 @@ mod tests {
     fn hub(next: impl Fn(usize) -> Arc<Bridge> + Send + Sync + 'static) -> (Arc<Hub>, Arc<AtomicUsize>) {
         let started = Arc::new(AtomicUsize::new(0));
         let n = started.clone();
-        let cfg = Config { distro: Some("test".into()), pipe: String::new(), socket: String::new(), kiri: String::new() };
+        let cfg = Config { distro: Some("test".into()), pipe: String::new(), socket: String::new(), hangar: String::new() };
         (Arc::new(Hub::new(cfg, Box::new(move |_| Ok(next(n.fetch_add(1, Ordering::SeqCst)))), limits())), started)
     }
 
-    /// One docker client's request through `hub`, as over Kiri's pipe:
+    /// One docker client's request through `hub`, as over Hangar's pipe:
     /// what it read back, and how long that took. Panics after 20 s
     /// without an end, where the client once waited for good.
     fn request(hub: &Arc<Hub>) -> (String, Duration) {
         static N: AtomicUsize = AtomicUsize::new(0);
-        let name = format!(r"\\.\pipe\kiri-test-serve-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst));
+        let name = format!(r"\\.\pipe\hangar-test-serve-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst));
         let server = Pipe::create(&name, true).unwrap();
         let h = hub.clone();
         std::thread::spawn(move || {
@@ -2340,7 +2340,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let client = Pipe::open(&name).unwrap();
-            client.write(b"GET /_ping HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+            client.write(b"GET /_ping HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
             let mut reply = Vec::new();
             let _ = (&client).read_to_end(&mut reply);
             let _ = tx.send(String::from_utf8_lossy(&reply).into_owned());
@@ -2410,7 +2410,7 @@ mod tests {
         let (hub, started) = hub(|_| silent().0);
         let (reply, took) = request(&hub);
         assert!(reply.starts_with("HTTP/1.1 503 ") && reply.contains("WSL is not answering"), "{reply}");
-        assert!(reply.contains("kiri start"), "{reply}");
+        assert!(reply.contains("hangar start"), "{reply}");
         assert_eq!(started.load(Ordering::SeqCst), 2);
         assert!(took < Duration::from_secs(8), "{took:?}");
         // docker's next request for the same command is told at once,
@@ -2521,10 +2521,10 @@ mod tests {
     }
 
     /// Another engine can create the pipe as its first instance soon after
-    /// it starts, though a client of Kiri's is connected and never closes.
+    /// it starts, though a client of Hangar's is connected and never closes.
     #[test]
     fn hands_the_pipe_back_with_a_client_connected() {
-        let name = format!(r"\\.\pipe\kiri-test-handover-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (n, o) = (name.clone(), other.clone());
@@ -2562,7 +2562,7 @@ mod tests {
     /// engine creates its first pipe instance.
     #[test]
     fn hands_the_pipe_back_promptly_with_no_client() {
-        let name = format!(r"\\.\pipe\kiri-test-handover-idle-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-idle-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (n, o) = (name.clone(), other.clone());
@@ -2623,7 +2623,7 @@ mod tests {
         });
         let b = Bridge::over(Box::new(to_bridge), output, Box::new(Stub { killed, output: Some(held) }));
         let (hub, _) = hub(move |_| b.clone());
-        let name = format!(r"\\.\pipe\kiri-test-handover-stream-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-stream-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (h, n, o) = (hub.clone(), name.clone(), other.clone());
@@ -2636,7 +2636,7 @@ mod tests {
             )
         });
         let client = Pipe::open(&name).unwrap();
-        client.write(b"GET /events HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+        client.write(b"GET /events HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
         // Wait until the bridge wrote the reply (buffered in the pipe, unread by client).
         let wait = Instant::now();
         while !replied.load(Ordering::SeqCst) {
@@ -2664,10 +2664,10 @@ mod tests {
     /// go of the pipe on handover, without waiting for HELLO_WAIT.
     #[test]
     fn hands_the_pipe_back_while_client_waits_for_bridge() {
-        let cfg = Config { distro: Some("test".into()), pipe: String::new(), socket: String::new(), kiri: String::new() };
+        let cfg = Config { distro: Some("test".into()), pipe: String::new(), socket: String::new(), hangar: String::new() };
         let slow = Limits { hello: Duration::from_secs(10), ..limits() };
         let hub = Arc::new(Hub::new(cfg, Box::new(|_| Ok(silent().0)), slow));
-        let name = format!(r"\\.\pipe\kiri-test-handover-wait-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-wait-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (h, n, o) = (hub.clone(), name.clone(), other.clone());
@@ -2733,7 +2733,7 @@ mod tests {
         });
         let b = Bridge::over(Box::new(to_bridge), output, Box::new(Stub { killed, output: Some(held) }));
         let (hub, _) = hub(move |_| b.clone());
-        let name = format!(r"\\.\pipe\kiri-test-handover-halfclose-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-halfclose-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (h, n, o) = (hub.clone(), name.clone(), other.clone());
@@ -2746,7 +2746,7 @@ mod tests {
             )
         });
         let client = Pipe::open(&name).unwrap();
-        client.write(b"GET /logs?follow=1 HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+        client.write(b"GET /logs?follow=1 HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
         // Half-close client write end (go-winio CloseWrite): reader exits with EOF.
         client.write(&[]).unwrap();
         let wait = Instant::now();
@@ -2830,7 +2830,7 @@ mod tests {
         let writer = BlockingWriter { inner: to_bridge, gate: gate.clone() };
         let b = Bridge::over(Box::new(writer), output, Box::new(Stub { killed, output: Some(held) }));
         let (hub, _) = hub(move |_| b.clone());
-        let name = format!(r"\\.\pipe\kiri-test-handover-blocked-bridge-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-blocked-bridge-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (h, n, o) = (hub.clone(), name.clone(), other.clone());
@@ -2843,7 +2843,7 @@ mod tests {
             )
         });
         let client = Pipe::open(&name).unwrap();
-        client.write(b"GET /events HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+        client.write(b"GET /events HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
         let wait = Instant::now();
         while !saw_data.load(Ordering::SeqCst) {
             assert!(wait.elapsed() < Duration::from_secs(5));
@@ -2874,7 +2874,7 @@ mod tests {
     /// client has not read what was written.
     #[test]
     fn pipe_drop_does_not_block_on_unread_data() {
-        let name = format!(r"\\.\pipe\kiri-test-drop-nonblock-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-drop-nonblock-{}", std::process::id());
         let server = Pipe::create(&name, true).unwrap();
         let client = Pipe::open(&name).unwrap();
         server.connect().unwrap();
@@ -2922,7 +2922,7 @@ mod tests {
         });
         let b = Bridge::over(Box::new(to_bridge), output, Box::new(Stub { killed, output: Some(held) }));
         let (hub, _) = hub(move |_| b.clone());
-        let name = format!(r"\\.\pipe\kiri-test-handover-flush-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-handover-flush-{}", std::process::id());
         let first = Pipe::create(&name, true).unwrap();
         let other = Arc::new(AtomicBool::new(false));
         let (h, n, o) = (hub.clone(), name.clone(), other.clone());
@@ -2935,7 +2935,7 @@ mod tests {
             )
         });
         let client = Pipe::open(&name).unwrap();
-        client.write(b"GET /info HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+        client.write(b"GET /info HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
         let wait = Instant::now();
         while !sent_close.load(Ordering::SeqCst) {
             assert!(wait.elapsed() < Duration::from_secs(5));
@@ -2982,7 +2982,7 @@ mod tests {
         });
         let b = Bridge::over(Box::new(to_bridge), output, Box::new(Stub { killed, output: Some(held) }));
         let (hub, _) = hub(move |_| b.clone());
-        let name = format!(r"\\.\pipe\kiri-test-flush-deliver-{}", std::process::id());
+        let name = format!(r"\\.\pipe\hangar-test-flush-deliver-{}", std::process::id());
         let server = Pipe::create(&name, true).unwrap();
         let h = hub.clone();
         let srv = thread::spawn(move || {
@@ -2990,7 +2990,7 @@ mod tests {
             super::serve(&h, server);
         });
         let client = Pipe::open(&name).unwrap();
-        client.write(b"GET /info HTTP/1.1\r\nHost: kiri\r\n\r\n").unwrap();
+        client.write(b"GET /info HTTP/1.1\r\nHost: hangar\r\n\r\n").unwrap();
         // Pause so the server finishes writing and enters FlushOnDrop before we read.
         thread::sleep(Duration::from_millis(100));
         let mut reply = Vec::new();

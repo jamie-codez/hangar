@@ -8,17 +8,17 @@
 # registry that carries the same images, is tagged with its plain name
 # (alpine:3.21), and the registry-qualified tag is removed again:
 #
-#   KIRI_TEST_REGISTRY   where official images come from, default
+#   HANGAR_TEST_REGISTRY   where official images come from, default
 #                        public.ecr.aws/docker/library; mirror.gcr.io/library
 #                        is tried when that fails. Checks that pull on
-#                        purpose pull <KIRI_TEST_REGISTRY>/<name>:<tag>.
+#                        purpose pull <HANGAR_TEST_REGISTRY>/<name>:<tag>.
 #
 # The few images outside Docker's official library have their own source in
 # kiri_image_sources. An image already in the engine is left as it is, so a
 # second run makes no request at all.
 #
 #   . tests/lib/images.sh
-#   kiri_seed_images $KIRI_IMAGES_E2E          # what tests/e2e.sh runs
+#   kiri_seed_images $HANGAR_IMAGES_E2E          # what tests/e2e.sh runs
 #   kiri_seed_images --platform linux/amd64 ubuntu:24.04
 #   kiri_fetch alpine:latest linux/amd64       # pull again, even if present
 #   kiri_image_remote amd64/alpine:3.22        # the first address it comes from
@@ -27,21 +27,21 @@
 # its own (tests/ipv6-conformance.sh does), so DOCKER_HOST and DOCKER_CONTEXT
 # apply as for the rest of the suite.
 
-KIRI_REG=${KIRI_TEST_REGISTRY:-public.ecr.aws/docker/library}
-KIRI_REG_FALLBACK=${KIRI_REG_FALLBACK:-mirror.gcr.io/library}
+HANGAR_REG=${HANGAR_TEST_REGISTRY:-public.ecr.aws/docker/library}
+HANGAR_REG_FALLBACK=${HANGAR_REG_FALLBACK:-mirror.gcr.io/library}
 
 # What each suite runs; tests/lib/check-images.py compares them with the scripts.
-KIRI_IMAGES_E2E="alpine:latest alpine:3.22 busybox:1.36 busybox:1.37 nginx:alpine redis:7-alpine postgres:17-alpine python:3.13-alpine node:22-alpine valkey/valkey:latest curlimages/curl:latest docker:cli httpd:2.4-alpine registry:2 moby/buildkit:buildx-stable-1"
+HANGAR_IMAGES_E2E="alpine:latest alpine:3.22 busybox:1.36 busybox:1.37 nginx:alpine redis:7-alpine postgres:17-alpine python:3.13-alpine node:22-alpine valkey/valkey:latest curlimages/curl:latest docker:cli httpd:2.4-alpine registry:2 moby/buildkit:buildx-stable-1"
 # In the engine tests/linux-host.sh starts; the engine around it needs alpine.
-KIRI_IMAGES_LINUX_HOST="alpine:latest alpine:3.21 nginx:alpine redis:7-alpine docker:cli moby/buildkit:buildx-stable-1 registry:2"
+HANGAR_IMAGES_LINUX_HOST="alpine:latest alpine:3.21 nginx:alpine redis:7-alpine docker:cli moby/buildkit:buildx-stable-1 registry:2"
 # In the engine tests/wsl.sh starts; around it, ubuntu:24.04 (for its platform) and alpine.
-KIRI_IMAGES_WSL="hello-world:latest alpine:latest nginx:alpine redis:7-alpine registry:2"
-KIRI_IMAGES_EDGE="alpine:3.21 busybox:1.36 nginx:alpine"
-KIRI_IMAGES_UPGRADE="alpine:3.21 busybox:1.36 nginx:alpine redis:7-alpine postgres:17-alpine"
-KIRI_IMAGES_IPV6="alpine:3.21 nginx:alpine"
+HANGAR_IMAGES_WSL="hello-world:latest alpine:latest nginx:alpine redis:7-alpine registry:2"
+HANGAR_IMAGES_EDGE="alpine:3.21 busybox:1.36 nginx:alpine"
+HANGAR_IMAGES_UPGRADE="alpine:3.21 busybox:1.36 nginx:alpine redis:7-alpine postgres:17-alpine"
+HANGAR_IMAGES_IPV6="alpine:3.21 nginx:alpine"
 # Every image a suite uses, the ones its checks pull on purpose included.
 # shellcheck disable=SC2034 # read by tests/lib/check-images.py
-KIRI_TEST_IMAGES="$KIRI_IMAGES_E2E $KIRI_IMAGES_LINUX_HOST $KIRI_IMAGES_WSL $KIRI_IMAGES_EDGE $KIRI_IMAGES_UPGRADE $KIRI_IMAGES_IPV6 ubuntu:24.04 alpine:3.24 alpine:3.20 alpine:3.21 busybox:latest amd64/alpine:3.22 debian:trixie"
+HANGAR_TEST_IMAGES="$HANGAR_IMAGES_E2E $HANGAR_IMAGES_LINUX_HOST $HANGAR_IMAGES_WSL $HANGAR_IMAGES_EDGE $HANGAR_IMAGES_UPGRADE $HANGAR_IMAGES_IPV6 ubuntu:24.04 alpine:3.24 alpine:3.20 alpine:3.21 busybox:latest amd64/alpine:3.22 debian:trixie"
 
 command -v kiri_docker >/dev/null 2>&1 || kiri_docker() { ${D:-docker} "$@"; }
 
@@ -63,7 +63,7 @@ kiri_image_sources() {
     moby/buildkit:* | amd64/*) echo "mirror.gcr.io/$_kis_img" ;;
     # Not an official image and no source known outside Docker Hub.
     */*) ;;
-    *) echo "$KIRI_REG/$_kis_img $KIRI_REG_FALLBACK/$_kis_img" ;;
+    *) echo "$HANGAR_REG/$_kis_img $HANGAR_REG_FALLBACK/$_kis_img" ;;
   esac
 }
 

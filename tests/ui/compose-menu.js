@@ -10,9 +10,9 @@ const enter = (el) => { el.focus(); const k = new KeyboardEvent("keydown", { key
 ui.vm = "running";
 const C = (p, n) => ({ Id: p + n, Names: [`/${p}-${n}-1`], Image: n, State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": p, "com.docker.compose.service": n } });
 const proj = { name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services: [{ name: "web", image: "web", build: "", ports: [], volumes: [], depends: [], networks: [], kinds: [] }], containers: [{ service: "web", id: "shopweb", name: "shop-web-1", image: "web", state: "running", status: "Up" }] };
-kiri.on({ type: "lists", containers: [C("shop", "web")], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [C("shop", "web")], images: [], volumes: [], networks: [] });
 show("compose");
-kiri.on({ type: "composeprojects", logos: {}, projects: [proj] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [proj] });
 const menuNames = () => [...document.querySelectorAll(".menu button")].map((b) => b.textContent);
 const asks = (where) => {
   const d = document.querySelector(".scrim [role=alertdialog]");
@@ -42,8 +42,8 @@ for (const [how, act] of [["click", click], ["Return", enter]]) {
 }
 // Part running: Start all in its slot, and ⋯ holds Stop all.
 const part = { ...proj, services: [...proj.services, { ...proj.services[0], name: "api" }], containers: [...proj.containers, { ...proj.containers[0], service: "api", id: "shopapi", name: "shop-api-1", state: "exited" }] };
-kiri.on({ type: "lists", containers: [C("shop", "web"), { ...C("shop", "api"), State: "exited" }], images: [], volumes: [], networks: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [part] });
+hangar.on({ type: "lists", containers: [C("shop", "web"), { ...C("shop", "api"), State: "exited" }], images: [], volumes: [], networks: [] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [part] });
 for (const [how, act] of [["click", click], ["Return", enter]]) t(`part running: Start all and Stop all on the list, its ⋯ as before; on the page ⋯ (${how}) holds Stop all`, () => {
   show("compose"); cmp.open = null; render();
   eq(btns(where.list()), [tr("Start all"), tr("Stop all"), tr("More actions for {name}", { name: "shop" })], "the list's buttons");
@@ -64,10 +64,10 @@ t("Escape closes the menu and puts focus back on its ⋯, on the page and on the
   eq([!!document.querySelector(".menu"), document.activeElement === $("content").querySelector('tr.group[data-group="shop"] [data-gmore]')], [false, true], "the row's ⋯, drawn again");
 });
 t("Remove on an opened file's project: said, and its network no longer named", () => {
-  kiri.on({ type: "composeaction", name: "shop", removed: true });
+  hangar.on({ type: "composeaction", name: "shop", removed: true });
   eq([...document.querySelectorAll(".toast")].pop()?.textContent.includes("Removed shop"), true, "the toast");
-  kiri.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
-  kiri.on({ type: "composeprojects", logos: {}, projects: [{ ...proj, containers: [], fresh: true }] });
+  hangar.on({ type: "lists", containers: [], images: [], volumes: [], networks: [] });
+  hangar.on({ type: "composeprojects", logos: {}, projects: [{ ...proj, containers: [], fresh: true }] });
   cmpOpen("shop");
   eq([$("content").textContent.includes("shop_default")], [false], "no network named");
 });

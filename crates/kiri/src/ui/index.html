@@ -967,7 +967,7 @@ tr[data-rowopen] .sel, .sel { cursor: text; -webkit-user-select: text; user-sele
 .local span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kdot { width: 12px; height: 13px; flex: none; }
 .tile.kiri .kdot { width: 17px; height: 18px; }
-/* First open: localhost or .kiri.local, as two small pictures. */
+/* First open: localhost or .hangar.local, as two small pictures. */
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .choice { display: grid; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); color: var(--text);
           text-align: var(--start); font: var(--fs) var(--ui-font); cursor: pointer; }
@@ -2222,7 +2222,7 @@ nav .sh-globes .g { box-shadow: 0 0 0 1.5px var(--side); background: color-mix(i
 .statusbar .sh-sb.ext-only svg { filter: none; }
 .statusbar .sh-sb.ext-only > span { color: var(--ext-text); }
 
-/* The Share column: a share on this computer that kiri share made, with a hover card. */
+/* The Share column: a share on this computer that hangar share made, with a hover card. */
 .tipwrap { position: relative; display: inline-block; }
 .tip { position: absolute; z-index: 5; inset-inline-start: -4px; top: calc(100% + 4px); width: 250px; white-space: normal; display: none;
        padding: 7px 10px; border-radius: 7px; background: #2B323B; color: #F2F0EB; font-size: var(--fs-small); line-height: 1.4; box-shadow: 0 6px 18px rgb(0 0 0 / .45); pointer-events: none; }
@@ -2248,7 +2248,7 @@ nav .sh-globes .g { box-shadow: 0 0 0 1.5px var(--side); background: color-mix(i
 .dialog .ext-where small { color: var(--ext-text); font-size: var(--fs-small); }
 .dialog .ext-where .u { font: var(--fs-small) var(--mono-font); color: var(--blue-light); }
 
-/* A share on this computer that the kiri share CLI made: green like any local share, with a neutral tag. */
+/* A share on this computer that the hangar share CLI made: green like any local share, with a neutral tag. */
 .cli-tag { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; margin-inline-start: 6px; border-radius: 4px; vertical-align: 1px;
            font: 600 var(--fs-small) var(--mono-font); color: var(--muted); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
 .shc .cli-tag { margin-inline-start: 2px; height: 15px; }
@@ -2745,8 +2745,8 @@ tr.usb-more > td { padding: 0; background: var(--panel); }
   <div class="side-brand"><span class="side-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/></svg></span><b>Hangar</b></div>
   <div class="navscroll">
 
-  <section class="navgrp" data-navgrp="kiri">
-    <div class="navlabel" id="kiri-label"><button class="gtog" data-group="kiri" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span>Hangar</span></button></div>
+  <section class="navgrp" data-navgrp="hangar">
+    <div class="navlabel" id="kiri-label"><button class="gtog" data-group="hangar" aria-expanded="true"><svg class="chev" viewBox="0 0 256 256" data-ph="caret"></svg><span>Hangar</span></button></div>
     <div class="gbody">
       <nav>
         <button data-view="overview"><svg class="i" viewBox="0 0 256 256" data-ph="sparkle"></svg><span class="lbl" data-i18n="Overview">Overview</span></button>
@@ -2880,7 +2880,7 @@ tr.usb-more > td { padding: 0; background: var(--panel); }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const send = (cmd, extra = {}) => window.webkit?.messageHandlers?.kiri?.postMessage(JSON.stringify({ cmd, ...extra }));
+const send = (cmd, extra = {}) => window.webkit?.messageHandlers?.hangar?.postMessage(JSON.stringify({ cmd, ...extra }));
 /* The window's language. Every word a person reads goes through tr(): the
    English text is the key, and lang/<tag>.json (spliced in by assemble.rs)
    maps it to the language picked in Settings → Appearance, or the system's
@@ -2932,7 +2932,7 @@ addWords(/*STRINGS*/{});
    language step (langStep), shared with Windows' setup window: langstep.js. */
 /*LANGSTEP*/
 /* The system's languages in order (the host passes them; a browser has its own). */
-const sysLangs = () => (window.KIRI_LANG?.os?.length ? window.KIRI_LANG.os : navigator.languages || [navigator.language || "en"]);
+const sysLangs = () => (window.HANGAR_LANG?.os?.length ? window.HANGAR_LANG.os : navigator.languages || [navigator.language || "en"]);
 /* A language tag to one Hangar has, as lang.rs's lang_for: Chinese written in
    Taiwan, Hong Kong and Macao (zh-TW, zh-HK, zh-MO, zh-Hant…) reads Traditional,
    any other Chinese Simplified; pt-PT reads Brazilian Portuguese; "in" is
@@ -3067,10 +3067,10 @@ document.head.insertAdjacentHTML("beforeend", `<style>${Object.entries({ ...CJK_
 let PLURAL = null;
 const isOne = (n) => { try { PLURAL ||= new Intl.PluralRules(LANG); return PLURAL.select(n) === "one"; } catch { return n === 1; } };
 function trn(n, one, other, vars) { const s = isOne(n) ? one : other, w = DICT && DICT[s]; return trFill(w || trBare(s), { n, ...vars }, w && RTL.test(LANG)); }
-setLang(window.KIRI_LANG?.pick);
+setLang(window.HANGAR_LANG?.pick);
 // The page runs in the Mac app, through kiri-win on Windows and in the GTK
-// window on Linux (both set KIRI_OS). Words that name the computer come from here.
-const WIN = window.KIRI_OS === "windows", LINUX = window.KIRI_OS === "linux";
+// window on Linux (both set HANGAR_OS). Words that name the computer come from here.
+const WIN = window.HANGAR_OS === "windows", LINUX = window.HANGAR_OS === "linux";
 const OS = WIN ? "Windows" : LINUX ? "Linux" : "macOS", HOST = WIN ? "PC" : LINUX ? "computer" : "Mac";
 // What runs the containers: a Linux VM on the Mac and Windows; on Linux, the engine itself.
 const VM = LINUX ? "Engine" : "Linux VM";
@@ -3078,7 +3078,7 @@ const VM = LINUX ? "Engine" : "Linux VM";
 const shareOn = () => !!(ui.status?.share ?? ui.status?.dev);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const ui = { acting: new Map(), gacting: new Map(), running: new Set(), launched: new Map(), runWatch: new Map(), need: null, probed: new Map(), probing: new Set(), why: new Map(), startErr: {}, fixed: null, openTab: null, listening: new Map(), starting: new Map(), scans: new Map(), scanf: { sev: "", fix: false, own: false }, view: "containers", vm: "stopped", containers: [], images: [], volumes: [], volSizes: {}, volSizesLoading: false, volSizesAt: 0, volSizesKey: "", volSizesInFlight: 0, networks: [], sort: { images: { key: "pulled", desc: true } }, filter: "", suffix: "kiri.localhost", collapsed: new Set(), res: null, resDraft: {}, storage: null, stErr: "", stReclaiming: false, stReclaimed: null, stPruning: false, stPruned: null, bset: null, bsetDraft: null, vmnet: null, shellPath: null, shellPathBusy: false, proxy: null, pxDraft: {}, rports: null, rpDraft: {}, rpAt: 0, regcfg: null, regBase: null, regDraft: { insecure: [], mirrors: [] }, regAdd: { insecure: "", mirrors: "" }, dockersock: null, sockTaking: false, ctxSwitching: false,
+const ui = { acting: new Map(), gacting: new Map(), running: new Set(), launched: new Map(), runWatch: new Map(), need: null, probed: new Map(), probing: new Set(), why: new Map(), startErr: {}, fixed: null, openTab: null, listening: new Map(), starting: new Map(), scans: new Map(), scanf: { sev: "", fix: false, own: false }, view: "containers", vm: "stopped", containers: [], images: [], volumes: [], volSizes: {}, volSizesLoading: false, volSizesAt: 0, volSizesKey: "", volSizesInFlight: 0, networks: [], sort: { images: { key: "pulled", desc: true } }, filter: "", suffix: "hangar.localhost", collapsed: new Set(), res: null, resDraft: {}, storage: null, stErr: "", stReclaiming: false, stReclaimed: null, stPruning: false, stPruned: null, bset: null, bsetDraft: null, vmnet: null, shellPath: null, shellPathBusy: false, proxy: null, pxDraft: {}, rports: null, rpDraft: {}, rpAt: 0, regcfg: null, regBase: null, regDraft: { insecure: [], mirrors: [] }, regAdd: { insecure: "", mirrors: "" }, dockersock: null, sockTaking: false, ctxSwitching: false,
   imp: { sources: null, source: null, inv: null, picked: { images: new Set(), volumes: new Set(), containers: new Set() }, steps: {}, running: false, summary: "" },
   upd: null, engineStale: null, staleHidden: false, restarting: null,
   // The Builds view: the list, the picked build and its detail, and how its steps show.
@@ -3086,7 +3086,7 @@ const ui = { acting: new Map(), gacting: new Map(), running: new Set(), launched
 function resetPicks() { ui.imp.picked = { images: new Set(), volumes: new Set(), containers: new Set() }; ui.imp.steps = {}; ui.imp.summary = ""; }
 // Asleep is ready: the VM sleeps after a minute with nothing running and the next
 // request wakes it in milliseconds, so it reads as Ready with Stop, never as stopped
-// with Start. Start is for an engine someone stopped (Stop, `kiri stop`).
+// with Start. Start is for an engine someone stopped (Stop, `hangar stop`).
 const vmLabels = { stopped: "Off", booting: "Starting…", running: "Running", stopping: "Stopping…", restarting: "Restarting…" };
 /* i18n */ void [tr("Off"), tr("Starting…"), tr("Running"), tr("Stopping…"), tr("Restarting…")];
 /* i18n */ void [tr("Mac"), tr("PC"), tr("computer"), tr("Linux VM"), tr("Engine")];
@@ -4250,19 +4250,19 @@ function filesView(d) {
     <div class="fileview${f.selected ? " with-preview" : ""}"><div>${table}</div>${preview}</div>`;
 }
 
-/* A container's local address: the name it chose with the dev.kiri.domain
+/* A container's local address: the name it chose with the dev.hangar.domain
    label, else its Compose service.project, else its own name. */
 function localUrl(c, name) {
   const scheme = ui.https ? "https" : "http", r = ui.rports?.[scheme];
   if (r && (r.running === false || r.serving === false)) return "";
-  const chosen = (c.Labels?.["dev.kiri.domain"] || "").split(",")[0].trim().replace(/\.kiri\.local(host)?$/, "");
+  const chosen = (c.Labels?.["dev.hangar.domain"] || "").split(",")[0].trim().replace(/\.hangar\.local(host)?$/, "");
   const project = c.Labels?.["com.docker.compose.project"];
   const port = r && r.port !== r.default ? `:${r.port}` : "";
   return `${scheme}://${chosen || (project ? `${c.Labels["com.docker.compose.service"]}.${project}` : name)}.${ui.suffix}${port}`;
 }
 
 /* The tiny Hangar: the mark's body, lid and eyes. */
-const KIRI_MARK = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/><rect x="4" y="56" width="56" height="4" rx="2" fill="currentColor"/></svg>`;
+const HANGAR_MARK = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/><rect x="4" y="56" width="56" height="4" rx="2" fill="currentColor"/></svg>`;
 const KDOT = `<svg class="kdot" viewBox="0 0 30 32" aria-hidden="true"><path d="M2 31V15a13 13 0 0 1 26 0v16z" fill="#E0B420"/><path d="M7 31V15a8 8 0 0 1 16 0v16z" fill="#0F1419"/><rect x="9" y="17.5" width="12" height="2.6" rx="1.3" fill="#F2CF5B"/><rect x="10" y="22" width="10" height="2.6" rx="1.3" fill="#F2CF5B"/><rect x="11" y="26.4" width="8" height="2.4" rx="1.2" fill="#F2CF5B"/></svg>`;
 const rspin = (cls = "") => `<span class="rspin${cls ? ` ${cls}` : ""}" aria-hidden="true">${cls.includes("plain") ? "" : KDOT}</span>`;
 function drawRestartOverlay() {
@@ -4301,13 +4301,13 @@ function restartVm() {
 const localChip = (url) => `<button class="local" data-open="${esc(url)}" title="${tr("Open {url}", { url: esc(url) })}"><span>${esc(url.replace(/^https?:\/\//, ""))}</span></button>`;
 
 /* First open: two small pictures of the same app, by port and by name. */
-const pictureBar = (url, kiri) => `<svg viewBox="0 0 160 84" aria-hidden="true">
+const pictureBar = (url, hangar) => `<svg viewBox="0 0 160 84" aria-hidden="true">
   <rect x="1" y="1" width="158" height="82" rx="9" style="fill:var(--panel);stroke:var(--line)"/>
   <circle cx="12" cy="11" r="2.4" style="fill:var(--faint)"/><circle cx="20" cy="11" r="2.4" style="fill:var(--faint)"/><circle cx="28" cy="11" r="2.4" style="fill:var(--faint)"/>
   <rect x="10" y="20" width="140" height="18" rx="9" style="fill:var(--raised);stroke:var(--line)"/>
   <text x="20" y="32.5" font-size="9.5" style="font-family:var(--mono-font);fill:var(--text)">${url}</text>
-  ${kiri ? "" : `<rect x="10" y="48" width="74" height="6" rx="3" style="fill:var(--line)"/><rect x="10" y="60" width="52" height="6" rx="3" style="fill:var(--line)"/>`}
-  ${kiri ? `<g transform="translate(67 44) skewX(-10)"><rect x="4" y="2" width="26" height="30" rx="8" fill="#E0B420"/>
+  ${hangar ? "" : `<rect x="10" y="48" width="74" height="6" rx="3" style="fill:var(--line)"/><rect x="10" y="60" width="52" height="6" rx="3" style="fill:var(--line)"/>`}
+  ${hangar ? `<g transform="translate(67 44) skewX(-10)"><rect x="4" y="2" width="26" height="30" rx="8" fill="#E0B420"/>
     <path d="M4 10a8 8 0 0 1 8-8h10a8 8 0 0 1 8 8v-.5H4z" fill="#F2CF5B"/>
     <ellipse cx="14" cy="16" rx="2.6" ry="3" fill="#0F1419"/><ellipse cx="22" cy="16" rx="2.6" ry="3" fill="#0F1419"/></g>` : ""}
 </svg>`;
@@ -4318,15 +4318,15 @@ const pictureBar = (url, kiri) => `<svg viewBox="0 0 160 84" aria-hidden="true">
    docker and builds can be skipped instead (docker kept on another engine on purpose). */
 const ONB_SKIP = { docker: "Skipped: docker keeps using the engine it has now", builds: "Skipped: docker build builds where docker points" };
 const ONB = [
-  ["engine", "Hangar engine installed", { ok: "kiri.service and the engine are in place", no: "The engine isn't here: reinstall the kiri package" }],
-  ["running", "Engine running", { ok: "Answers on /run/kiri/docker.sock", no: "The engine is stopped", bad: "The engine is running but not answering" }, { no: "Start engine", bad: "Restart engine" }, true],
+  ["engine", "Hangar engine installed", { ok: "hangar.service and the engine are in place", no: "The engine isn't here: reinstall the hangar package" }],
+  ["running", "Engine running", { ok: "Answers on /run/hangar/docker.sock", no: "The engine is stopped", bad: "The engine is running but not answering" }, { no: "Start engine", bad: "Restart engine" }, true],
   ["access", "Your account can use Hangar", { ok: (u) => tr("{user} can run containers without sudo", { user: u }), no: (u) => tr("Lets {user} run containers without sudo", { user: u }), off: "Checked once the engine runs", restart: "Applies after you log out and back in" }, { no: "Allow access" }, true],
   ["docker", "docker uses Hangar", { ok: "docker, Compose and Docker-socket tools reach Hangar", no: "docker talks to another engine now", off: "Checked once your account can use Hangar" }, { no: "Use Hangar" }],
   ["builds", "Builds", { ok: "docker build runs on Hangar's builder", no: "Set up Hangar's builder so docker build runs here. Nothing downloads until your first build", off: "Checked once your account can use Hangar" }, { no: "Set up" }],
 ];
 /* i18n */ void [tr("Skipped: docker keeps using the engine it has now"), tr("Skipped: docker build builds where docker points"),
-  tr("Hangar engine installed"), tr("kiri.service and the engine are in place"), tr("The engine isn't here: reinstall the kiri package"),
-  tr("Engine running"), tr("Answers on /run/kiri/docker.sock"), tr("The engine is stopped"), tr("The engine is running but not answering"), tr("Start engine"), tr("Restart engine"),
+  tr("Hangar engine installed"), tr("hangar.service and the engine are in place"), tr("The engine isn't here: reinstall the hangar package"),
+  tr("Engine running"), tr("Answers on /run/hangar/docker.sock"), tr("The engine is stopped"), tr("The engine is running but not answering"), tr("Start engine"), tr("Restart engine"),
   tr("Your account can use Hangar"), tr("Checked once the engine runs"), tr("Applies after you log out and back in"), tr("Allow access"),
   tr("docker uses Hangar"), tr("docker, Compose and Docker-socket tools reach Hangar"), tr("docker talks to another engine now"), tr("Checked once your account can use Hangar"), tr("Use Hangar"),
   tr("Builds"), tr("docker build runs on Hangar's builder"), tr("Set up Hangar's builder so docker build runs here. Nothing downloads until your first build"), tr("Set up")];
@@ -4369,11 +4369,11 @@ const ONB_LOGO = `<svg class="logo" viewBox="100 100 824 824" aria-hidden="true"
    error as the log has it. Skip, for the ones Hangar works without, lasts until Hangar next opens (#250). */
 const ONB_MAC_SKIP = { commands: "Skipped until Hangar next opens", login: "Skipped until Hangar next opens" };
 const ONB_MAC = [
-  ["context", "docker uses Hangar", { ok: "docker, Compose and Docker-socket tools reach Hangar", no: "Couldn't add the kiri docker context" }, { no: "Try again" }],
-  ["commands", "The kiri and docker commands", { ok: "Ready in any new terminal", no: "Couldn't add them to your shell" }, { no: "Try again" }],
+  ["context", "docker uses Hangar", { ok: "docker, Compose and Docker-socket tools reach Hangar", no: "Couldn't add the hangar docker context" }, { no: "Try again" }],
+  ["commands", "The hangar and docker commands", { ok: "Ready in any new terminal", no: "Couldn't add them to your shell" }, { no: "Try again" }],
   ["login", "Starts at login", { ok: "The engine starts when you log in", no: "The engine runs from the app for now" }, { no: "Try again" }],
 ];
-/* i18n */ void [tr("Skipped until Hangar next opens"), tr("Couldn't add the kiri docker context"), tr("The kiri and docker commands"),
+/* i18n */ void [tr("Skipped until Hangar next opens"), tr("Couldn't add the hangar docker context"), tr("The hangar and docker commands"),
   tr("Ready in any new terminal"), tr("Couldn't add them to your shell"), tr("Starts at login"), tr("The engine starts when you log in"),
   tr("The engine runs from the app for now"), tr("Show log"), tr("Continue anyway"), tr("One step didn't work. Everything else is ready."), tr("Some steps didn't work. Everything else is ready.")];
 const onbIcon = (name) => `<svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH[name]}"/></svg>`;
@@ -4494,11 +4494,11 @@ function welcome() {
           ${pictureBar('localhost<tspan style="fill:var(--faint)">:8080</tspan>', false)}
           <span class="t">localhost</span><span class="d">${tr("By port. Nothing to set up.")}</span></button>
         <button class="choice" data-pick="local" aria-pressed="${pick === "local"}">
-          ${pictureBar('myapp<tspan fill="#E0B420">.kiri.local</tspan>', true)}
-          <span class="t">.kiri.local</span><span class="d">${tr("By name, no ports.")} ${WIN ? tr("Windows asks for an administrator's approval once.") : tr("Needs an administrator password once.")}</span></button>
+          ${pictureBar('myapp<tspan fill="#E0B420">.hangar.local</tspan>', true)}
+          <span class="t">.hangar.local</span><span class="d">${tr("By name, no ports.")} ${WIN ? tr("Windows asks for an administrator's approval once.") : tr("Needs an administrator password once.")}</span></button>
       </div>
       ${pick === "local" && !WIN ? `<div class="admin-note"><span class="ico"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span>
-        <span><b>${tr("macOS will ask for an administrator password next.")}</b> ${tr("To make names like {name} work, Hangar adds one small settings file to your Mac ({path}), and changing system settings always needs an administrator. Hangar uses the password only for that, once. It never sees the password: macOS handles it.", { name: '<span class="mono">myapp.kiri.local</span>', path: '<span class="mono">/etc/resolver/kiri.local</span>' })}</span></div>` : ""}
+        <span><b>${tr("macOS will ask for an administrator password next.")}</b> ${tr("To make names like {name} work, Hangar adds one small settings file to your Mac ({path}), and changing system settings always needs an administrator. Hangar uses the password only for that, once. It never sees the password: macOS handles it.", { name: '<span class="mono">myapp.hangar.local</span>', path: '<span class="mono">/etc/resolver/hangar.local</span>' })}</span></div>` : ""}
       <p>${tr("You can change this later in Settings → Domains.")}</p>
       <div class="row-end"><span></span><button class="btn primary" id="welcome-go">${tr("Continue")}</button></div>
     </div>`;
@@ -4890,7 +4890,7 @@ function buildAsk(engine) {
     <p class="bw-opt"><b>${tr("Keep building with Docker.")}</b> ${tr("Nothing changes: {build} builds where it does now, and the images stay in {engine}.", { build: `<span class="mono">docker build</span>`, engine: e })}</p>
     <p class="bw-opt"><b>${tr("Build with Hangar.")}</b> ${tr("{build} and {compose} run on Hangar, and the images are in Hangar. {engine} won't see them; run them with Hangar.", { build: `<span class="mono">docker build</span>`, compose: `<span class="mono">docker compose build</span>`, engine: e })}</p>
     <p class="bw-later">${tr("You can switch any time in Settings → Builds.")}</p>
-    <div class="row-end"><span></span><span><button class="btn" data-bwpick="kiri">${tr("Build with Hangar")}</button> <button class="btn primary" data-bwpick="docker">${tr("Keep building with Docker")}</button></span></div></div>`;
+    <div class="row-end"><span></span><span><button class="btn" data-bwpick="hangar">${tr("Build with Hangar")}</button> <button class="btn primary" data-bwpick="docker">${tr("Keep building with Docker")}</button></span></div></div>`;
   document.body.append(scrim);
   const pick = (v) => { scrim.remove(); document.removeEventListener("keydown", onKey); ui.bw = { ...(ui.bw || {}), with: v, ask: false }; send("buildwith", { value: v }); if (ui.view === "settings") render(); };
   const onKey = (ev) => { if (ev.key === "Escape") pick("docker"); };
@@ -4913,7 +4913,7 @@ function builderPref() {
     <button class="btn sm" data-buildprune${ui.bwPruning ? " disabled" : ""}>${ui.bwPruning ? tr("Clearing…") : tr("Clear build cache")}</button></div>`;
 }
 
-/* Settings → Builds: cache limit and idle sleep (/kiri/builder). */
+/* Settings → Builds: cache limit and idle sleep (/hangar/builder). */
 function builderSettingsPrefs() {
   const s = ui.bset;
   if (!s || s.error) return "";
@@ -4926,7 +4926,7 @@ function builderSettingsPrefs() {
     <div class="pref"><span class="t">${tr("Stop builder when idle")}</span>
       <span class="d">${tr("Stops BuildKit between builds so it uses no memory while idle; the next build wakes it in under a second.")}</span>
       <div class="seg" role="group" aria-label="${tr("Stop builder when idle")}">${idleOpts.map(([v, l]) => `<button data-bldidle="${v}" aria-pressed="${idleVal === v}">${l}</button>`).join("")}</div></div>
-    ${s.overridden ? `<p class="muted">${tr("KIRI_BUILD_CACHE_GB or KIRI_BUILDER_IDLE_SECS is set for the daemon, and it takes precedence over these.")}</p>` : ""}`;
+    ${s.overridden ? `<p class="muted">${tr("HANGAR_BUILD_CACHE_GB or HANGAR_BUILDER_IDLE_SECS is set for the daemon, and it takes precedence over these.")}</p>` : ""}`;
 }
 
 /* Settings → Builds: Docker's builder or Hangar's for plain `docker build`, at once. */
@@ -4934,21 +4934,21 @@ function buildsPane() {
   const b = ui.bw;
   if (!b) return `<div class="pane"><h3>${tr("Builds")}</h3><p class="muted">${tr("Loading…")}</p></div>`;
   if (b.error) return `<div class="pane"><h3>${tr("Builds")}</h3><p class="muted">${esc(b.error)}</p></div>`;
-  const kiri = b.with === "kiri", e = b.engine ? esc(b.engine) : "";
+  const hangar = b.with === "hangar", e = b.engine ? esc(b.engine) : "";
   const cmd = (c) => `<span class="mono">${c}</span>`;
-  const desc = kiri
+  const desc = hangar
     ? `${tr("{build} and {compose} run on Hangar, and the images are in Hangar, whichever engine docker uses.", { build: cmd("docker build"), compose: cmd("docker compose build") })}${e ? ` ${tr("{engine} doesn't see them.", { engine: e })}` : ""}`
     : e ? tr("{build} builds wherever docker points, so {engine}'s builds stay in {engine}. When docker uses Hangar, builds run on Hangar.", { build: cmd("docker build"), engine: e })
     : tr("{build} builds wherever docker points. When docker uses Hangar, builds run on Hangar.", { build: cmd("docker build") });
-  const note = kiri && !b.ready ? `<p class="muted">${tr("Hangar sets up its builder once its engine is running, and builds go to it from then on.")}</p>`
-    : kiri && !b.taken ? `<p class="muted">${tr("Another builder has been picked for {build} since ({use}). Choose Hangar again to build on Hangar.", { build: cmd("docker build"), use: cmd("docker buildx use") })}</p>` : "";
+  const note = hangar && !b.ready ? `<p class="muted">${tr("Hangar sets up its builder once its engine is running, and builds go to it from then on.")}</p>`
+    : hangar && !b.taken ? `<p class="muted">${tr("Another builder has been picked for {build} since ({use}). Choose Hangar again to build on Hangar.", { build: cmd("docker build"), use: cmd("docker buildx use") })}</p>` : "";
   return `<div class="pane"><h3>${tr("Builds")}</h3>
     <div class="pref"><span class="t">${tr("Build with")}</span><span class="d">${desc}</span>
-      <div class="seg" role="group" aria-label="${tr("Build with")}"><button data-bw="docker" aria-pressed="${!kiri}">Docker</button><button data-bw="kiri" aria-pressed="${kiri}">Hangar</button></div></div>
+      <div class="seg" role="group" aria-label="${tr("Build with")}"><button data-bw="docker" aria-pressed="${!hangar}">Docker</button><button data-bw="hangar" aria-pressed="${hangar}">Hangar</button></div></div>
     ${note}
     ${builderPref()}
     ${builderSettingsPrefs()}
-    <p class="muted">${tr("{cmd} always builds on Hangar. A switch applies at once, in terminals already open too. Switching back to Docker puts docker's build settings back as they were before Hangar changed them.", { cmd: cmd("kiri build") })}</p>
+    <p class="muted">${tr("{cmd} always builds on Hangar. A switch applies at once, in terminals already open too. Switching back to Docker puts docker's build settings back as they were before Hangar changed them.", { cmd: cmd("hangar build") })}</p>
   </div>`;
 }
 
@@ -4960,7 +4960,7 @@ function dockerSockRows() {
   let sockRow = "";
   if (s) {
     let desc = "", pact = "";
-    if (s.owner === "kiri") {
+    if (s.owner === "hangar") {
       desc = tr("{path} leads to {app}. Tools like Testcontainers, IDE plugins and SDKs use it directly.", { path: mono(s.path), app: esc(app) });
       pact = `<span class="pact kstate"><i class="on"></i>${esc(app)}</span>`;
     } else if (s.owner === "other") {
@@ -4973,7 +4973,7 @@ function dockerSockRows() {
         : WIN
           ? tr("{path} is free. {app} serves it whenever it runs and no other Docker engine does.", { path: mono(s.path), app: esc(app) })
           : LINUX
-            ? tr("{path} is free. {service} links it when Hangar starts while no other Docker engine has it.", { path: mono(s.path), service: mono("kiri.service") })
+            ? tr("{path} is free. {service} links it when Hangar starts while no other Docker engine has it.", { path: mono(s.path), service: mono("hangar.service") })
             : tr("{path} is free. {app} leaves it for the installed Hangar.", { path: mono(s.path), app: esc(app) });
       pact = s.take
         ? `<span class="pact"><button class="btn primary" data-takesock${ui.sockTaking ? " disabled" : ""}>${ui.sockTaking ? tr("Linking…") : tr("Use {app}", { app: esc(app) })}</button></span>`
@@ -5009,7 +5009,7 @@ function vmNetRow() {
   const desc = nat
     ? tr("macOS NAT: fastest. Switch to Host relay if Cloudflare WARP or a corporate firewall blocks container HTTPS. Applies on VM restart.")
     : tr("Host relay: connections leave from Hangar on macOS instead of Virtualization.framework NAT. Applies on VM restart.");
-  const envNote = v.env ? ` ${tr("KIRI_SHARED_NAT is set in the environment and takes precedence.")}` : "";
+  const envNote = v.env ? ` ${tr("HANGAR_SHARED_NAT is set in the environment and takes precedence.")}` : "";
   return `<div class="pref"><span class="t">${tr("Outbound VM traffic")}</span>
     <span class="d">${desc}${envNote}</span>
     <div class="pact">${pending ? `<button class="btn" data-restartvm>${tr("Restart VM to apply")}</button>` : ""}<div class="seg" role="group" aria-label="${tr("Outbound VM traffic")}"><button data-vmnat="1" aria-pressed="${nat}"${v.env ? " disabled" : ""}>${tr("macOS NAT")}</button><button data-vmnat="0" aria-pressed="${!nat}"${v.env ? " disabled" : ""}>${tr("Host relay")}</button></div></div></div>`;
@@ -5107,7 +5107,7 @@ function resourcesPane() {
       <div class="range"><input type="range" id="res-swap" min="0" max="${maxSwap}" step="512" value="${swapVal}" aria-label="${tr("Swap")}" style="--fill:${rangeFill(swapVal, 0, maxSwap)}"><span class="num" id="res-swap-v">${swapText(swapVal)}</span></div></div>` : ""}
     ${hasDisk ? `<div class="pref"><span class="t">${tr("Disk image size")}</span><span class="d">${tr("The most the VM disk may grow to. Space is used on {os} only as data is written, and unused space can be reclaimed in {storage}. Applies on restart.", { os: OS, storage: `<button class="linkbtn" data-stgoto>${tr("Settings → Storage")}</button>` })}</span>
       <div class="range"><input type="range" id="res-disk" min="${minDisk}" max="${maxDisk}" step="${diskStep}" value="${diskVal}" aria-label="${tr("Disk image size")}" style="--fill:${rangeFill(diskVal, minDisk, maxDisk)}"><span class="num" id="res-disk-v">${diskGb(diskVal)}</span></div></div>` : ""}
-    ${r.overridden ? `<p class="muted">${hasDisk ? tr("KIRI_CPUS, KIRI_MEMORY_MIB or KIRI_DISK_GB is set for the daemon, and it takes precedence over these.") : tr("KIRI_CPUS or KIRI_MEMORY_MIB is set for the daemon, and it takes precedence over these.")}</p>` : ""}
+    ${r.overridden ? `<p class="muted">${hasDisk ? tr("HANGAR_CPUS, HANGAR_MEMORY_MIB or HANGAR_DISK_GB is set for the daemon, and it takes precedence over these.") : tr("HANGAR_CPUS or HANGAR_MEMORY_MIB is set for the daemon, and it takes precedence over these.")}</p>` : ""}
     <div class="res-foot"><span class="muted">${r.awake ? (hasDisk ? tr("Running now with {cpus}, up to {mem}, and a {disk} disk.", { cpus: cpuText(r.running_cpus), mem: gb(r.running_memory_mib), disk: diskGb(r.running_disk_gb ?? r.disk_gb) }) : tr("Running now with {cpus} and up to {mem}.", { cpus: cpuText(r.running_cpus), mem: gb(r.running_memory_mib) })) : LINUX ? tr("The engine is off; it starts with these next time.") : tr("The VM is asleep; it starts with these next time.")}</span>
       <span style="flex:1"></span>
       ${pending ? `<button class="btn" id="res-restart" data-restartvm>${LINUX ? tr("Restart engine to apply") : tr("Restart VM to apply")}</button>` : ""}
@@ -5291,7 +5291,7 @@ function storagePane() {
         ${s.custom ? `<button class="btn" data-streset${locked ? " disabled" : ""}>${tr("Reset to default")}</button>` : ""}
       </span>
     </div>
-    ${s.env ? `<p class="muted">${tr("{var} sets Hangar's storage location, so it can't be changed here.", { var: `<span class="mono">KIRI_DATA_DIR</span>` })}</p>` : ""}
+    ${s.env ? `<p class="muted">${tr("{var} sets Hangar's storage location, so it can't be changed here.", { var: `<span class="mono">HANGAR_DATA_DIR</span>` })}</p>` : ""}
     ${progressBox}
     ${errBox}
     ${oldRow}
@@ -5391,37 +5391,37 @@ function renderSettings() {
       <div class="seg" role="group" aria-label="${tr("Start Hangar at sign-in")}"><button data-startlogin="0" aria-pressed="${!startAtLogin}">${tr("Off")}</button><button data-startlogin="1" aria-pressed="${startAtLogin}">${tr("On")}</button></div></div>
     <div class="pref"><span class="t">${tr("Stop the engine when Hangar quits")}</span><span class="d">${tr("Quitting Hangar stops running containers and the engine. Opening Hangar starts it again.")}</span>
       <div class="seg" role="group" aria-label="${tr("Stop the engine when Hangar quits")}"><button data-stopquit="0" aria-pressed="${!stopOnQuit}">${tr("Off")}</button><button data-stopquit="1" aria-pressed="${stopOnQuit}">${tr("On")}</button></div></div>
-    ${ui.shellPath && ui.shellPath.supported !== false ? `<div class="pref"><span class="t">${tr("Command-line tools in shell")}</span><span class="d">${tr("Add {bin} to {zshrc} and {zprofile} so {docker}, {kubectl} and {kiri} work in new terminals.", { bin: '<span class="mono">~/.kiri/bin</span>', zshrc: '<span class="mono">.zshrc</span>', zprofile: '<span class="mono">.zprofile</span>', docker: '<span class="mono">docker</span>', kubectl: '<span class="mono">kubectl</span>', kiri: '<span class="mono">kiri</span>' })}</span>
+    ${ui.shellPath && ui.shellPath.supported !== false ? `<div class="pref"><span class="t">${tr("Command-line tools in shell")}</span><span class="d">${tr("Add {bin} to {zshrc} and {zprofile} so {docker}, {kubectl} and {hangar} work in new terminals.", { bin: '<span class="mono">~/.kiri/bin</span>', zshrc: '<span class="mono">.zshrc</span>', zprofile: '<span class="mono">.zprofile</span>', docker: '<span class="mono">docker</span>', kubectl: '<span class="mono">kubectl</span>', hangar: '<span class="mono">hangar</span>' })}</span>
       <div class="seg" role="group" aria-label="${tr("Command-line tools in shell")}"><button data-shellpath="0" aria-pressed="${!ui.shellPath.enabled}"${ui.shellPathBusy ? " disabled" : ""}>${tr("Off")}</button><button data-shellpath="1" aria-pressed="${!!ui.shellPath.enabled}"${ui.shellPathBusy ? " disabled" : ""}>${tr("On")}</button></div></div>` : ""}
   </div>`;
   };
   const domainsPane = () => {
     const portsPref = routerPortsPref();
-    // On Linux: kiri.localhost only, for now; nothing to switch.
+    // On Linux: hangar.localhost only, for now; nothing to switch.
     return LINUX ? `<div class="pane"><h3>${tr("Domains")}</h3>
-    <div class="pref"><span class="t">${tr("Local names")}</span><span class="d">${tr("Running containers answer at <span class=mono>&lt;name&gt;.kiri.localhost</span>, which needs no setup.")}</span></div>
+    <div class="pref"><span class="t">${tr("Local names")}</span><span class="d">${tr("Running containers answer at <span class=mono>&lt;name&gt;.hangar.localhost</span>, which needs no setup.")}</span></div>
     ${portsPref}
-    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.kiri.localhost</span>` })} ${tr("{local} names and HTTPS aren't on Linux yet.", { local: `<span class="mono">.kiri.local</span>` })}</p>
+    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.hangar.localhost</span>` })} ${tr("{local} names and HTTPS aren't on Linux yet.", { local: `<span class="mono">.hangar.local</span>` })}</p>
   </div>`
   // On Windows: a DNS rule instead of /etc/resolver, and no HTTPS.
   : WIN ? `<div class="pane"><h3>${tr("Domains")}</h3>
     <div class="pref"><span class="t">${tr("Local names")}</span><span class="d">${ui.domainsOn
-      ? tr("On: running containers answer at <span class=mono>&lt;name&gt;.kiri.local</span>.")
-      : tr("Off: containers answer at <span class=mono>&lt;name&gt;.kiri.localhost</span>, which needs no setup.")}</span>
-      <div class="seg" role="group" aria-label="${tr("Local names")}"><button data-domains="0" aria-pressed="${!ui.domainsOn}">kiri.localhost</button><button data-domains="1" aria-pressed="${!!ui.domainsOn}">kiri.local</button></div></div>
+      ? tr("On: running containers answer at <span class=mono>&lt;name&gt;.hangar.local</span>.")
+      : tr("Off: containers answer at <span class=mono>&lt;name&gt;.hangar.localhost</span>, which needs no setup.")}</span>
+      <div class="seg" role="group" aria-label="${tr("Local names")}"><button data-domains="0" aria-pressed="${!ui.domainsOn}">hangar.localhost</button><button data-domains="1" aria-pressed="${!!ui.domainsOn}">hangar.local</button></div></div>
     ${portsPref}
-    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.${ui.suffix}</span>` })} ${tr("Changing this asks Windows for an administrator's approval, since it adds or removes a DNS rule for {local}.", { local: `<span class="mono">.kiri.local</span>` })}</p>
+    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.${ui.suffix}</span>` })} ${tr("Changing this asks Windows for an administrator's approval, since it adds or removes a DNS rule for {local}.", { local: `<span class="mono">.hangar.local</span>` })}</p>
   </div>` : `<div class="pane"><h3>${tr("Domains")}</h3>
     <div class="pref"><span class="t">${tr("Local names")}</span><span class="d">${ui.domainsOn
-      ? tr("On: running containers answer at <span class=mono>&lt;name&gt;.kiri.local</span>.")
-      : tr("Off: containers answer at <span class=mono>&lt;name&gt;.kiri.localhost</span>, which needs no setup.")}</span>
-      <div class="seg" role="group" aria-label="${tr("Local names")}"><button data-domains="0" aria-pressed="${!ui.domainsOn}">kiri.localhost</button><button data-domains="1" aria-pressed="${!!ui.domainsOn}">kiri.local</button></div></div>
+      ? tr("On: running containers answer at <span class=mono>&lt;name&gt;.hangar.local</span>.")
+      : tr("Off: containers answer at <span class=mono>&lt;name&gt;.hangar.localhost</span>, which needs no setup.")}</span>
+      <div class="seg" role="group" aria-label="${tr("Local names")}"><button data-domains="0" aria-pressed="${!ui.domainsOn}">hangar.localhost</button><button data-domains="1" aria-pressed="${!!ui.domainsOn}">hangar.local</button></div></div>
     <div class="pref"><span class="t">HTTPS</span><span class="d">${ui.https
-      ? tr("On: containers open at <span class=mono>https://</span> with Hangar's own certificate, which only vouches for <span class=mono>.kiri.local</span> and <span class=mono>.kiri.localhost</span> names.")
+      ? tr("On: containers open at <span class=mono>https://</span> with Hangar's own certificate, which only vouches for <span class=mono>.hangar.local</span> and <span class=mono>.hangar.localhost</span> names.")
       : tr("Trust Hangar's certificate so {url} works. macOS asks for your password. The certificate can only vouch for Hangar's own names.", { url: `<span class=mono>https://myapp.${ui.suffix}</span>` })}</span>
       <div class="seg" role="group" aria-label="HTTPS"><button data-https="0" aria-pressed="${!ui.https}">${tr("Off")}</button><button data-https="1" aria-pressed="${!!ui.https}">${tr("On")}</button></div></div>
     ${portsPref}
-    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.${ui.suffix}</span>` })} ${tr("Changing this needs admin rights (an administrator password), since it adds or removes {path}.", { path: `<span class="mono">/etc/resolver/kiri.local</span>` })}</p>
+    <p class="muted">${tr("Compose services answer at {addr}.", { addr: `<span class="mono">&lt;service&gt;.&lt;project&gt;.${ui.suffix}</span>` })} ${tr("Changing this needs admin rights (an administrator password), since it adds or removes {path}.", { path: `<span class="mono">/etc/resolver/hangar.local</span>` })}</p>
   </div>`;
   };
   const aboutPane = () => {
@@ -5442,7 +5442,7 @@ function renderSettings() {
       <dt>${tr("Community")}</dt><dd><a data-open-site="https://discord.gg/K5A8wuqcC"><svg class="soc-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.11 13.11 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/></svg>Discord</a> <span class="muted">·</span> <a data-open-site="https://x.com/runkiri"><svg class="soc-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@runkiri</a></dd>
     </dl>
     ${canUninstall ? `<div class="pref"><span class="t">${tr("Uninstall Hangar")}</span>
-      <span class="d">${tr("Stops the engine, removes Hangar's background service, CLI links and shell profile entries, and restores your previous Docker context ({cmd}).", { cmd: '<span class="mono">kiri setup --uninstall</span>' })}</span>
+      <span class="d">${tr("Stops the engine, removes Hangar's background service, CLI links and shell profile entries, and restores your previous Docker context ({cmd}).", { cmd: '<span class="mono">hangar setup --uninstall</span>' })}</span>
       <span class="pact"><button class="btn danger" data-uninstall>${tr("Uninstall Hangar…")}</button></span></div>` : ""}</div>`;
   };
   const body = prefs.tab === "diagnostics" ? diagPane() : prefs.tab === "about" ? aboutPane() : prefs.tab === "domains" ? domainsPane() : prefs.tab === "resources" ? `<div class="panes">${enginePane()}${resourcesPane()}${wslPane()}</div>` : prefs.tab === "storage" ? storagePane() : prefs.tab === "network" ? networkPane() : prefs.tab === "builds" ? buildsPane() : prefs.tab === "registries" ? `<div class="panes">${loginsOn() ? registriesPane() : ""}${regListPane("insecure")}${regListPane("mirrors")}</div>` : prefs.tab === "kubernetes" ? kubernetesPane() : prefs.tab === "import" ? importPane() : appearancePane();
@@ -5537,7 +5537,7 @@ function show(view) {
 }
 
 const empty = {
-  containers: { title: "No containers yet", body: "Containers you start with <code>docker run</code> or Compose show up here, with the <code>{context}</code> context.", vars: { context: "kiri" }, art: "cube" },
+  containers: { title: "No containers yet", body: "Containers you start with <code>docker run</code> or Compose show up here, with the <code>{context}</code> context.", vars: { context: "hangar" }, art: "cube" },
   images: { title: "No images yet", body: "Images you pull or build show up here: <code>docker pull alpine</code>, or search above.", art: "stack" },
   volumes: { title: "No volumes yet", body: "Named volumes from <code>docker volume create</code> or <code>-v name:/path</code> show up here.", art: "database" },
   networks: { title: "No networks yet", body: "Networks you create with <code>docker network create</code> show up here.", art: "network" },
@@ -6928,7 +6928,7 @@ function openMenu(button, id, project) {
   if (c.State === "paused") items.push([tr("Resume"), `data-c="unpause" data-id="${id}"`]);
   // A row drawn without Remove (Compose) has none here either; one of a project's can show its service in the file.
   if (button.dataset.mfile != null) items.push([tr("Show in compose file"), `data-mfile="${esc(button.dataset.mfile)}" data-svc="${esc(button.dataset.svc || "")}"`]);
-  // kiri-k8s goes with Kubernetes, in Settings, not from here.
+  // hangar-k8s goes with Kubernetes, in Settings, not from here.
   if (!isKiriK8s(c) && button.dataset.noremove == null) items.push([tr("Remove"), `data-c="remove" data-id="${id}"`, "danger"]);
   showMenu(button, items);
 }
@@ -7280,9 +7280,9 @@ function containerAction(action, id) {
   }
   const c = ui.containers.find((x) => x.Id === id), name = c ? cname(c) : short(id);
   const act = () => { if (action !== "start") ctrActing(action, id); send("container", { action, id }); };
-  // kiri-k8s is Hangar's Kubernetes: stopping or removing it turns Kubernetes off.
-  if (isKiriK8s(c) && action === "stop") return confirmRemove(tr("Stop Kubernetes?"), tr("{k8s} is Hangar's Kubernetes cluster. Stopping it turns Kubernetes off, and its pods stop until it starts again.", { k8s: "<span class=\"mono\">kiri-k8s</span>" }), tr("Stop"), act);
-  if (isKiriK8s(c) && action === "remove") return confirmRemove(tr("Remove Kubernetes' container?"), tr("{k8s} is Hangar's Kubernetes cluster. Removing it turns Kubernetes off. The cluster's data stays in the {k8s} volume; Delete cluster in Settings → Kubernetes removes everything.", { k8s: "<span class=\"mono\">kiri-k8s</span>" }), tr("Remove"), act);
+  // hangar-k8s is Hangar's Kubernetes: stopping or removing it turns Kubernetes off.
+  if (isKiriK8s(c) && action === "stop") return confirmRemove(tr("Stop Kubernetes?"), tr("{k8s} is Hangar's Kubernetes cluster. Stopping it turns Kubernetes off, and its pods stop until it starts again.", { k8s: "<span class=\"mono\">hangar-k8s</span>" }), tr("Stop"), act);
+  if (isKiriK8s(c) && action === "remove") return confirmRemove(tr("Remove Kubernetes' container?"), tr("{k8s} is Hangar's Kubernetes cluster. Removing it turns Kubernetes off. The cluster's data stays in the {k8s} volume; Delete cluster in Settings → Kubernetes removes everything.", { k8s: "<span class=\"mono\">hangar-k8s</span>" }), tr("Remove"), act);
   if (action !== "remove") return act();
   const up = c && (c.State === "running" || c.State === "paused");
   confirmRemove(tr("Remove {name}?", { name: esc(name) }), up ? tr("It's stopped and deleted, with its files and unnamed volumes. Named volumes stay.") : tr("It's deleted, with its files and unnamed volumes. Named volumes stay."), tr("Remove"), act);
@@ -7429,7 +7429,7 @@ function renderVolumes() {
    Windows prompt per device, the first time); on Linux containers already see
    every device, so each row says where to find it. */
 ui.usb = { items: null, busy: new Map(), note: "", can: "", error: "", missing: false, timer: 0, open: "", opening: "", tab: "run" };
-const usbState = (s) => ({ kiri: [tr("In Hangar"), "running"], waiting: [tr("Waiting to come back"), "paused"], host: [WIN ? tr("On this PC") : tr("On this Mac"), ""], shared: [tr("Containers see it"), "running"] })[s];
+const usbState = (s) => ({ hangar: [tr("In Hangar"), "running"], waiting: [tr("Waiting to come back"), "paused"], host: [WIN ? tr("On this PC") : tr("On this Mac"), ""], shared: [tr("Containers see it"), "running"] })[s];
 /* Each device's icon: its kind as the engine read it from the device's
    interfaces, or, where it can't (Windows), from its name and vendor. A
    kind once known stays with the device: one in Hangar hides its interfaces. */
@@ -7458,7 +7458,7 @@ function usbPoll() {
 }
 function usbList(e) {
   Object.assign(ui.usb, { items: e.devices || [], note: e.note || "", can: e.can || "", error: e.error || "", missing: !!e.missing });
-  const n = ui.usb.items.filter((d) => d.state === "kiri").length;
+  const n = ui.usb.items.filter((d) => d.state === "hangar").length;
   setText($("n-usb"), n ? String(n) : "");
   if (ui.view === "usb") render();
 }
@@ -7477,7 +7477,7 @@ function usbAct(act, key) {
   render();
 }
 function usbSubtitle() {
-  const xs = ui.usb.items || [], n = xs.filter((d) => d.state === "kiri").length;
+  const xs = ui.usb.items || [], n = xs.filter((d) => d.state === "hangar").length;
   return xs.length ? `${n ? `${tr("{n} in Hangar", { n })} · ` : ""}${trn(xs.length, "{n} device", "{n} devices")}` : "";
 }
 function renderUsb() {
@@ -7503,7 +7503,7 @@ function renderUsbBody() {
     if (busy) return `<button class="btn sm usb-busy" disabled aria-busy="true"><span class="spin" aria-hidden="true"></span>${busy}</button>`;
     if (u.can !== "attach") return d.path ? copyBtn(`--device ${d.path}`, "docker flag") : "";
     if (d.state === "waiting") return `<button class="btn sm" data-usbgo="detach" data-key="${esc(d.key)}" title="${tr("Hangar attaches it again when it's back. Stop waiting to leave it on this computer.")}">${tr("Stop waiting")}</button>`;
-    return d.state === "kiri" ? `<button class="btn sm" data-usbgo="detach" data-key="${esc(d.key)}" title="${tr("Give it back to this computer")}"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH.eject}"/></svg>${tr("Detach")}</button>`
+    return d.state === "hangar" ? `<button class="btn sm" data-usbgo="detach" data-key="${esc(d.key)}" title="${tr("Give it back to this computer")}"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH.eject}"/></svg>${tr("Detach")}</button>`
       : `<button class="btn sm primary" data-usbgo="attach" data-key="${esc(d.key)}" title="${tr("Hand it to Hangar's containers")}"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH.plug}"/></svg>${tr("Attach")}</button>`;
   };
   table([[tr("Device")], ["ID"], [tr("Speed")], [tr("State")], [tr("Attached")]], items.map((d) => {
@@ -7514,7 +7514,7 @@ function renderUsbBody() {
     <td class="mono muted">${esc(d.id || "—")}</td>
     <td class="muted">${esc(d.speed ? d.speed[0].toUpperCase() + d.speed.slice(1) : "—")}</td>
     <td><span class="pill ${cls}">${word}</span></td>
-    <td class="muted">${d.state === "kiri" && d.since ? ago(d.since) : "—"}</td>
+    <td class="muted">${d.state === "hangar" && d.since ? ago(d.since) : "—"}</td>
     <td class="actions"><div class="acts-row">${act(d)}</div></td></tr>${open ? usbMore(d) : ""}`;
   }), "usb");
   if (u.note) c.insertAdjacentHTML("beforeend", `<p class="usb-note muted">${esc(u.note)}</p>`);
@@ -7526,7 +7526,7 @@ const USB_SPEED = { low: "USB 1.0 · 1.5 Mbps", full: "USB 1.1 · 12 Mbps", high
 function usbMore(d) {
   const kind = usbKind(d);
   const type = { mouse: tr("Mouse"), keyboard: tr("Keyboard"), network: tr("Network"), serial: tr("Serial"), radio: tr("Radio"), storage: tr("Storage"), audio: tr("Audio"), camera: tr("Camera") }[kind] || tr("USB device");
-  const warn = d.state === "kiri" && (kind === "mouse" || kind === "keyboard") ? tr("This computer can't use it while it's in Hangar: detach it to get it back.")
+  const warn = d.state === "hangar" && (kind === "mouse" || kind === "keyboard") ? tr("This computer can't use it while it's in Hangar: detach it to get it back.")
     : kind === "audio" || kind === "camera" ? tr("Hangar can't pass sound or video through yet: containers won't get anything from it.") : "";
   const mono = (v) => `<span class="mono">${esc(v)}</span>`;
   const facts = [
@@ -7536,7 +7536,7 @@ function usbMore(d) {
     [tr("Serial number"), d.serial && mono(d.serial)],
     [tr("Speed"), USB_SPEED[d.speed] && mono(USB_SPEED[d.speed])],
     [tr("Location"), d.bus && d.dev ? tr("Bus {bus} · Device {dev}", { bus: d.bus, dev: d.dev }) : d.busid ? mono(d.busid) : ""],
-    [tr("Attached"), d.state === "kiri" && d.since ? ago(d.since) : ""],
+    [tr("Attached"), d.state === "hangar" && d.since ? ago(d.since) : ""],
   ].filter(([, v]) => v);
   return `<tr class="usb-more" data-more="${esc(d.key)}"><td data-fill><div class="usb-more-in">
     ${warn ? `<p class="usb-warn"><svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${PH.warning}"/></svg><span>${warn}</span></p>` : ""}
@@ -7969,7 +7969,7 @@ function renderStatus() {
   const sb = $("statusbar");
   if (!sb) return;
   const running = ui.containers.filter((c) => c.State === "running");
-  const k8s = ui.containers.find((c) => c.Names?.[0] === "/kiri-k8s" && c.State === "running");
+  const k8s = ui.containers.find((c) => c.Names?.[0] === "/hangar-k8s" && c.State === "running");
   const k8sVersion = k8s ? (k8s.Image.split(":")[1] || "").replace(/-k3s\d+$/, "") : "";
   const { shown: vshown } = engineShown();
   const vmText = { running: tr("{vm} running", { vm: tr(VM) }), stopped: tr("{vm} off", { vm: tr(VM) }), booting: tr("Starting…"), stopping: tr("Stopping…"), restarting: tr("Restarting…") }[vshown] || vshown;
@@ -8025,7 +8025,7 @@ function updateChip() {
 
 /* About's update row: this version and what the last check found
    ("updatestate"), or the card's download as it goes (ui.upd). Linux's
-   kiri is a .deb or .rpm installed by hand (there's no apt or dnf repository
+   hangar is a .deb or .rpm installed by hand (there's no apt or dnf repository
    yet), so it links to the releases page; test builds and Hangar Dev don't
    update themselves, so those say so instead of offering a download. */
 function aboutUpdate(version) {
@@ -8523,15 +8523,15 @@ function runWatchCheck() {
 }
 
 /* Kubernetes in a container (k3s, kind's node, minikube's): Hangar runs its own
-   cluster, kiri-k8s, with the access k3s needs, so Run doesn't start another
+   cluster, hangar-k8s, with the access k3s needs, so Run doesn't start another
    copy that would stop at once; it points to the one Hangar runs. */
 const K8S_IMAGES = /^(?:docker\.io\/)?(?:rancher\/k3s|k3s|kindest\/node|rancher\/k3d-[\w-]+|kicbase\/stable|gcr\.io\/k8s-minikube\/kicbase)$/;
 const isK8sImage = (image) => K8S_IMAGES.test(repoOf(image));
-const isKiriK8s = (c) => c?.Names?.[0] === "/kiri-k8s";
+const isKiriK8s = (c) => c?.Names?.[0] === "/hangar-k8s";
 function k8sRunNote(image) {
   const on = ui.containers.some((c) => isKiriK8s(c) && c.State === "running");
   confirmRemove(tr("This is Kubernetes. Hangar runs it for you"), `${tr("{image} is a whole Kubernetes cluster in a container.", { image: esc(image) })} ${on
-    ? tr("Hangar's own, {name}, is on, so another copy isn't needed.", { name: `<span class="mono">kiri-k8s</span>` })
+    ? tr("Hangar's own, {name}, is on, so another copy isn't needed.", { name: `<span class="mono">hangar-k8s</span>` })
     : tr("Turn on Hangar's in Settings → Kubernetes instead of starting a copy.")}`, on ? tr("Open Pods") : tr("Turn on Kubernetes"),
     () => { if (on) show("pods"); else { prefs.tab = "kubernetes"; show("settings"); } }, "primary");
 }
@@ -8630,7 +8630,7 @@ function needsFor(image) {
   const p = ui.probed.get(image);
   if (p?.n) return p.n;
   let learned = null;
-  try { learned = JSON.parse(localStorage.getItem("kiri.needs") || "{}")[repo]; } catch {}
+  try { learned = JSON.parse(localStorage.getItem("hangar.needs") || "{}")[repo]; } catch {}
   return learned ? { pw: learned, learned: true, why: tr("Its last container stopped because {name} wasn't set.", { name: learned }) } : null;
 }
 // A container that stopped for a variable: its image asks for it next time,
@@ -8638,7 +8638,7 @@ function needsFor(image) {
 function needLearn(image, name) {
   const repo = repoOf(image), parts = repo.split("/");
   if (!repo || NEEDS[parts.slice(-2).join("/")] || NEEDS[parts.at(-1)]) return;
-  try { const m = JSON.parse(localStorage.getItem("kiri.needs") || "{}"); m[repo] = name; localStorage.setItem("kiri.needs", JSON.stringify(m)); } catch {}
+  try { const m = JSON.parse(localStorage.getItem("hangar.needs") || "{}"); m[repo] = name; localStorage.setItem("hangar.needs", JSON.stringify(m)); } catch {}
 }
 /* Any other image: Hangar reads its start script first (`needs`), for the
    variables it exits without. Once per image build; Run's spinner shows meanwhile. */
@@ -9093,7 +9093,7 @@ function pulledToast(e) {
    Settings → Diagnostics shows them; the card after a crash offers that
    crash's report; an error toast's Details shows its action's log lines. */
 const DG_PART = { ui: "Window", daemon: "Engine", cli: "CLI" };
-const DG_WHO = { ui: "The window", daemon: "The engine", cli: "A kiri command" };
+const DG_WHO = { ui: "The window", daemon: "The engine", cli: "A hangar command" };
 /* i18n */ void [tr("Window"), tr("Engine"), tr("CLI"), tr("The window"), tr("The engine"), tr("A Hangar command")];
 const dg = { part: "", level: "", find: "", op: "", follow: true, lines: null, shown: "", crashes: null, open: new Set(), sending: new Set(), sent: "", copyOp: "" };
 const dgIcon = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="${PH[name]}"/></svg>`;
@@ -9379,18 +9379,18 @@ function diagEvent(e) {
 }
 
 /* --- Linux machines ------------------------------------------------------------------
-   A machine is a container with the dev.kiri.machine label: its actions are the
+   A machine is a container with the dev.hangar.machine label: its actions are the
    container's, and Open is its own page (its terminal is there). A new machine is made
    from the form, by the host (machine::create_from_form), and said in a notice. */
 const MACH_DISTROS = [["ubuntu", "Ubuntu"], ["debian", "Debian"], ["alpine", "Alpine"], ["arch", "Arch"], ["fedora", "Fedora"], ["rocky", "Rocky Linux"], ["opensuse", "openSUSE"]];
-const machinesOf = () => ui.containers.filter((c) => c.Labels?.["dev.kiri.machine"]);
+const machinesOf = () => ui.containers.filter((c) => c.Labels?.["dev.hangar.machine"]);
 function renderMachines() {
   const list = machinesOf();
   const bar = `<div class="kres-bar"><span class="muted num">${list.length}</span><span class="spacer"></span>
       <button class="btn sm primary" id="mach-new">${esc(tr("New machine"))}</button></div>`;
   if (!list.length) { morph($("content"), `${bar}${emptyPage("circuitry", tr("No Linux machines yet"))}`); return; }
   const rows = list.map((c) => {
-    const name = c.Labels["dev.kiri.machine"], up = c.State === "running";
+    const name = c.Labels["dev.hangar.machine"], up = c.State === "running";
     const nets = Object.keys(c.NetworkSettings?.Networks || {}).join(", ") || "—";
     const act = (what, icon, label, extra = "") => ibtn(icon, esc(label), `data-mact="${esc(what)}" data-mid="${esc(c.Id)}" data-mname="${esc(name)}" ${extra}`);
     return `<tr class="row"><td class="clip"><span class="link">${esc(name)}</span></td>
@@ -9454,7 +9454,7 @@ document.addEventListener("submit", (ev) => {
 });
 
 /* --- Virtual networks, simulated devices and the topology -----------------------------
-   The lab's lists come from the host (kiri network's functions): a lab event carries
+   The lab's lists come from the host (hangar network's functions): a lab event carries
    the networks and devices after each action, and the page redraws from them. */
 const lab = { networks: null, devices: null, error: "", open: null };
 const LAB_KINDS = [["nat", "NAT"], ["bridge", "Bridge"], ["host-only", "Host-only"], ["vlan", "VLAN"], ["vxlan", "VXLAN"]];
@@ -9562,8 +9562,8 @@ function renderTopology() {
   const nets = lab.networks || [], devs = lab.devices || [];
   const names = new Set(nets.map((n) => n.name));
   const devNames = new Set(devs.map((d) => d.name));
-  const others = ui.containers.filter((c) => !devNames.has(c.Names?.[0]?.replace(/^\//, "")) && !c.Labels?.["dev.kiri.lab-device"] && Object.keys(c.NetworkSettings?.Networks || {}).some((n) => names.has(n)));
-  const left = others.map((c) => ({ id: c.Id, name: (c.Names?.[0] || c.Id).replace(/^\//, ""), up: c.State === "running", nets: Object.keys(c.NetworkSettings?.Networks || {}).filter((n) => names.has(n)), kind: c.Labels?.["dev.kiri.machine"] ? "machine" : "container" }));
+  const others = ui.containers.filter((c) => !devNames.has(c.Names?.[0]?.replace(/^\//, "")) && !c.Labels?.["dev.hangar.lab-device"] && Object.keys(c.NetworkSettings?.Networks || {}).some((n) => names.has(n)));
+  const left = others.map((c) => ({ id: c.Id, name: (c.Names?.[0] || c.Id).replace(/^\//, ""), up: c.State === "running", nets: Object.keys(c.NetworkSettings?.Networks || {}).filter((n) => names.has(n)), kind: c.Labels?.["dev.hangar.machine"] ? "machine" : "container" }));
   const right = devs.map((d) => ({ id: d.container, name: d.name, up: d.state === "running", nets: d.networks || [], kind: "device" }));
   const W = 800, H = Math.max(360, 70 + Math.max(nets.length, left.length, right.length) * 64), x = { l: 150, n: 400, r: 650 };
   const at = (i, n) => (n <= 1 ? H / 2 : 50 + (i * (H - 100)) / (n - 1));
@@ -9614,18 +9614,18 @@ function renderOverview() {
   const bar = (n, total, cls) => `<div class="ov-bar ${cls}"><i style="width:${total ? Math.round((100 * n) / total) : 0}%"></i></div>`;
   const projects = [...new Set(ctrs.map((c) => c.Labels?.["com.docker.compose.project"]).filter(Boolean))];
   const projRunning = projects.filter((p) => ctrs.some((c) => c.State === "running" && c.Labels?.["com.docker.compose.project"] === p)).length;
-  const devs = (lab.devices || []).length, usbIn = (ui.usb.items || []).filter((d) => d.state === "kiri").length;
+  const devs = (lab.devices || []).length, usbIn = (ui.usb.items || []).filter((d) => d.state === "hangar").length;
   const listed = (k) => kres.lists[k]?.items?.length || 0;
   const cron = listed("cronjobs"), workloads = ["deployments", "statefulsets", "daemonsets", "jobs", "cronjobs"].reduce((a, k) => a + listed(k), 0);
   const cards = [
-    ovCard(tr("Engine"), tr(OV_ENGINE[ui.vm] || ui.vm || "Stopped"), `${esc(ui.status?.context || "kiri")} · ${esc(ui.status?.version || "")}`, "activity",
+    ovCard(tr("Engine"), tr(OV_ENGINE[ui.vm] || ui.vm || "Stopped"), `${esc(ui.status?.context || "hangar")} · ${esc(ui.status?.version || "")}`, "activity",
       `<div class="ov-row"><span>${esc(tr("CPUs"))}</span><b class="num">${f ? f.cpus : "—"}</b></div>`),
     ovCard(tr("Containers"), `${running}<span class="ov-of"> / ${ctrs.length}</span>`, esc(tr("running")), "containers", bar(running, ctrs.length, "ok")),
     ovCard(tr("Images"), `${ui.images.length}`, `${esc(size ? size_(size) : "—")}`, "images"),
     ovCard(tr("Volumes"), `${ui.volumes.length}`, esc(tr("named volumes")), "volumes"),
     ovCard(tr("Networks"), `${nets.length}`, esc(tr("virtual networks")), "vnets"),
     ovCard(tr("Linux Machines"), `${mach.length}`, `${machUp} ${esc(tr("running"))}`, "machines"),
-    ovCard(tr("Kubernetes"), tr(k8s.state === "running" ? "On" : "Off"), k8s.state === "running" ? `${esc(k8s.context || "kiri")} · :${k8s.port || ""}` : esc(tr("Kubernetes isn't running")), "cluster"),
+    ovCard(tr("Kubernetes"), tr(k8s.state === "running" ? "On" : "Off"), k8s.state === "running" ? `${esc(k8s.context || "hangar")} · :${k8s.port || ""}` : esc(tr("Kubernetes isn't running")), "cluster"),
     ovCard(tr("Compose"), `${projRunning}<span class="ov-of"> / ${projects.length}</span>`, esc(tr("running")), "compose"),
     ovCard(tr("Simulated devices"), `${devs}`, `${(lab.networks || []).length} ${esc(tr("virtual networks"))}`, "devices"),
     ovCard(tr("USB"), `${usbIn}`, esc(tr("in Hangar")), "usb"),
@@ -9653,7 +9653,7 @@ const size_ = (n) => size(n);
 function renderVnetDetail(name) {
   const net = lab.networks.find((n) => n.name === name);
   const onNet = ui.containers.filter((c) => c.NetworkSettings?.Networks?.[name]);
-  const others = ui.containers.filter((c) => !c.NetworkSettings?.Networks?.[name] && !c.Labels?.["dev.kiri.lab-device"] && !isKiriK8s(c));
+  const others = ui.containers.filter((c) => !c.NetworkSettings?.Networks?.[name] && !c.Labels?.["dev.hangar.lab-device"] && !isKiriK8s(c));
   const devs = (lab.devices || []).filter((d) => (d.networks || []).includes(name));
   const devOthers = (lab.devices || []).filter((d) => !(d.networks || []).includes(name));
   const kind = LAB_KINDS.find(([k]) => k === net.kind)?.[1] || net.kind;
@@ -9784,7 +9784,7 @@ $("content").addEventListener("click", (ev) => {
   if (t("[data-wsdel]")) return confirmRemove(tr("Delete {name}?", { name: esc(ws.name) }), tr("Its contents are deleted for good."), tr("Delete"), () => send("workspace", { action: "delete", value: { name: ws.name } }));
 });
 
-window.kiri = {
+window.hangar = {
   on(e) {
     switch (e.type) {
       case "state": setVm(e.state, e.error); break;
@@ -9901,7 +9901,7 @@ window.kiri = {
         ui.status = e;
         document.body.classList.toggle("dev", !!e.dev);
         document.body.classList.toggle("share", !!(e.share ?? e.dev));
-        // The context docker uses for this Hangar: kiri, or a Hangar Dev's own.
+        // The context docker uses for this Hangar: hangar, or a Hangar Dev's own.
         if (e.ours) empty.containers.vars.context = esc(e.ours);
         render(); if (!ui.imp.sources) send("importsources"); break;
       case "update": {
@@ -9927,7 +9927,7 @@ window.kiri = {
       case "share": case "shares": case "shareaccount": case "sharelogin": case "shareusage": case "sharetunnels": case "sharetraffic": shEvent(e); break;
       case "builds": {
         const b = ui.bl;
-        // Two builders can share one BuildKit (kiri and kiri-build): its builds come once per builder, and are one build.
+        // Two builders can share one BuildKit (hangar and kiri-build): its builds come once per builder, and are one build.
         const seen = new Set();
         b.items = (e.builds || b.items || []).filter((x) => !seen.has(x.id) && seen.add(x.id)); b.error = e.error || "";
         const sel = b.sel && b.items.find((x) => x.id === b.sel.id);
@@ -10190,7 +10190,7 @@ $("content").addEventListener("click", (ev) => {
   else if (t("[data-uninstall]")) {
     confirmRemove(tr("Uninstall Hangar?"), tr("Stops the engine, removes Hangar's background service, CLI links and shell profile entries, and restores your previous Docker context. Your images and volumes stay in Hangar's data folder until you delete it."), tr("Uninstall Hangar"), () => send("uninstall"));
   }
-  else if ((el = t("[data-bw]"))) { const v = el.dataset.bw; if (ui.bw && !ui.bw.error && (v !== ui.bw.with || (v === "kiri" && !ui.bw.taken))) { ui.bw = { ...ui.bw, with: v }; send("buildwith", { value: v }); render(); } }
+  else if ((el = t("[data-bw]"))) { const v = el.dataset.bw; if (ui.bw && !ui.bw.error && (v !== ui.bw.with || (v === "hangar" && !ui.bw.taken))) { ui.bw = { ...ui.bw, with: v }; send("buildwith", { value: v }); render(); } }
   else if ((el = t("[data-domains]"))) { if (!!+el.dataset.domains !== !!ui.domainsOn) send("domains", { value: !!+el.dataset.domains }); }
   else if ((el = t("[data-open-site]"))) send("open", { name: el.dataset.openSite });
   else if ((el = t("[data-updcheck]"))) { ui.updState = { ...(ui.updState || {}), checking: true }; send("updatecheck"); render(); }
@@ -10327,7 +10327,7 @@ document.addEventListener("dblclick", (ev) => {
 });
 
 /* --- Kubernetes: Pods and Services ---------------------------------------------------
-   The kiri-k8s cluster, as ui/k8s.rs reads it with kubectl inside the node
+   The hangar-k8s cluster, as ui/k8s.rs reads it with kubectl inside the node
    container. Read every 3 s while Pods or Services shows; otherwise only for
    the sidebar's counts, every 30 s, and only while the node runs (the VM is
    awake for it then anyway). Nothing here starts the cluster but Start. */
@@ -10339,12 +10339,12 @@ empty.services = { title: "No services", body: "Services you create with <code>k
 /* i18n */ void [tr("No pods"), tr("Pods you create with <code>kubectl</code> show up here, grouped by namespace."), tr("No services"), tr("Services you create with <code>kubectl expose</code> show up here. LoadBalancer services answer on <code>localhost</code>.")];
 // The system's own pods start folded away.
 ui.collapsed.add("ns:kube-system");
-const k8sContext = () => k8s.context || (ui.status?.dev ? "kiri-dev" : "kiri");
+const k8sContext = () => k8s.context || (ui.status?.dev ? "hangar-dev" : "hangar");
 /* The Mac address of the API server, from the node's real port binding. */
 const k8sApi = () => (k8s.port ? `127.0.0.1:${k8s.port}` : "");
 const k8sMoved = () => (k8s.port && k8s.port !== k8s.wantPort ? tr(" ({port} was in use)", { port: k8s.wantPort }) : "");
 const k8sCopy = (text) => send("k8s", { action: "copy", value: { text } });
-const k8sNode = () => ui.containers.find((c) => c.Names?.[0] === "/kiri-k8s");
+const k8sNode = () => ui.containers.find((c) => c.Names?.[0] === "/hangar-k8s");
 /* The cluster is looked at: Pods, Services, or Settings → Kubernetes. */
 const k8sShown = () => K8S_VIEWS.has(ui.view) || (ui.view === "settings" && prefs.tab === "kubernetes");
 function k8sAsk(force = false) {
@@ -10451,7 +10451,7 @@ function k8sOn(e) {
   }
 }
 
-/* start, stop, set or deletecluster: `kiri k8s …` in the background, with its progress. */
+/* start, stop, set or deletecluster: `hangar k8s …` in the background, with its progress. */
 function k8sDo(op, value) {
   if (k8s.op) return;
   Object.assign(k8s, { op, opAt: Date.now(), opLine: op === "start" ? tr("Starting Kubernetes…") : tr(OP_WORDS[op]) });
@@ -10505,7 +10505,7 @@ function k8sOff() {
       : tr("Its node runs, but the API server doesn't answer. A busy or memory-starved VM can do this; Hangar keeps asking."))
     : starting || (busy && !k8s.op) ? tr("A single-node cluster (k3s) in one container. It takes about 20 s, longer the first time, while k3s downloads.")
     : busy ? ""
-    : tr("Start a single-node cluster (k3s) in one Hangar container. Its API is on {api} (or the next free port), and kubectl gets the {context} context, as with <code>kiri k8s start</code>.", { api: `<code>127.0.0.1:${k8s.wantPort}</code>`, context: `<code>${esc(k8sContext())}</code>` });
+    : tr("Start a single-node cluster (k3s) in one Hangar container. Its API is on {api} (or the next free port), and kubectl gets the {context} context, as with <code>hangar k8s start</code>.", { api: `<code>127.0.0.1:${k8s.wantPort}</code>`, context: `<code>${esc(k8sContext())}</code>` });
   const settings = `<p class="kstep"><button class="linkish" data-ksettings>${tr("Kubernetes settings")}</button></p>`;
   const action = k8s.state === null ? ""
     : stuck ? settings
@@ -10562,7 +10562,7 @@ function kubernetesPane() {
       const savedArgs = (cfg.k3s_args || []).join(" ");
       const argsDraft = k8s.argsDraft ?? savedArgs;
       const mdir = k8s.manifestsDir || (WIN ? "%LOCALAPPDATA%\\Hangar\\k8s-manifests" : "~/.kiri/k8s-manifests");
-      return `<div class="pref"><span class="t">${tr("k3s version")}</span><span class="d">${tr("Image version for the cluster node ({cmd}). Applies when recreated.", { cmd: '<span class="mono">kiri k8s set --version</span>' })}</span>
+      return `<div class="pref"><span class="t">${tr("k3s version")}</span><span class="d">${tr("Image version for the cluster node ({cmd}). Applies when recreated.", { cmd: '<span class="mono">hangar k8s set --version</span>' })}</span>
         <select id="k8s-ver" aria-label="${tr("k3s version")}"${dis}>${optsHtml}</select></div>
       <div class="pref"><span class="t">${tr("Extra server flags")}</span><span class="d">${tr("Passed to {srv} ({flag}), separated by spaces.", { srv: '<span class="mono">k3s server</span>', flag: '<span class="mono">--k3s-arg</span>' })}</span>
         <div class="ksan"><input class="field mono" id="k8s-args" value="${esc(argsDraft)}" placeholder="--disable=servicelb" spellcheck="false" autocomplete="off"${dis}>
@@ -10570,7 +10570,7 @@ function kubernetesPane() {
       <div class="pref"><span class="t">${tr("Startup manifests")}</span><span class="d">${tr("YAML files in {path} are applied whenever the cluster starts.", { path: `<span class="mono">${esc(mdir)}</span>` })}</span>
         <span class="pact"><button class="btn" data-k8smanifests>${tr("Open folder")}</button></span></div>`;
     })()}
-    <div class="pref"><span class="t">${tr("Delete cluster")}</span><span class="d">${tr("Removes the cluster's container, everything in it (the {volume} volume) and the {context} kubectl context, as {cmd} does.", { volume: '<span class="mono">kiri-k8s</span>', context: `<span class="mono">${esc(k8sContext())}</span>`, cmd: '<span class="mono">kiri k8s delete</span>' })}</span>
+    <div class="pref"><span class="t">${tr("Delete cluster")}</span><span class="d">${tr("Removes the cluster's container, everything in it (the {volume} volume) and the {context} kubectl context, as {cmd} does.", { volume: '<span class="mono">hangar-k8s</span>', context: `<span class="mono">${esc(k8sContext())}</span>`, cmd: '<span class="mono">hangar k8s delete</span>' })}</span>
       <button class="btn danger kdelete" data-k8sdelete${dis || !node ? " disabled" : ""}>${tr("Delete cluster")}</button></div>
   </div>`;
 }
@@ -11095,7 +11095,7 @@ $("vm-mini").addEventListener("click", (ev) => { ev.stopPropagation(); setPref("
    says its name on hover; the VM's dot opens the sidebar again. */
 function setRail(on) {
   document.body.classList.toggle("rail", on);
-  try { localStorage.setItem("kiri.rail", on ? "1" : ""); } catch {}
+  try { localStorage.setItem("hangar.rail", on ? "1" : ""); } catch {}
   const b = $("rail-toggle"), what = on ? tr("Show the sidebar") : tr("Fold the sidebar");
   b.title = `${what} (${WIN ? "Ctrl+B" : "⌘B"})`; b.setAttribute("aria-label", what); b.setAttribute("aria-pressed", !on);
   document.querySelectorAll("nav button[data-view]").forEach((x) => (on ? (x.title = x.querySelector(".lbl")?.textContent || "") : x.removeAttribute("title")));
@@ -11124,7 +11124,7 @@ document.querySelector("aside").addEventListener("click", (ev) => {
 });
 
 /* --- Activity Monitor --------------------------------------------------------------
-   The guest and each running container, from the host's sample (/kiri/activity), asked
+   The guest and each running container, from the host's sample (/hangar/activity), asked
    for every 2 s while the view is open. The host sends totals since boot, so the rates
    are the change between two samples. A counter that went down (the guest rebooted, or
    a container restarted) gives no rate that time. */
@@ -11188,7 +11188,7 @@ function renderActivity() {
   ui.sort.activity ??= { key: "cpu", desc: true };
   const rows = [...ui.containers].filter((c) => c.State === "running" && f.ctrs.has(c.Id)).map((c) => ({
     id: c.Id, name: (c.Names?.[0] || c.Id).replace(/^\//, ""),
-    kind: c.Labels?.["dev.kiri.machine"] ? "machine" : isKiriK8s(c) ? "node" : "container", ...f.ctrs.get(c.Id) }));
+    kind: c.Labels?.["dev.hangar.machine"] ? "machine" : isKiriK8s(c) ? "node" : "container", ...f.ctrs.get(c.Id) }));
   const items = sortBy(rows, "activity", { name: (x) => x.name, kind: (x) => x.kind, cpu: (x) => x.cpu ?? -1, mem: (x) => x.mem,
     rx: (x) => x.rx ?? -1, tx: (x) => x.tx ?? -1, ior: (x) => x.ior ?? -1, iow: (x) => x.iow ?? -1 });
   const rate = (v) => (v == null ? `<span class="muted">—</span>` : `${size(v)}/s`);
@@ -11500,7 +11500,7 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 navButtons();
-try { setRail(localStorage.getItem("kiri.rail") === "1"); } catch { setRail(false); }
+try { setRail(localStorage.getItem("hangar.rail") === "1"); } catch { setRail(false); }
 // Folding animates; opening the window as it was left doesn't.
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("anim")));
 
@@ -11522,7 +11522,7 @@ const shGlobe = `<svg class="i" viewBox="0 0 256 256"><path d="${PH.globe}"/></s
    the account's live tunnels every 10 s (and right after its own change), as
    {type:"sharetunnels", items, limit}; ui/sharing.rs marks each one `mine`
    (this window's own, already in sh.items) and `where`. Colour goes by
-   computer, not program: on this one it's green, the app's or kiri share's
+   computer, not program: on this one it's green, the app's or hangar share's
    (with a CLI tag); on another computer on the account it's purple, External.
    The plan's at-once limit counts all of them. */
 const SH_POLL = 10000;
@@ -11541,8 +11541,8 @@ const shUp = (x) => shFor2(Date.now() - (x.started || 0) * 1000);
 const shBare = (url) => (url || "").replace(/^https:\/\//, "");
 const shPortOf = (target) => (target || "").match(/:(\d+)\)?$/)?.[1] || "";
 const shHost = (x) => x.host || tr("another computer");
-/* Who runs it, where: "Hangar Dev on paul-desktop", "kiri share on this Mac". */
-const shWhere = (x) => tr("{program} on {host}", { program: x.program || (x.kind === "cli" ? "kiri share" : "Hangar"), host: x.where === "here" ? tr(SH_HERE) : shHost(x) });
+/* Who runs it, where: "Hangar Dev on paul-desktop", "hangar share on this Mac". */
+const shWhere = (x) => tr("{program} on {host}", { program: x.program || (x.kind === "cli" ? "hangar share" : "Hangar"), host: x.where === "here" ? tr(SH_HERE) : shHost(x) });
 /* The tag on a share on this computer that the window didn't open: CLI, or the other app's name. */
 const shTag = (x) => `<span class="cli-tag">${x.kind === "cli" ? "CLI" : esc(x.program || "Hangar")}</span>`;
 const shExtTag = { toString: () => `<span class="ext-tag">${tr("External")}</span>` };
@@ -11566,7 +11566,7 @@ function shRemote(e) {
   if (sh.cap) shCapToast();
   return JSON.stringify(sh.remote) !== was;
 }
-/* `kiri share` on this computer sharing one of this container's published ports, or the container by name. */
+/* `hangar share` on this computer sharing one of this container's published ports, or the container by name. */
 function shCliFor(c, name) {
   const ports = new Set((c.Ports || []).filter((p) => p.PublicPort).map((p) => String(p.PublicPort)));
   return shCli().find((x) => {
@@ -11576,11 +11576,11 @@ function shCliFor(c, name) {
     return !!m && ports.has(m[1]);
   });
 }
-/* What holds the plan's slots, in words: "web and flower-demo (kiri share) on this Mac, and api on paul-desktop". */
+/* What holds the plan's slots, in words: "web and flower-demo (hangar share) on this Mac, and api on paul-desktop". */
 function shSlotsText(html) {
   const who = (n, x = false) => (html ? `<span class="who${x ? " x" : ""}">${esc(n)}</span>` : n);
   const and = (a) => (a.length < 2 ? a.join("") : tr("{list} and {last}", { list: a.slice(0, -1).join(", "), last: a[a.length - 1] }));
-  const here = [...shLive().map((x) => who(kShName(x))), ...shCli().map((x) => `${who(x.label || x.name)} (${x.kind === "cli" ? "kiri share" : esc(x.program || "Hangar")})`)];
+  const here = [...shLive().map((x) => who(kShName(x))), ...shCli().map((x) => `${who(x.label || x.name)} (${x.kind === "cli" ? "hangar share" : esc(x.program || "Hangar")})`)];
   const hosts = new Map();
   for (const x of shExt()) hosts.set(shHost(x), [...(hosts.get(shHost(x)) || []), who(x.label || x.name, true)]);
   const parts = [...(here.length ? [tr("{names} on {host}", { names: and(here), host: tr(SH_HERE) })] : []), ...[...hosts].map(([h, n]) => tr("{names} on {host}", { names: and(n), host: html ? esc(h) : h }))];
@@ -11644,7 +11644,7 @@ function shStopExt(name) {
   const x = shExt().find((y) => y.name === name);
   if (!x) return;
   const where = esc(shHost(x)), label = esc(x.label || x.name), port = shPortOf(x.target);
-  const what = x.kind === "cli" ? tr("The kiri share there stops.") : tr("The app on {host} keeps running, and {program} there shows the share as stopped from another computer.", { host: where, program: esc(x.program || "Hangar") });
+  const what = x.kind === "cli" ? tr("The hangar share there stops.") : tr("The app on {host} keeps running, and {program} there shows the share as stopped from another computer.", { host: where, program: esc(x.program || "Hangar") });
   const scrim = document.createElement("div");
   scrim.className = "scrim"; scrim.id = "sh-stopext";
   scrim.innerHTML = `<div class="dialog alert" role="alertdialog" aria-modal="true" aria-labelledby="sh-stopext-t">${alertIco("warn")}<h3 id="sh-stopext-t">${tr("Stop {name} on {host}?", { name: label, host: where })}</h3>
@@ -11675,7 +11675,7 @@ function shEvent(e) {
   } else if (e.type === "sharelogin") {
     if (e.error) { sh.login = null; $("sh-signin")?.remove(); toast("error", tr("Sign-in failed: {error}", { error: e.error })); } else { sh.login = { code: e.code, uri: e.uri }; shSignin(); }
   } else if (e.type === "shareusage") { if (!e.error) sh.usage = e; }
-  /* What each `kiri share` here has served, from its traffic file: the
+  /* What each `hangar share` here has served, from its traffic file: the
      bars take what's new since the last look. */
   else if (e.type === "sharetraffic") {
     let changed = false;
@@ -11824,7 +11824,7 @@ function shActs(it, st) {
       ${st === "bad" ? btn(tr("Dismiss"), `data-shforget="${it.id}"`) : it.paused ? ibtn("stop", tr("Disconnect"), `data-shforget="${it.id}"`, "halt") : ibtn("stop", tr("Disconnect"), `data-shstop="${it.id}"`, "halt")}`;
 }
 
-/* A share on this computer the window didn't open (kiri share): green, tagged.
+/* A share on this computer the window didn't open (hangar share): green, tagged.
    It has no Pause and no request log, since that process carries its traffic. */
 function shCliRow(x) {
   return `<div class="sh-row live cli" data-shname="${esc(x.name)}">
@@ -11836,7 +11836,7 @@ function shCliRow(x) {
     <div class="sh-acts">${ibtn("stop", tr("Disconnect"), `data-shkill="${esc(x.name)}"`, "halt")}</div>
     <span></span></div>`;
 }
-// Its traffic once its process has written some (a `kiri share` from before
+// Its traffic once its process has written some (a `hangar share` from before
 // traffic files has none, so it shows how long it's been up instead, once:
 // not under its name too). With traffic there, the time is in its tooltip.
 function shCliTraffic(x) {
@@ -11844,7 +11844,7 @@ function shCliTraffic(x) {
   if (!t) return `<div class="sh-traffic"><b>${shUp(x)}</b></div>`;
   return `<div class="sh-traffic" title="${tr("Up {time}", { time: shUp(x) })}">${shWave((sh.cliWave.get(x.url) || new Array(SH_BARS).fill(0)).slice(-15), 20, 'aria-hidden="true"')}<b>${size(t.out)}</b><span>${trn(t.requests, "{n} request", "{n} requests")}</span></div>`;
 }
-// The window's own shares and every `kiri share` here.
+// The window's own shares and every `hangar share` here.
 function shServed() {
   const s = { ...sh.served };
   for (const x of shCli()) { const t = sh.traffic.get(x.url); if (t) { s.requests += t.requests; s.in += t.in; s.out += t.out; } }
@@ -12171,7 +12171,7 @@ function shCardOne(it) {
   // Visitors → Hangar Cloud → the container: a dot travels along for each request.
   const flow = `<div class="sh-flow" aria-hidden="true">
       ${node(shSvg("globe"), tr("Visitors"))}
-      <div class="sh-lane"></div>${node(KIRI_MARK, "Hangar Cloud", "kiri")}<div class="sh-lane"></div>
+      <div class="sh-lane"></div>${node(HANGAR_MARK, "Hangar Cloud", "hangar")}<div class="sh-lane"></div>
       ${node(kShTile(it) || (c ? tile(c.icon, "cube") : `<div class="tile">${shGlobe}</div>`), `${esc(kShName(it))}${port ? `<em>:${port}</em>` : ""}`)}</div>`;
   return `<div class="dialog sh-dlg" role="dialog" aria-modal="false" aria-labelledby="sh-dlg-t">
     <button class="sh-x" data-close aria-label="${tr("Hide")}">×</button>
@@ -12254,7 +12254,7 @@ function shShare(name) {
    page; `label` adds Share, Sharing… or Shared beside it. Empty when the
    container can't be shared. */
 function shareBtn(c, name, label = false) {
-  if (!shareOn() || c.State !== "running" || c.Names?.[0] === "/kiri-k8s") return "";
+  if (!shareOn() || c.State !== "running" || c.Names?.[0] === "/hangar-k8s") return "";
   const it = shFor(name), icon = `<svg class="i" viewBox="0 0 256 256"><path d="${PH.globe}"/></svg>`;
   const say = (t) => (label ? `<span>${t}</span>` : ""), lbl = label ? " lbl" : "";
   if (sh.starting.has(name) || (it && it.state !== "live")) return `<span class="sh-ico busy${lbl}" role="status" title="${tr(shWaitWord(it))}"><i class="sh-spin"></i>${say(tr(shWaitWord(it)))}</span>`;
@@ -12271,11 +12271,11 @@ function shAt(c, name) {
    port) is a grey, disabled Share; a link that failed is red for a few seconds (the Share
    view keeps why), then it offers Share again. */
 function shareCell(c, name) {
-  if (!shareBtn(c, name)) return c.Names?.[0] === "/kiri-k8s" ? "" : `<span class="shc off" title="${tr("Start it to share it")}" aria-label="${tr("Can't be shared yet")}">${shSvg("globe")}<span class="shw">${tr("Share")}</span></span>`;
+  if (!shareBtn(c, name)) return c.Names?.[0] === "/hangar-k8s" ? "" : `<span class="shc off" title="${tr("Start it to share it")}" aria-label="${tr("Can't be shared yet")}">${shSvg("globe")}<span class="shw">${tr("Share")}</span></span>`;
   const it = shFor(name), g = shSvg("globe");
   if (sh.starting.has(name) || (it && it.state !== "live")) return `<span class="shc wait" role="status"><i class="sh-spin"></i><span class="shw">${tr(shWaitWord(it))}</span></span>`;
   if (it) return `<button class="shc live" data-shmodal="${it.id}" title="${tr("Shared · {url}", { url: esc((it.url || "").replace(/^https:\/\//, "")) })}" aria-label="${tr("{name} is shared", { name: esc(name) })}">${g}<i class="led"></i><span class="shw">${tr("Live")}</span></button>`;
-  // kiri share on this computer already shares its port: green, not a second tunnel. Never purple:
+  // hangar share on this computer already shares its port: green, not a second tunnel. Never purple:
   // another computer's ports aren't this list's.
   const cli = shCliFor(c, name);
   if (cli) {
@@ -12628,7 +12628,7 @@ function askDelete(v) {
   const xs = del ? pickables(v).filter((x) => ui.pick.keys.has(L.key(x)) && del[3](x)) : [];
   if (!xs.length) return;
   const n = ui.pick.keys.size, what = xs.length === 1 ? esc(L.name(xs[0])) : tr("{n} {noun}", { n: xs.length, noun: tr(L.noun) });
-  const k8s = v === "containers" && pickables(v).some((x) => ui.pick.keys.has(L.key(x)) && isKiriK8s(x)) ? `${tr("{name} stays: Kubernetes is turned off or deleted in Settings → Kubernetes.", { name: "<span class=\"mono\">kiri-k8s</span>" })} ` : "";
+  const k8s = v === "containers" && pickables(v).some((x) => ui.pick.keys.has(L.key(x)) && isKiriK8s(x)) ? `${tr("{name} stays: Kubernetes is turned off or deleted in Settings → Kubernetes.", { name: "<span class=\"mono\">hangar-k8s</span>" })} ` : "";
   confirmRemove(tr("Delete {what}?", { what }), `${k8s || (xs.length < n ? `${tr("{m} of the {n} picked can't be deleted and stay.", { m: n - xs.length, n })} ` : "")}${tr("This can't be undone.")}`, tr("Delete"), () => goRemove(v, xs));
 }
 // Esc lets the picks go, unless a dialog or menu has it, or you're typing.
@@ -13314,7 +13314,7 @@ function loginDone(e) {
   if (failed) document.querySelector(`[data-signin="${CSS.escape(failed)}"] [name="t"]`)?.select();
 }
 /* Settings → Registries: Hangar's daemon.json lists, with Docker's names
-   (`insecure-registries`, `registry-mirrors`), the same ones `kiri registry`
+   (`insecure-registries`, `registry-mirrors`), the same ones `hangar registry`
    edits. Insecure: only the hosts and networks listed go without a checked
    certificate. Mirrors: Docker Hub's, tried in order before Docker Hub. */
 const REG_KEY = { insecure: "insecure-registries", mirrors: "registry-mirrors" };

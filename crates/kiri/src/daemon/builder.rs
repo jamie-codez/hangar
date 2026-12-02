@@ -32,12 +32,12 @@ use super::http::{self, Request};
 /// image already pulled under it is used as it is.
 pub const IMAGE: &str = "moby/buildkit:buildx-stable-1";
 /// What a fresh pull fetches: that tag's index on 2026-10-30 (BuildKit
-/// 0.2x), pinned so every Kiri builds with the same BuildKit. Stored under
+/// 0.2x), pinned so every Hangar builds with the same BuildKit. Stored under
 /// [`IMAGE`]. Moving the pin changes nothing for an image already pulled.
 const PINNED: &str = "moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea";
-/// Marks the container as Kiri's builder. It stays in `docker ps`, as
+/// Marks the container as Hangar's builder. It stays in `docker ps`, as
 /// buildx's does on any engine.
-const LABEL: &str = "dev.kiri.builder";
+const LABEL: &str = "dev.hangar.builder";
 /// Per build: the context and registry logins, in the builder's own /tmp.
 const WORK: &str = "/tmp/kiri-build";
 /// Largest bare Dockerfile (a body that isn't an archive) read into memory.
@@ -109,23 +109,23 @@ fn cache_limit_from(gb: Option<u64>, disk: impl FnOnce() -> u64) -> u64 {
     gb.filter(|g| *g > 0).map_or_else(|| default_cache(disk()), |g| g.saturating_mul(GB))
 }
 
-/// The build cache's cap in bytes: `KIRI_BUILD_CACHE_GB`, else Settings,
+/// The build cache's cap in bytes: `HANGAR_BUILD_CACHE_GB`, else Settings,
 /// else [`default_cache`]. BuildKit's garbage collector keeps the cache under it.
 pub fn cache_limit() -> u64 {
-    let gb = std::env::var("KIRI_BUILD_CACHE_GB").ok().and_then(|v| v.parse::<u64>().ok()).or_else(|| settings()["cache_gb"].as_u64());
+    let gb = std::env::var("HANGAR_BUILD_CACHE_GB").ok().and_then(|v| v.parse::<u64>().ok()).or_else(|| settings()["cache_gb"].as_u64());
     cache_limit_from(gb, disk_total)
 }
 
-/// Seconds without a build before the builder stops: `KIRI_BUILDER_IDLE_SECS`,
+/// Seconds without a build before the builder stops: `HANGAR_BUILDER_IDLE_SECS`,
 /// else Settings, else five minutes. 0 keeps it running.
 pub fn idle_secs() -> u64 {
-    std::env::var("KIRI_BUILDER_IDLE_SECS").ok().and_then(|v| v.parse().ok()).or_else(|| settings()["idle_secs"].as_u64()).unwrap_or(300)
+    std::env::var("HANGAR_BUILDER_IDLE_SECS").ok().and_then(|v| v.parse().ok()).or_else(|| settings()["idle_secs"].as_u64()).unwrap_or(300)
 }
 
 /// buildkitd.toml, written at each start: the garbage collector's limits.
 /// BuildKit 0.17+ keys: the cache may use up to `maxUsedSpace`, and GC never
 /// takes it below `reservedSpace`.
-/// `registries` is the mirror's part (mirror.rs): Kiri's own images for `FROM`.
+/// `registries` is the mirror's part (mirror.rs): Hangar's own images for `FROM`.
 fn config_toml(limit: u64, registries: &str) -> String {
     format!(
         "# Written by Hangar each time its builder starts (Settings: the build cache's size).\n[worker.oci]\n  gc = true\n  maxUsedSpace = {limit}\n  reservedSpace = {}\n{registries}",
@@ -133,18 +133,18 @@ fn config_toml(limit: u64, registries: &str) -> String {
     )
 }
 
-/// `GET /kiri/builder`: the settings and the builder's state.
+/// `GET /hangar/builder`: the settings and the builder's state.
 pub fn settings_report(engine: &Engine) -> Value {
     let s = settings();
     let state = find(engine).map(|(_, st)| st.as_str()).unwrap_or("none");
     json!({
         "cache_gb": s["cache_gb"], "default_cache_gb": default_cache(disk_total()) / GB, "cache_limit": cache_limit(),
         "idle_secs": idle_secs(), "image": IMAGE, "container": container_name(), "volume": volume_name(), "state": state,
-        "overridden": std::env::var_os("KIRI_BUILD_CACHE_GB").is_some() || std::env::var_os("KIRI_BUILDER_IDLE_SECS").is_some(),
+        "overridden": std::env::var_os("HANGAR_BUILD_CACHE_GB").is_some() || std::env::var_os("HANGAR_BUILDER_IDLE_SECS").is_some(),
     })
 }
 
-/// `POST /kiri/builder` `{"cache_gb": 20 | null, "idle_secs": 300}`: null or
+/// `POST /hangar/builder` `{"cache_gb": 20 | null, "idle_secs": 300}`: null or
 /// 0 is the default cap. Used from the builder's next start.
 pub fn set_settings(req: &Request) -> Result<(), Error> {
     let body: Value = serde_json::from_slice(&req.body).map_err(|e| Error::BadRequest(format!("invalid JSON: {e}")))?;
@@ -246,7 +246,7 @@ fn create_with(engine: &Engine, requested: Option<&Value>, say: &mut dyn FnMut(&
 
 /// `POST /containers/<builder>/start` from buildx (its docker-container
 /// driver starts the container itself), and the start half of `/restart`:
-/// for Kiri's builder, writes today's config (when not already running) and
+/// for Hangar's builder, writes today's config (when not already running) and
 /// starts it under [`ENSURE`], so the mirror address, cache limit and
 /// registries are today's and nothing comes between writing the config and
 /// starting the container. `None` for any other container.
@@ -282,7 +282,7 @@ fn start_with(
 }
 
 /// What the builder's registry tables come from: daemon.json's settings,
-/// the registries mirrored from Kiri's store, those reached without verified
+/// the registries mirrored from Hangar's store, those reached without verified
 /// TLS, and whether the builder runs on the host network.
 #[derive(Debug, PartialEq)]
 struct Registries {
@@ -374,7 +374,7 @@ fn refresh_with(
     }
 }
 
-/// Stops a running builder (resumed first, if Kiri paused it), and only
+/// Stops a running builder (resumed first, if Hangar paused it), and only
 /// then writes today's config, into a container nothing runs in: a builder
 /// that would not stop keeps running with what [`WRITTEN`] says it has.
 /// Returns `true` only once the builder has stopped and its config is written.
@@ -554,7 +554,7 @@ fn hide_amd64_qemu(engine: &Engine, id: &str) {
 /// policy and with today's config, and buildx then starts and uses it.
 /// Only a build makes it: buildx looking the container up (`docker buildx
 /// ls`, `inspect`, the window's Builds view) makes and pulls nothing, so a
-/// fresh Kiri has no builder, image or cache volume until the first build.
+/// fresh Hangar has no builder, image or cache volume until the first build.
 /// None for any other name, or when the builder exists (the usual 409).
 pub fn create_for_buildx(engine: &Engine, req: &Request) -> Option<Result<Value, Error>> {
     if req.query("name").map(|n| n.trim_start_matches('/')) != Some(container_name().as_str()) {
@@ -944,7 +944,7 @@ impl Options {
         for c in &self.cache_from {
             a.extend(["--import-cache".into(), format!("type=registry,ref={c}")]);
         }
-        // An image archive on stdout, which the daemon loads into Kiri's
+        // An image archive on stdout, which the daemon loads into Hangar's
         // store; the names are quoted, the CSV way, since there may be several.
         a.push("--output".into());
         a.push(if self.tags.is_empty() { "type=docker,dest=-".into() } else { format!("type=docker,\"name={}\",dest=-", self.tags.join(",")) });
@@ -1198,7 +1198,7 @@ fn send_context(engine: &Engine, id: &str, dir: &str, req: &Request, r: &mut Buf
 }
 
 /// Runs the build: its progress (stderr) to the client as it comes, the
-/// image archive (stdout) into Kiri's store as it comes.
+/// image archive (stdout) into Hangar's store as it comes.
 fn buildctl(engine: &Engine, id: &str, dir: &str, o: &Options, env: Vec<String>, out: &mut Out<'_>, probe: &UnixStream) -> Result<Vec<kiri_image::Image>, String> {
     let argv = o.argv(dir);
     if !o.build_id.is_empty() {
@@ -1445,7 +1445,7 @@ mod tests {
     }
 
     /// An image pulled from a new registry after the builder started makes it
-    /// stale so `buildkitd.toml` gets Kiri's mirror table (and unverified flags
+    /// stale so `buildkitd.toml` gets Hangar's mirror table (and unverified flags
     /// when inside a listed network) for that registry; pulling again from an
     /// already-mirrored registry changes nothing.
     #[test]

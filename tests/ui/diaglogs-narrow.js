@@ -3,12 +3,12 @@
 // Settings › Diagnostics › Logs in a narrow window: each line's time, level and part stay
 // on top and its message takes a full-width line of its own under them, instead of a
 // column a few words wide.
-kiri.on({ type: "status", version: "0.2.2", app: "Hangar", ours: "kiri", context: "kiri" });
+hangar.on({ type: "status", version: "0.2.2", app: "Hangar", ours: "hangar", context: "hangar" });
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 prefs.tab = "diagnostics"; show("settings");
 const base = Date.parse("2026-11-20T09:41:00Z");
-kiri.on({ type: "diaglogs", part: "", op: "", lines: Array.from({ length: 16 }, (_, i) => ({ time: new Date(base + i * 2317).toISOString(), level: ["info", "warn", "error", "debug"][i % 4], part: ["daemon", "ui", "cli"][i % 3],
+hangar.on({ type: "diaglogs", part: "", op: "", lines: Array.from({ length: 16 }, (_, i) => ({ time: new Date(base + i * 2317).toISOString(), level: ["info", "warn", "error", "debug"][i % 4], part: ["daemon", "ui", "cli"][i % 3],
   msg: "container shop-db-1 exited with code 1: could not bind to port 5432, the address is already in use", fields: i % 2 ? { container: "shop-db-1" } : {} })) });
 const rows = () => [...document.querySelectorAll("#dg-log .dg-row")];
 t("16 lines", () => { if (rows().length !== 16) throw new Error(rows().length + " rows"); });

@@ -1,5 +1,5 @@
-//! Settings → Storage: the folder a person chose for Kiri's data, kept in
-//! `~/.kiri/storage.json` (`{"path": "/Volumes/External/kiri"}`), beside
+//! Settings → Storage: the folder a person chose for Hangar's data, kept in
+//! `~/.hangar/storage.json` (`{"path": "/Volumes/External/hangar"}`), beside
 //! `vm.json` and never inside the data folder itself.
 //!
 //! Nobody who leaves the setting alone has the file: [`crate::Store::default_root`]
@@ -15,12 +15,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// The file, under the state folder (`~/.kiri`).
+/// The file, under the state folder (`~/.hangar`).
 pub const FILE: &str = "storage.json";
 
 /// Written into a data folder once a move into it is complete: what tells
-/// a Kiri data folder from an empty mount point or someone else's files.
-pub const MARKER: &str = ".kiri-storage";
+/// a Hangar data folder from an empty mount point or someone else's files.
+pub const MARKER: &str = ".hangar-storage";
 
 /// What `storage.json` holds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,7 +33,7 @@ pub struct Choice {
     pub previous: Option<PathBuf>,
 }
 
-/// The chosen folder isn't there, or isn't Kiri's (its drive isn't
+/// The chosen folder isn't there, or isn't Hangar's (its drive isn't
 /// connected): the error [`crate::Store::default_root`] gives for it.
 #[derive(Debug)]
 pub struct Unavailable(pub PathBuf);
@@ -51,10 +51,10 @@ pub fn unavailable(e: &io::Error) -> Option<&Path> {
     e.get_ref().and_then(|inner| inner.downcast_ref::<Unavailable>()).map(|u| u.0.as_path())
 }
 
-/// `~/.kiri/storage.json`.
+/// `~/.hangar/storage.json`.
 pub fn config_path() -> io::Result<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| io::Error::other("HOME is not set"))?;
-    Ok(home.join(".kiri").join(FILE))
+    Ok(home.join(".hangar").join(FILE))
 }
 
 /// The choice in `file`; None when there is no file.
@@ -66,7 +66,7 @@ pub fn read_at(file: &Path) -> io::Result<Option<Choice>> {
     }
 }
 
-/// The choice in `~/.kiri/storage.json`, if there is one.
+/// The choice in `~/.hangar/storage.json`, if there is one.
 pub fn read() -> io::Result<Option<Choice>> {
     read_at(&config_path()?)
 }
@@ -82,12 +82,12 @@ pub fn write_at(file: &Path, choice: &Choice) -> io::Result<()> {
     crate::jsonfile::replace(file, &bytes, crate::jsonfile::Durable::Now)
 }
 
-/// Writes `~/.kiri/storage.json`.
+/// Writes `~/.hangar/storage.json`.
 pub fn write(choice: &Choice) -> io::Result<()> {
     write_at(&config_path()?, choice)
 }
 
-/// Removes `~/.kiri/storage.json`: back to the default folder, as if the
+/// Removes `~/.hangar/storage.json`: back to the default folder, as if the
 /// setting had never been changed.
 pub fn clear() -> io::Result<()> {
     match fs::remove_file(config_path()?) {
@@ -103,7 +103,7 @@ pub fn has_marker(dir: &Path) -> bool {
 
 /// Writes the marker into `dir`.
 pub fn write_marker(dir: &Path) -> io::Result<()> {
-    crate::jsonfile::replace(&dir.join(MARKER), b"{\"kiri\":1}\n", crate::jsonfile::Durable::Now)
+    crate::jsonfile::replace(&dir.join(MARKER), b"{\"hangar\":1}\n", crate::jsonfile::Durable::Now)
 }
 
 /// The data folder `choice` gives, where `default` is the one without
@@ -146,7 +146,7 @@ mod tests {
     fn a_chosen_folder_needs_its_marker() {
         let d = scratch("marker");
         let file = d.join(FILE);
-        let chosen = d.join("external/kiri");
+        let chosen = d.join("external/hangar");
         write_at(&file, &Choice { path: chosen.clone(), previous: None }).unwrap();
         let e = resolve(read_at(&file).unwrap(), d.join("default")).unwrap_err();
         assert_eq!(unavailable(&e), Some(chosen.as_path()));

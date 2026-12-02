@@ -1,14 +1,14 @@
-//! The cluster's entry in kubectl's own file, written by Kiri itself with
-//! no kubectl: `kiri k8s` on the Mac and Linux (crates/kiri/src/k8s.rs) and
+//! The cluster's entry in kubectl's own file, written by Hangar itself with
+//! no kubectl: `hangar k8s` on the Mac and Linux (crates/kiri/src/k8s.rs) and
 //! the window on Windows (crates/kiri-win/src/k8s.rs, which includes this
 //! file) use it.
 //!
 //! The file is the first of `$KUBECONFIG`, else `.kube/config` in the home
 //! folder (`%USERPROFILE%` on Windows), where kubectl looks. Only the
-//! cluster, user and context named after the engine (`kiri`, `kiri-dev`,
+//! cluster, user and context named after the engine (`hangar`, `hangar-dev`,
 //! …) are added, replaced or removed; every other line stays as it was, in
 //! its place, comments too. `current-context` changes only when asked
-//! (`kiri k8s start --use`), or a new file has ours. It is written to a
+//! (`hangar k8s start --use`), or a new file has ours. It is written to a
 //! temporary file beside it and renamed over it, 0600.
 //!
 //! kubeconfigs are YAML as kubectl writes them, and as other tools (aws,
@@ -104,19 +104,19 @@ fn read(path: &Path) -> io::Result<Option<String>> {
 }
 
 /// The new text by a temporary file and a rename, 0600; the one before it
-/// kept as `config.bak.kiri`.
+/// kept as `config.bak.hangar`.
 fn write(path: &Path, before: Option<&str>, text: &str) -> io::Result<()> {
     static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
     let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("config");
     if let Some(before) = before {
-        let backup = dir.join(format!("{file}.bak.kiri"));
+        let backup = dir.join(format!("{file}.bak.hangar"));
         std::fs::write(&backup, before)?;
         private(&backup)?;
     }
     let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = dir.join(format!(".{file}.kiri-{}-{seq}", std::process::id()));
+    let tmp = dir.join(format!(".{file}.hangar-{}-{seq}", std::process::id()));
     let done = std::fs::write(&tmp, text).and_then(|()| private(&tmp)).and_then(|()| std::fs::rename(&tmp, path));
     if done.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -402,7 +402,7 @@ users:
     client-key-data: S0VZ
 ";
 
-    /// A file as kubectl and `aws eks update-kubeconfig` leave it, with another Kiri's context.
+    /// A file as kubectl and `aws eks update-kubeconfig` leave it, with another Hangar's context.
     const MINE: &str = "apiVersion: v1
 clusters:
 - cluster:
@@ -412,16 +412,16 @@ clusters:
 - cluster:
     certificate-authority-data: REVW
     server: https://127.0.0.1:6444
-  name: kiri-dev
+  name: hangar-dev
 contexts:
 - context:
     cluster: arn:aws:eks:eu-central-1:1:cluster/prod
     user: arn:aws:eks:eu-central-1:1:cluster/prod
   name: prod
 - context:
-    cluster: kiri-dev
-    user: kiri-dev
-  name: kiri-dev
+    cluster: hangar-dev
+    user: hangar-dev
+  name: hangar-dev
 current-context: prod
 kind: Config
 preferences: {}
@@ -434,7 +434,7 @@ users:
       - --region
       - eu-central-1
       command: aws
-- name: kiri-dev
+- name: hangar-dev
   user:
     client-certificate-data: REVWQ0VSVA==
 ";
@@ -448,78 +448,78 @@ users:
 
     #[test]
     fn k3s_names_become_the_engines() {
-        let ours = from_k3s(K3S, "kiri", 6445);
-        assert!(ours.contains("server: https://127.0.0.1:6445\n  name: kiri\n"));
-        assert!(ours.contains("    cluster: kiri\n    user: kiri\n  name: kiri\n"));
-        assert!(ours.contains("current-context: kiri\n") && ours.contains("- name: kiri\n"));
+        let ours = from_k3s(K3S, "hangar", 6445);
+        assert!(ours.contains("server: https://127.0.0.1:6445\n  name: hangar\n"));
+        assert!(ours.contains("    cluster: hangar\n    user: hangar\n  name: hangar\n"));
+        assert!(ours.contains("current-context: hangar\n") && ours.contains("- name: hangar\n"));
         assert!(!ours.contains("default"));
     }
 
     #[test]
     fn merging_adds_ours_and_keeps_every_other_line_in_place() {
-        let ours = from_k3s(K3S, "kiri", 6445);
-        let merged = merge(MINE, &ours, "kiri", false).unwrap();
+        let ours = from_k3s(K3S, "hangar", 6445);
+        let merged = merge(MINE, &ours, "hangar", false).unwrap();
         for list in LISTS {
-            let want = if list == "contexts" { vec!["prod", "kiri-dev", "kiri"] } else { vec!["arn:aws:eks:eu-central-1:1:cluster/prod", "kiri-dev", "kiri"] };
+            let want = if list == "contexts" { vec!["prod", "hangar-dev", "hangar"] } else { vec!["arn:aws:eks:eu-central-1:1:cluster/prod", "hangar-dev", "hangar"] };
             assert_eq!(names(&merged, list), want, "{list}");
         }
         // Taking ours out again gives the file back exactly.
-        assert_eq!(remove(&merged, "kiri").unwrap(), MINE);
+        assert_eq!(remove(&merged, "hangar").unwrap(), MINE);
         // The current context stays the user's.
         assert!(merged.contains("current-context: prod\n"));
-        assert!(merged.contains("    server: https://127.0.0.1:6445\n  name: kiri\ncontexts:\n"));
+        assert!(merged.contains("    server: https://127.0.0.1:6445\n  name: hangar\ncontexts:\n"));
         // Nothing changes when merged again.
-        assert_eq!(merge(&merged, &ours, "kiri", false).unwrap(), merged);
+        assert_eq!(merge(&merged, &ours, "hangar", false).unwrap(), merged);
         // --use makes it current.
-        assert!(merge(MINE, &ours, "kiri", true).unwrap().contains("current-context: kiri\n"));
+        assert!(merge(MINE, &ours, "hangar", true).unwrap().contains("current-context: hangar\n"));
     }
 
     #[test]
     fn a_new_port_replaces_the_old_entry() {
-        let merged = merge(MINE, &from_k3s(K3S, "kiri", 6444), "kiri", false).unwrap();
-        let moved = merge(&merged, &from_k3s(K3S, "kiri", 6445).replace("Q0E=", "TkVXQ0E="), "kiri", false).unwrap();
+        let merged = merge(MINE, &from_k3s(K3S, "hangar", 6444), "hangar", false).unwrap();
+        let moved = merge(&merged, &from_k3s(K3S, "hangar", 6445).replace("Q0E=", "TkVXQ0E="), "hangar", false).unwrap();
         assert!(moved.contains("https://127.0.0.1:6445") && moved.contains("TkVXQ0E="));
-        assert_eq!(moved.matches("name: kiri\n").count(), 3);
-        // kiri-dev's own port is untouched.
-        assert!(moved.contains("server: https://127.0.0.1:6444\n  name: kiri-dev"));
+        assert_eq!(moved.matches("name: hangar\n").count(), 3);
+        // hangar-dev's own port is untouched.
+        assert!(moved.contains("server: https://127.0.0.1:6444\n  name: hangar-dev"));
         assert_eq!(names(&moved, "clusters").len(), 3);
     }
 
     #[test]
     fn indented_lists_and_crlf_are_kept() {
         let indented = "apiVersion: v1\r\nclusters:\r\n  - cluster:\r\n      server: https://x\r\n    name: \"x\"\r\ncontexts:\r\n  - name: x # theirs\r\n    context:\r\n      cluster: x\r\n      user: x\r\ncurrent-context: x\r\nkind: Config\r\nusers:\r\n  - name: x\r\n    user: {}\r\n";
-        let merged = merge(indented, &from_k3s(K3S, "kiri", 6445), "kiri", false).unwrap();
-        assert!(merged.contains("\r\n  - cluster:\r\n      certificate-authority-data: Q0E=\r\n      server: https://127.0.0.1:6445\r\n    name: kiri\r\n"));
+        let merged = merge(indented, &from_k3s(K3S, "hangar", 6445), "hangar", false).unwrap();
+        assert!(merged.contains("\r\n  - cluster:\r\n      certificate-authority-data: Q0E=\r\n      server: https://127.0.0.1:6445\r\n    name: hangar\r\n"));
         assert!(!merged.replace("\r\n", "").contains('\n'));
-        assert_eq!(names(&merged, "contexts"), ["x", "kiri"]);
-        assert_eq!(remove(&merged, "kiri").unwrap(), indented);
+        assert_eq!(names(&merged, "contexts"), ["x", "hangar"]);
+        assert_eq!(remove(&merged, "hangar").unwrap(), indented);
     }
 
     #[test]
     fn missing_or_empty_lists_and_files() {
-        let ours = from_k3s(K3S, "kiri", 6445);
-        assert_eq!(merge("", &ours, "kiri", false).unwrap(), ours);
+        let ours = from_k3s(K3S, "hangar", 6445);
+        assert_eq!(merge("", &ours, "hangar", false).unwrap(), ours);
         let bare = "apiVersion: v1\nclusters: null\ncontexts: []\nkind: Config\n";
-        let merged = merge(bare, &ours, "kiri", false).unwrap();
-        assert_eq!(names(&merged, "clusters"), ["kiri"]);
-        assert_eq!(names(&merged, "contexts"), ["kiri"]);
-        assert_eq!(names(&merged, "users"), ["kiri"]);
+        let merged = merge(bare, &ours, "hangar", false).unwrap();
+        assert_eq!(names(&merged, "clusters"), ["hangar"]);
+        assert_eq!(names(&merged, "contexts"), ["hangar"]);
+        assert_eq!(names(&merged, "users"), ["hangar"]);
         // It had no current context, and still has none: a plain `kubectl` stays pointed at nothing.
         assert!(!merged.contains("current-context"));
-        assert!(merge(bare, &ours, "kiri", true).unwrap().ends_with("current-context: kiri\n"));
-        let removed = remove(&merge(bare, &ours, "kiri", true).unwrap(), "kiri").unwrap();
+        assert!(merge(bare, &ours, "hangar", true).unwrap().ends_with("current-context: hangar\n"));
+        let removed = remove(&merge(bare, &ours, "hangar", true).unwrap(), "hangar").unwrap();
         assert!(removed.contains("clusters: null\n") && removed.contains("users: null\n") && removed.contains("current-context: \"\"\n"));
-        assert!(merge("{\"apiVersion\": \"v1\"}", &ours, "kiri", false).is_err());
-        assert!(merge("clusters: [{name: a}]\n", &ours, "kiri", false).is_err());
+        assert!(merge("{\"apiVersion\": \"v1\"}", &ours, "hangar", false).is_err());
+        assert!(merge("clusters: [{name: a}]\n", &ours, "hangar", false).is_err());
     }
 
     #[test]
     fn removing_ours_leaves_others_and_clears_a_current_ours() {
-        let merged = merge(MINE, &from_k3s(K3S, "kiri-dev", 6446), "kiri-dev", true).unwrap();
-        let removed = remove(&merged, "kiri-dev").unwrap();
+        let merged = merge(MINE, &from_k3s(K3S, "hangar-dev", 6446), "hangar-dev", true).unwrap();
+        let removed = remove(&merged, "hangar-dev").unwrap();
         assert_eq!(names(&removed, "contexts"), ["prod"]);
         assert!(removed.contains("current-context: \"\"\n"));
-        assert_eq!(remove(MINE, "kiri").unwrap(), MINE);
+        assert_eq!(remove(MINE, "hangar").unwrap(), MINE);
     }
 
     #[test]
@@ -537,17 +537,17 @@ users:
         let dir = std::env::temp_dir().join(format!("kiri-kubeconfig-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join(".kube").join("config");
-        let ours = from_k3s(K3S, "kiri", 6445);
-        assert!(install(&path, &ours, "kiri", false).unwrap());
-        assert!(!install(&path, &ours, "kiri", false).unwrap());
+        let ours = from_k3s(K3S, "hangar", 6445);
+        assert!(install(&path, &ours, "hangar", false).unwrap());
+        assert!(!install(&path, &ours, "hangar", false).unwrap());
         std::fs::write(&path, MINE).unwrap();
-        assert!(install(&path, &ours, "kiri", false).unwrap());
-        assert_eq!(std::fs::read_to_string(dir.join(".kube").join("config.bak.kiri")).unwrap(), MINE);
+        assert!(install(&path, &ours, "hangar", false).unwrap());
+        assert_eq!(std::fs::read_to_string(dir.join(".kube").join("config.bak.hangar")).unwrap(), MINE);
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&path).unwrap().permissions()) & 0o777, 0o600);
-        assert!(uninstall(&path, "kiri").unwrap());
+        assert!(uninstall(&path, "hangar").unwrap());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), MINE);
-        assert!(!uninstall(&path, "kiri").unwrap());
+        assert!(!uninstall(&path, "hangar").unwrap());
         // No temporary files left beside it.
         assert_eq!(std::fs::read_dir(dir.join(".kube")).unwrap().count(), 2);
         let _ = std::fs::remove_dir_all(&dir);
@@ -555,23 +555,23 @@ users:
 
     #[test]
     fn handles_bare_dashes_document_markers_and_comments() {
-        let ours = from_k3s(K3S, "kiri", 6445);
-        let bare_dash = "apiVersion: v1\nclusters:\n-\n  cluster:\n    server: https://127.0.0.1:6443\n  name: kiri\n-\n  cluster:\n    server: https://prod\n  name: prod\ncontexts:\n-\n  context:\n    cluster: kiri\n    user: kiri\n  name: kiri\n-\n  context:\n    cluster: prod\n    user: prod\n  name: prod\ncurrent-context: prod\nkind: Config\nusers:\n-\n  name: kiri\n  user: {}\n-\n  name: prod\n  user: {}\n";
-        let merged = merge(bare_dash, &ours, "kiri", false).unwrap();
-        assert_eq!(merged.matches("name: kiri").count(), 3);
+        let ours = from_k3s(K3S, "hangar", 6445);
+        let bare_dash = "apiVersion: v1\nclusters:\n-\n  cluster:\n    server: https://127.0.0.1:6443\n  name: hangar\n-\n  cluster:\n    server: https://prod\n  name: prod\ncontexts:\n-\n  context:\n    cluster: hangar\n    user: hangar\n  name: hangar\n-\n  context:\n    cluster: prod\n    user: prod\n  name: prod\ncurrent-context: prod\nkind: Config\nusers:\n-\n  name: hangar\n  user: {}\n-\n  name: prod\n  user: {}\n";
+        let merged = merge(bare_dash, &ours, "hangar", false).unwrap();
+        assert_eq!(merged.matches("name: hangar").count(), 3);
         assert!(merged.contains("https://127.0.0.1:6445"));
-        let removed = remove(&merged, "kiri").unwrap();
-        assert!(!removed.contains("name: kiri"));
+        let removed = remove(&merged, "hangar").unwrap();
+        assert!(!removed.contains("name: hangar"));
         assert_eq!(removed.matches("name: prod").count(), 3);
 
         let markers = "\u{feff}---\napiVersion: v1\nclusters:\t# managed\n- cluster:\n    server: https://x\n  name: prod\ncontexts:# ctxs\n- context:\n    cluster: prod\n    user: prod\n  name: prod\nkind: Config\n...\n";
-        let merged_doc = merge(markers, &ours, "kiri", true).unwrap();
+        let merged_doc = merge(markers, &ours, "hangar", true).unwrap();
         assert!(merged_doc.trim_end().ends_with("\n..."), "{merged_doc:?}");
         assert!(merged_doc.contains("clusters:\t# managed\n"));
         assert!(merged_doc.contains("contexts:# ctxs\n"));
-        assert!(merged_doc.contains("users:\n- name: kiri\n"));
-        assert!(merged_doc.contains("current-context: kiri\n"));
+        assert!(merged_doc.contains("users:\n- name: hangar\n"));
+        assert!(merged_doc.contains("current-context: hangar\n"));
 
-        assert!(merge("apiVersion: v1\nclusters: []\n---\napiVersion: v1\n", &ours, "kiri", false).is_err());
+        assert!(merge("apiVersion: v1\nclusters: []\n---\napiVersion: v1\n", &ours, "hangar", false).is_err());
     }
 }

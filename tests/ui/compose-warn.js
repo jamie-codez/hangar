@@ -8,16 +8,16 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
 const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 ui.vm = "running";
 const ctr = (p) => ({ Id: p + "-db", Names: [`/${p}-db-1`], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": p, "com.docker.compose.service": "db" } });
-kiri.on({ type: "lists", containers: [ctr("shop"), ctr("vault")], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [ctr("shop"), ctr("vault")], images: [], volumes: [], networks: [] });
 const services = [{ name: "db", image: "postgres:16", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] }];
 const proj = (name, o = {}) => ({ name, dir: "/w/" + name, files: [`/w/${name}/compose.yaml`], readable: true, updated: 1, services, containers: [{ service: "db", id: name + "-db", name: `${name}-db-1`, image: "postgres:16", state: "running", status: "Up" }], ...o });
 const WARN = { text: "Hangar can't check this file with DB_PASSWORD hidden. Compose accepts it, so Apply still works.", errkey: "hiddenCheck", errargs: { name: "DB_PASSWORD" } };
-kiri.on({ type: "composeprojects", logos: {}, projects: [proj("shop"), proj("vault", { warn: WARN })] });
+hangar.on({ type: "composeprojects", logos: {}, projects: [proj("shop"), proj("vault", { warn: WARN })] });
 show("compose");
 const TABS = ["structure", "services", "file", "logs"];
 const each = (name, want) => {
   cmpOpen(name);
-  kiri.on({ type: "composefile", name, path: `/w/${name}/compose.yaml`, mtime: 1, hash: "h1", text: "services:\n  db:\n    image: postgres:16\n" });
+  hangar.on({ type: "composefile", name, path: `/w/${name}/compose.yaml`, mtime: 1, hash: "h1", text: "services:\n  db:\n    image: postgres:16\n" });
   return TABS.map((k) => { click(document.querySelector(`[data-cmptab="${k}"]`)); const w = $("cmp-warn"); return [k, w.textContent, [...w.childNodes].filter((n) => n.nodeType === 3).length]; });
 };
 t("a healthy project: nothing under the tabs on any tab, no stray text node", () => {

@@ -1,6 +1,6 @@
 //! The container page, as crates/kiri/src/ui/detail.rs is on the Mac:
 //! inspect, live logs and stats, a command line, a terminal and its files.
-//! The Mac reads files through its NFS mount at ~/Kiri; here they come
+//! The Mac reads files through its NFS mount at ~/Hangar; here they come
 //! through the daemon: listings and previews by exec, saving by the archive
 //! API, so a container must be running to browse it.
 
@@ -341,13 +341,13 @@ fn read_file(container: &str, file: &str) -> std::io::Result<Vec<u8>> {
     tar.get(512..512 + size).map(<[u8]>::to_vec).ok_or_else(|| std::io::Error::other("short archive"))
 }
 
-/// The docker CLI installed beside kiri-win (kiri.ps1 puts it in bin\),
+/// The docker CLI installed beside kiri-win (hangar.ps1 puts it in bin\),
 /// else whichever is on PATH.
 pub fn docker_cli() -> String {
-    // The installed copy first; then the one beside kiri-win.exe (the
+    // The installed copy first; then the one beside hangar-win.exe (the
     // unzipped bundle), but only if it is the one this build shipped; else
     // whatever docker.exe is on PATH, found explicitly.
-    let installed = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Kiri").join("bin").join("docker.exe"));
+    let installed = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Hangar").join("bin").join("docker.exe"));
     if let Some(p) = installed.filter(|p| p.is_file()) {
         return p.to_string_lossy().into_owned();
     }
@@ -366,7 +366,7 @@ pub fn terminal(name: &str, pipe: &str) {
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
         return;
     }
-    // \\.\pipe\kiri is npipe:////./pipe/kiri to the docker CLI. Launch the
+    // \\.\pipe\hangar is npipe:////./pipe/hangar to the docker CLI. Launch the
     // docker CLI directly in its own console, not through `cmd /c start`,
     // which would re-parse `&` etc. in the path. The name is validated above.
     let host = format!("npipe://{}", pipe.replace('\\', "/"));

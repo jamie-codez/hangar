@@ -4,8 +4,8 @@
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const dlg = () => document.querySelector('[aria-labelledby="lang-title"]');
-kiri.on({ type: "langpick" });
-kiri.on({ type: "onboarding", ready: false, user: "ada", checks: { engine: "ok", running: "ok", access: "no", docker: "off", builds: "off" } });
+hangar.on({ type: "langpick" });
+hangar.on({ type: "onboarding", ready: false, user: "ada", checks: { engine: "ok", running: "ok", access: "no", docker: "off", builds: "off" } });
 t("the language step is above the setup checklist", () => {
   if (!dlg()) throw new Error("no language step");
   const r = dlg().getBoundingClientRect();

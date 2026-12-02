@@ -1,7 +1,7 @@
 //! An image's page, Layers and Security, as crates/kiri/src/builds.rs
-//! (`image_layers`) and scan.rs are on the Mac. Kiri's store is inside WSL,
+//! (`image_layers`) and scan.rs are on the Mac. Hangar's store is inside WSL,
 //! so the engine there reads the layers and runs Grype, keeping the scans
-//! beside the store (`/kiri/images/…`, crates/kiri/src/daemon/api.rs); this
+//! beside the store (`/hangar/images/…`, crates/kiri/src/daemon/api.rs); this
 //! asks it, saves an SBOM to Downloads and opens advisory pages.
 
 use std::collections::HashSet;
@@ -22,10 +22,10 @@ fn failed(r: &Response) -> io::Error {
     io::Error::other(if r.status == 404 { "Hangar's engine in WSL is older than this window: update Hangar".to_owned() } else { r.error() })
 }
 
-/// `/kiri/images/<what>?name=…[&at=…]`, as the window's own request.
+/// `/hangar/images/<what>?name=…[&at=…]`, as the window's own request.
 fn get(what: &str, name: &str, at: Option<u64>) -> io::Result<Response> {
     let at = at.map(|a| format!("&at={a}")).unwrap_or_default();
-    let r = client::request_with("GET", &format!("/kiri/images/{what}?name={}{at}", path_escape(name)), None, true)?;
+    let r = client::request_with("GET", &format!("/hangar/images/{what}?name={}{at}", path_escape(name)), None, true)?;
     if !r.ok() {
         return Err(failed(&r));
     }
@@ -51,7 +51,7 @@ pub fn image_layers(name: &str) -> io::Result<Value> {
 /// Scans the image; `progress(phase, percent)` as the Mac's scan::scan.
 pub fn scan(name: &str, progress: &mut dyn FnMut(&str, u8)) -> io::Result<Value> {
     let mut end = None;
-    let status = client::post_lines(&format!("/kiri/images/scan?name={}", path_escape(name)), |v| {
+    let status = client::post_lines(&format!("/hangar/images/scan?name={}", path_escape(name)), |v| {
         if let Some(phase) = v["phase"].as_str() {
             progress(phase, v["pct"].as_u64().unwrap_or(0).min(100) as u8);
         } else if let Some(e) = v["error"].as_str() {

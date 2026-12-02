@@ -1,10 +1,10 @@
 #!/bin/sh
-# Kiri Linux, the WSL2 distro Kiri runs in on Windows: Alpine's minirootfs
-# (pinned, checked), the static kiri binaries and contrib/wsl/kiri-linux.
+# Hangar Linux, the WSL2 distro Hangar runs in on Windows: Alpine's minirootfs
+# (pinned, checked), the static hangar binaries and contrib/wsl/hangar-linux.
 # Runs as an ordinary user in WSL; the archive's files are owned by root.
 # x86_64 for x86-64 PCs, aarch64 for Windows on Arm (the binaries in <dir>
 # must be the same architecture). SHA-256s are Alpine's own .sha256 files.
-#   scripts/kiri-linux.sh <repo> <dir with kiri and kiri-init> <out.tar.gz> [x86_64|aarch64]
+#   scripts/hangar-linux.sh <repo> <dir with hangar and kiri-init> <out.tar.gz> [x86_64|aarch64]
 set -eu
 repo=$1 bin=$2 out=$3 arch=${4:-x86_64}
 case "$arch" in
@@ -32,8 +32,8 @@ write_utc_tzif() {
 root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 tar --no-same-owner -xzf "$cache/$ALPINE" -C "$root"
-install -m 755 "$bin/kiri" "$bin/kiri-init" "$repo/contrib/wsl/kiri-linux/kiri-start" "$root/usr/local/bin/"
-install -m 644 "$repo/contrib/wsl/kiri-linux/wsl.conf" "$root/etc/wsl.conf"
+install -m 755 "$bin/hangar" "$bin/kiri-init" "$repo/contrib/wsl/hangar-linux/hangar-start" "$root/usr/local/bin/"
+install -m 644 "$repo/contrib/wsl/hangar-linux/wsl.conf" "$root/etc/wsl.conf"
 # Bundle zoneinfo and /etc/localtime so WSL 2's Windows-to-Linux timezone sync
 # finds /usr/share/zoneinfo and common `-v /etc/localtime:...` bind mounts
 # never turn /etc/localtime into a directory (#938).

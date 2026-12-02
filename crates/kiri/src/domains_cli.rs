@@ -1,6 +1,6 @@
-//! `kiri domains`: the ports of the container-domain routers
-//! (`http://<name>.kiri.local`), as Settings → Domains shows and changes
-//! them. On Windows it runs in WSL, by the engine's own `kiri` (wsl.rs).
+//! `hangar domains`: the ports of the container-domain routers
+//! (`http://<name>.hangar.local`), as Settings → Domains shows and changes
+//! them. On Windows it runs in WSL, by the engine's own `hangar` (wsl.rs).
 
 use std::io;
 
@@ -8,9 +8,9 @@ use serde_json::{Value, json};
 
 use crate::client;
 
-const USAGE: &str = "usage: kiri domains                          the routers' ports, and whether each runs
-       kiri domains set [--http N] [--https N]   move them (no restart)
-       kiri domains reset                    back to the ports a start gives (a test copy's: off)
+const USAGE: &str = "usage: hangar domains                          the routers' ports, and whether each runs
+       hangar domains set [--http N] [--https N]   move them (no restart)
+       hangar domains reset                    back to the ports a start gives (a test copy's: off)
        --json, with any of them, prints the engine's answer as one line of JSON";
 
 #[derive(Debug, PartialEq)]
@@ -91,17 +91,17 @@ fn run_with(args: &[String], alive: impl FnOnce() -> bool) -> io::Result<()> {
     let args: Vec<String> = args.iter().filter(|a| *a != "--json").cloned().collect();
     let cmd = parse(&args).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
     if !alive() {
-        return Err(io::Error::other("kiri daemon is not running: open Hangar or run `kiri daemon`"));
+        return Err(io::Error::other("hangar daemon is not running: open Hangar or run `hangar daemon`"));
     }
     let v = match cmd {
-        Cmd::Show => client::get("/kiri/domains")?,
+        Cmd::Show => client::get("/hangar/domains")?,
         Cmd::Set { http, https } => {
-            let now = if http.is_none() || https.is_none() { client::get("/kiri/domains")? } else { Value::Null };
+            let now = if http.is_none() || https.is_none() { client::get("/hangar/domains")? } else { Value::Null };
             let keep = |k: &str| now[k]["port"].as_u64().unwrap_or(0);
             let body = json!({"http": http.map_or_else(|| keep("http"), u64::from), "https": https.map_or_else(|| keep("https"), u64::from)});
-            answer(client::request("POST", "/kiri/domains", Some(&body))?)?
+            answer(client::request("POST", "/hangar/domains", Some(&body))?)?
         }
-        Cmd::Reset => answer(client::request("DELETE", "/kiri/domains", None)?)?,
+        Cmd::Reset => answer(client::request("DELETE", "/hangar/domains", None)?)?,
     };
     if json {
         println!("{v}");
@@ -149,8 +149,8 @@ mod tests {
     fn one_line_per_router() {
         let off = json!({"http": {"port": 80, "running": false, "serving": false, "env": null}, "https": {"port": 443, "running": false, "serving": false, "env": null}});
         assert_eq!(format(&off), "HTTP   80     off\nHTTPS  443    off\n");
-        let moved = json!({"http": {"port": 18780, "running": true, "serving": false, "env": "KIRI_HTTP_PORT"}, "https": {"port": 18743, "running": true, "serving": true, "env": null}});
-        assert_eq!(format(&moved), "HTTP   18780  on, a container has the port for now (set by KIRI_HTTP_PORT)\nHTTPS  18743  on\n");
+        let moved = json!({"http": {"port": 18780, "running": true, "serving": false, "env": "HANGAR_HTTP_PORT"}, "https": {"port": 18743, "running": true, "serving": true, "env": null}});
+        assert_eq!(format(&moved), "HTTP   18780  on, a container has the port for now (set by HANGAR_HTTP_PORT)\nHTTPS  18743  on\n");
     }
 
     #[test]
@@ -172,7 +172,7 @@ mod tests {
     fn says_when_the_daemon_is_not_running() {
         for cmd in ["", "--json", "set --http 8080 --https 8443", "set --http 8080 --json", "reset"] {
             let err = run_with(&args(cmd), || false).unwrap_err();
-            assert_eq!(err.to_string(), "kiri daemon is not running: open Hangar or run `kiri daemon`", "{cmd}");
+            assert_eq!(err.to_string(), "hangar daemon is not running: open Hangar or run `hangar daemon`", "{cmd}");
         }
     }
 }

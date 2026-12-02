@@ -3,17 +3,17 @@
 //! The release feed is one small JSON file, `{"version", "url", "sha256"}`
 //! (and optionally `notes`, Markdown for the window's What's new, and
 //! `notes_url`, a runkiri.com page on it), at
-//! `KIRI_UPDATE_URL` (default: `download.runkiri.com/latest-mac-arm64.json`,
+//! `HANGAR_UPDATE_URL` (default: `download.runkiri.com/latest-mac-arm64.json`,
 //! and `latest-mac-x86_64.json` for the Intel build: each Mac has its own app). The
 //! download is checked against the SHA-256, the installed app's own signing
 //! identity, notarization and the version the feed promised before it is
-//! staged beside the app in `.kiri-update/`. Installing swaps the staged app
+//! staged beside the app in `.hangar-update/`. Installing swaps the staged app
 //! in (checking it again first) and keeps the old one until the new one is
 //! in place.
 //!
 //! The window (ui) downloads in the background, then installs on Restart
 //! now, or when it quits after Later (or at its next launch, if that quit
-//! never happened). `kiri update` does it all at once; `--check` only
+//! never happened). `hangar update` does it all at once; `--check` only
 //! reports.
 
 use std::io::{self, Write};
@@ -36,7 +36,7 @@ const FEED: &str = "https://download.runkiri.com/latest-mac-arm64.json";
 /// Intel Macs get the Intel app (`cargo xtask release --arch x86_64`).
 #[cfg(all(not(target_os = "linux"), target_arch = "x86_64"))]
 const FEED: &str = "https://download.runkiri.com/latest-mac-x86_64.json";
-/// Linux reads only the version: its kiri is a .deb or .rpm installed from
+/// Linux reads only the version: its hangar is a .deb or .rpm installed from
 /// runkiri.com, so nothing is downloaded from the feed.
 #[cfg(target_os = "linux")]
 const FEED: &str = "https://download.runkiri.com/latest.json";
@@ -89,7 +89,7 @@ pub fn newer(candidate: &str, current: &str) -> bool {
 
 /// The same guard the registry client (`kiri-image/src/connect.rs`) uses: a
 /// read that sits silent this long fails, so a stalled server cannot hang
-/// `kiri update`'s feed check or download forever.
+/// `hangar update`'s feed check or download forever.
 const STALL: std::time::Duration = std::time::Duration::from_secs(60);
 
 fn agent() -> ureq::Agent {
@@ -105,7 +105,7 @@ fn agent() -> ureq::Agent {
 }
 
 pub fn latest() -> io::Result<Release> {
-    let url = std::env::var("KIRI_UPDATE_URL").unwrap_or_else(|_| FEED.to_owned());
+    let url = std::env::var("HANGAR_UPDATE_URL").unwrap_or_else(|_| FEED.to_owned());
     latest_from(&url)
 }
 
@@ -129,11 +129,11 @@ pub fn app() -> io::Result<PathBuf> {
     app.ok_or_else(|| io::Error::other("Hangar updates replace Hangar.app; this binary is not running from one"))
 }
 
-/// `.kiri-update/` beside the app: on the same volume, so installing is a
+/// `.hangar-update/` beside the app: on the same volume, so installing is a
 /// rename.
 #[cfg(target_os = "macos")]
 fn stage_dir(app: &Path) -> io::Result<PathBuf> {
-    Ok(app.parent().ok_or_else(|| io::Error::other("Hangar.app has no parent directory"))?.join(".kiri-update"))
+    Ok(app.parent().ok_or_else(|| io::Error::other("Hangar.app has no parent directory"))?.join(".hangar-update"))
 }
 
 /// Downloads `release`, checks it and stages it for `install_staged`.
@@ -265,7 +265,7 @@ pub fn restart_engine(expect: &str) -> io::Result<String> {
 }
 
 /// Starts the engine if it is not running: through the LaunchAgent when it
-/// starts this copy of Kiri, so launchd owns the one engine there is, falling
+/// starts this copy of Hangar, so launchd owns the one engine there is, falling
 /// back to spawning the daemon directly when `launchctl kickstart` exits 0
 /// without bringing the engine up (#602). Returns once it answers.
 #[cfg(target_os = "macos")]
@@ -307,7 +307,7 @@ fn start_engine_with(
         }
         sleep(std::time::Duration::from_millis(50));
     }
-    Err(io::Error::other(format!("kiri daemon did not start; see {}", log_display())))
+    Err(io::Error::other(format!("hangar daemon did not start; see {}", log_display())))
 }
 
 #[cfg(target_os = "macos")]
@@ -315,7 +315,7 @@ fn log_path() -> PathBuf {
     crate::client::socket().ok().and_then(|s| Some(s.parent()?.parent()?.join("daemon.log"))).unwrap_or_else(|| PathBuf::from("daemon.log"))
 }
 
-/// `kiri daemon` in its own session, so quitting the window does not take
+/// `hangar daemon` in its own session, so quitting the window does not take
 /// it down; its output goes to daemon.log.
 #[cfg(target_os = "macos")]
 fn spawn_daemon() -> io::Result<()> {
@@ -390,13 +390,13 @@ pub fn wait_for_version(expect: &str, limit: std::time::Duration) -> Option<Stri
     last
 }
 
-/// Whether `new_app` is a genuine Kiri `promised`, newer than this build.
+/// Whether `new_app` is a genuine Hangar `promised`, newer than this build.
 #[cfg(target_os = "macos")]
 fn check(new_app: &Path, app: &Path, promised: &str) -> io::Result<()> {
     // A valid signature is not enough: `--verify` alone passes for any
     // self-consistent signature, including an attacker's own Developer ID or
     // an ad-hoc one. Pin the update to the SAME signing identity as the app
-    // already installed (its designated requirement), so only a genuine Kiri
+    // already installed (its designated requirement), so only a genuine Hangar
     // release is accepted, and require Gatekeeper/notarization acceptance.
     let dr = Command::new("/usr/bin/codesign").args(["-d", "-r", "-"]).arg(app).output()?;
     let requirement = String::from_utf8_lossy(&dr.stdout)
@@ -421,7 +421,7 @@ fn check(new_app: &Path, app: &Path, promised: &str) -> io::Result<()> {
     // A feed for the other kind of Mac would install an app that does not
     // open here.
     let mut head = vec![0u8; 4096];
-    let n = std::fs::File::open(new_app.join("Contents/MacOS/kiri"))?.read(&mut head)?;
+    let n = std::fs::File::open(new_app.join("Contents/MacOS/hangar"))?.read(&mut head)?;
     if !runs_here(&head[..n]) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, format!("the update is not built for this Mac ({})", std::env::consts::ARCH)));
     }
@@ -470,9 +470,9 @@ fn has_cpu(head: &[u8], want: u32) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-const USAGE: &str = "usage: kiri update [--check]";
+const USAGE: &str = "usage: hangar update [--check]";
 #[cfg(target_os = "linux")]
-const USAGE: &str = "usage: kiri update --check";
+const USAGE: &str = "usage: hangar update --check";
 
 pub fn run(args: &[String]) -> io::Result<()> {
     run_with_lookup(args, crate::flavor::dev(), env!("CARGO_PKG_VERSION"), &mut io::stdout(), latest)
@@ -555,9 +555,9 @@ mod tests {
     #[test]
     fn help_skips_release_lookup() {
         #[cfg(target_os = "macos")]
-        assert_eq!(USAGE, "usage: kiri update [--check]");
+        assert_eq!(USAGE, "usage: hangar update [--check]");
         #[cfg(target_os = "linux")]
-        assert_eq!(USAGE, "usage: kiri update --check");
+        assert_eq!(USAGE, "usage: hangar update --check");
 
         for dev in [false, true] {
             for (args, help) in [

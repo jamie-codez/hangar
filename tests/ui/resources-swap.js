@@ -4,7 +4,7 @@
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); };
-const res = (extra) => kiri.on({
+const res = (extra) => hangar.on({
   type: "resources",
   cpus: 4,
   memory_mib: 8192,

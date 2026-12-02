@@ -1,7 +1,7 @@
 // Every share on the account, coloured by computer: this window's own and
-// kiri share's on this Mac are green (the CLI one tagged), another computer's
+// hangar share's on this Mac are green (the CLI one tagged), another computer's
 // are purple External. The plan's limit counts them all.
-kiri.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "kiri-dev", context: "kiri-dev" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, app: "Hangar Dev", ours: "hangar-dev", context: "hangar-dev" });
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
@@ -12,9 +12,9 @@ sh.starting.clear();
 ui.containers.push({ Id: "f1", Names: ["/flower"], Image: "mher/flower:2.0", State: "running", Status: "Up 1 hour", Created: Date.now() / 1000 - 3600, Ports: [{ PublicPort: 8088, PrivatePort: 5555, Type: "tcp" }], Labels: {} });
 const NOW = Date.now() / 1000;
 const WEB = { name: "web-k3x9ab", label: "web", url: "https://web-k3x9.runkiri.cloud", host: "paul-mbp", kind: "app", program: "Hangar Dev", target: "web (localhost:8080)", started: NOW - 840, mine: true, where: "here" };
-const FLOWER = { name: "flower-demo-x1ab23", label: "flower-demo", url: "https://flower-demo-x1.runkiri.cloud", host: "paul-mbp", kind: "cli", program: "kiri share", target: "localhost:8088", started: NOW - 2520, mine: false, where: "here" };
+const FLOWER = { name: "flower-demo-x1ab23", label: "flower-demo", url: "https://flower-demo-x1.runkiri.cloud", host: "paul-mbp", kind: "cli", program: "hangar share", target: "localhost:8088", started: NOW - 2520, mine: false, where: "here" };
 const API = { name: "api-7fq2ab", label: "api", url: "https://api-7fq2.runkiri.cloud", host: "paul-desktop", kind: "app", program: "Hangar Dev", target: "api (localhost:3000)", started: NOW - 7500, mine: false, where: "external" };
-const list = (items, limit = 3) => kiri.on({ type: "sharetunnels", items, limit });
+const list = (items, limit = 3) => hangar.on({ type: "sharetunnels", items, limit });
 list([WEB, FLOWER, API]);
 const card = () => { shCard("list"); return $("sh-modal"); };
 const rowsOf = (el) => [...el.querySelectorAll(".sh-mrow")];
@@ -28,7 +28,7 @@ t("the card: this Mac's shares green, the CLI one tagged, the other computer's p
   const c = card(), rows = rowsOf(c);
   eq(rows.map((r) => r.className), ["sh-mrow live", "sh-mrow live", "sh-mrow ext"], "colours");
   eq(text(rows[1].querySelector("b")), "flower-demoCLI", "CLI tag");
-  eq(text(rows[1].querySelector("small")), "kiri share on this Mac · localhost:8088", "where it came from");
+  eq(text(rows[1].querySelector("small")), "hangar share on this Mac · localhost:8088", "where it came from");
   eq(text(rows[1].querySelector(".sh-mnum")), "42 minup", "time up");
   eq(text(c.querySelector(".sh-mgroup")), "External on other computers", "heading");
   eq(text(rows[2].querySelector("b")), "apiExternal", "External tag");
@@ -52,7 +52,7 @@ t("the Share view: 3 of 3, a slot each by computer, and the rows", () => {
   eq(document.querySelector(".sh-intro").textContent.includes("every link on your account, on any computer"), true, "intro");
   const cli = document.querySelector('.sh-row.cli[data-shname="flower-demo-x1ab23"]');
   eq(cli.classList.contains("live"), true, "CLI row is green");
-  eq(text(cli.querySelector(".sh-sub")), "kiri share on this Mac · localhost:8088", "CLI sub: how long it's up is on the right, not here too");
+  eq(text(cli.querySelector(".sh-sub")), "hangar share on this Mac · localhost:8088", "CLI sub: how long it's up is on the right, not here too");
   eq([...cli.querySelectorAll(".sh-traffic > *")].map(text), ["42 min"], "CLI uptime, once, on the right");
   eq([...cli.querySelectorAll(".sh-acts button")].map((b) => b.title), ["Disconnect"], "no Pause");
   eq(text(document.querySelector(".sh-group")), "External running on other computers on your account", "group");
@@ -81,12 +81,12 @@ t("only another computer sharing: the item still shows, purple", () => {
   eq([text(b), b.classList.contains("ext-only"), b.title], ["1 external", true, "1 shared, on paul-desktop"], "ext only");
   sh.items.set(1, web); list([WEB, FLOWER, API]); renderStatus();
 });
-t("a container whose port kiri share already shares is green Live with the CLI tag", () => {
+t("a container whose port hangar share already shares is green Live with the CLI tag", () => {
   show("containers");
   const cell = [...document.querySelectorAll("tr.row")].find((r) => r.querySelector(".link")?.textContent === "flower").querySelector("td.col-share");
   const b = cell.querySelector(".shc");
   eq([b.classList.contains("live"), text(b)], [true, "LiveCLI"], "Live, tagged");
-  eq([...cell.querySelector(".tip").childNodes].filter((n) => n.nodeName !== "BR").map(text).filter(Boolean), ["Shared by kiri share on this Mac", "flower-demo-x1.runkiri.cloud", "· port 8088 · up 42 min", "Press to see it, or disconnect it."], "hover card");
+  eq([...cell.querySelector(".tip").childNodes].filter((n) => n.nodeName !== "BR").map(text).filter(Boolean), ["Shared by hangar share on this Mac", "flower-demo-x1.runkiri.cloud", "· port 8088 · up 42 min", "Press to see it, or disconnect it."], "hover card");
   eq(getComputedStyle(cell.querySelector(".tip")).display, "none", "only on hover");
   sent.length = 0; b.click();
   eq(sent.filter((x) => x.type === "share").length, 0, "no second tunnel");
@@ -143,24 +143,24 @@ t("Stop on another computer's share asks first, naming that computer", () => {
   show("containers");
 });
 t("one the CLI made on the other computer says so in the question", () => {
-  list([WEB, FLOWER, { ...API, kind: "cli", program: "kiri share" }]);
+  list([WEB, FLOWER, { ...API, kind: "cli", program: "hangar share" }]);
   shStopExt("api-7fq2ab");
   const d = $("sh-stopext");
-  eq(text(d.querySelector(".ext-where small")), "kiri share on paul-desktop · port 3000", "where");
-  eq(d.querySelector("p").textContent.includes("The kiri share there stops."), true, "what happens there");
+  eq(text(d.querySelector(".ext-where small")), "hangar share on paul-desktop · port 3000", "where");
+  eq(d.querySelector("p").textContent.includes("The hangar share there stops."), true, "what happens there");
   d.querySelector("[data-close]").click();
   list([WEB, FLOWER, API]);
 });
 t("the plan-limit error names what holds the slots, and Show shares opens the card", () => {
   sh.reveal.add("postgres"); sent.length = 0;
-  kiri.on({ type: "share", id: 60, source: "postgres", target: "postgres (localhost:5432)", state: "connecting" });
-  kiri.on({ type: "share", id: 60, state: "ended", reason: "your plan allows 3 tunnels at once; close one first", error: true });
+  hangar.on({ type: "share", id: 60, source: "postgres", target: "postgres (localhost:5432)", state: "connecting" });
+  hangar.on({ type: "share", id: 60, state: "ended", reason: "your plan allows 3 tunnels at once; close one first", error: true });
   eq(sent.filter((x) => x.type === "sharetunnels").length > 0, true, "asks what holds them");
   eq(document.querySelectorAll(".toast.cap").length, 0, "waits for the list");
   list([WEB, FLOWER, API]);
   const toastEl = document.querySelector(".toast.error.cap");
   eq(text(toastEl.querySelector("b")), "Couldn't share postgres", "title");
-  eq(text(toastEl.querySelector(".txt")).replace("Show sharesDetails", "").trim(), "Couldn't share postgresYour plan allows 3 tunnels at once, and all 3 are in use: web and flower-demo (kiri share) on this Mac, and api on paul-desktop.", "names them");
+  eq(text(toastEl.querySelector(".txt")).replace("Show sharesDetails", "").trim(), "Couldn't share postgresYour plan allows 3 tunnels at once, and all 3 are in use: web and flower-demo (hangar share) on this Mac, and api on paul-desktop.", "names them");
   eq([...toastEl.querySelectorAll(".who")].map((w) => [w.textContent, w.classList.contains("x")]), [["web", false], ["flower-demo", false], ["api", true]], "the other computer's purple");
   const cell = [...document.querySelectorAll("tr.row")].find((r) => r.querySelector(".link")?.textContent === "postgres").querySelector("td.col-share .shc");
   eq(cell.title.startsWith("Your plan allows 3 tunnels at once, and all 3 are in use: web"), true, "the red cell says the same");
@@ -170,7 +170,7 @@ t("the plan-limit error names what holds the slots, and Show shares opens the ca
 });
 t("a Kubernetes share refused for the limit says the same", () => {
   sh.reveal.add("service default/web :18080");
-  kiri.on({ type: "share", id: 61, source: "service default/web :18080", target: "service default/web :18080", state: "ended", reason: "your plan allows 3 tunnels at once; close one first", error: true });
+  hangar.on({ type: "share", id: 61, source: "service default/web :18080", target: "service default/web :18080", state: "ended", reason: "your plan allows 3 tunnels at once; close one first", error: true });
   list([WEB, FLOWER, API]);
   eq(text(document.querySelector(".toast.cap b")), "Couldn't share service default/web :18080", "title");
   document.querySelector(".toast.cap [data-capdetails]").click();
@@ -184,7 +184,7 @@ t("seen from the other computer, the colours mirror", () => {
   sh.items.set(1, { ...web, url: API.url, source: "api" });
   const rows = rowsOf(card());
   eq(rows.map((r) => r.className), ["sh-mrow live", "sh-mrow ext", "sh-mrow ext"], "colours");
-  eq(rows.slice(1).map((r) => text(r.querySelector("small"))), ["Hangar Dev on paul-mbp · :8080", "kiri share on paul-mbp · :8088"], "which program, where");
+  eq(rows.slice(1).map((r) => text(r.querySelector("small"))), ["Hangar Dev on paul-mbp · :8080", "hangar share on paul-mbp · :8088"], "which program, where");
   $("sh-modal").remove();
   sh.items.set(1, web); list([WEB, FLOWER, API]);
 });
@@ -195,7 +195,7 @@ t("an unchanged list doesn't redraw", () => {
   eq(document.querySelector("#content table") === before, true, "same table");
 });
 t("an edge without the list: own shares only, and no more asking", () => {
-  kiri.on({ type: "sharetunnels", unsupported: true });
+  hangar.on({ type: "sharetunnels", unsupported: true });
   eq([sh.remoteOff, sh.poll, sh.remote], [true, 0, null], "stopped");
   renderStatus();
   eq(text(document.querySelector("[data-shstatus]")), "1 shared", "own only");
@@ -205,9 +205,9 @@ t("an edge without the list: own shares only, and no more asking", () => {
 });
 t("signing out stops polling and forgets the account's tunnels", () => {
   list([WEB, FLOWER, API]);
-  kiri.on({ type: "shareaccount", signedIn: false });
+  hangar.on({ type: "shareaccount", signedIn: false });
   eq([sh.poll, sh.remote, shOthers().length], [0, null, 0], "forgotten");
-  kiri.on({ type: "shareaccount", signedIn: true, login: "octo" });
+  hangar.on({ type: "shareaccount", signedIn: true, login: "octo" });
   eq(!!sh.poll, true, "polls again");
 });
 report(R);

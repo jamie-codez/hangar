@@ -1,6 +1,6 @@
 #!/bin/bash
 # The Linux half of the Windows bundle (cargo xtask windows runs this in
-# WSL): static kiri and kiri-init (musl), so the same binaries run in Kiri
+# WSL): static hangar and kiri-init (musl), so the same binaries run in Hangar
 # Linux (Alpine) and in Ubuntu. x86_64 for x86-64 PCs, aarch64 for Windows
 # on Arm, from either kind of WSL. ring's C code is compiled by zig cc,
 # from a Python venv in ~/.cache, so the distro needs nothing installed.
@@ -61,4 +61,4 @@ fi
 env "CC_${target//-/_}=$cc" "${link[@]}" CARGO_TARGET_DIR="$tdir" \
   cargo build --profile "$profile" -p kiri -p kiri-init --target "$target"
 mkdir -p "$out"
-install -m 755 "$tdir/$target/$profile/kiri" "$tdir/$target/$profile/kiri-init" "$out/"
+install -m 755 "$tdir/$target/$profile/hangar" "$tdir/$target/$profile/kiri-init" "$out/"

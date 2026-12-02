@@ -5,20 +5,20 @@
 # with systemd-resolved has 127.0.0.53 instead, so checks that depend on the
 # WSL shape (#624) pass there whatever the engine does. Usage, as root:
 #
-#   KIRI_TEST_ALLOW_HOST_CHANGES=1 tests/lib/wsl-shape.sh up      # shape the host
-#   KIRI_TEST_ALLOW_HOST_CHANGES=1 tests/lib/wsl-shape.sh down    # put it back
+#   HANGAR_TEST_ALLOW_HOST_CHANGES=1 tests/lib/wsl-shape.sh up      # shape the host
+#   HANGAR_TEST_ALLOW_HOST_CHANGES=1 tests/lib/wsl-shape.sh down    # put it back
 #   tests/lib/wsl-shape.sh status                                 # what is in place
 #
-# `up` adds the address to `lo` (KIRI_SHAPE_ADDR, default 10.255.255.254),
+# `up` adds the address to `lo` (HANGAR_SHAPE_ADDR, default 10.255.255.254),
 # starts a small forwarder there on port 53 (UDP and TCP, python3) to the
-# host's real upstream resolver (KIRI_SHAPE_UPSTREAM, default the first
+# host's real upstream resolver (HANGAR_SHAPE_UPSTREAM, default the first
 # non-loopback one systemd-resolved or /etc/resolv.conf names), and
 # bind-mounts a resolv.conf naming only that address over /etc/resolv.conf.
 # Nothing in /etc is written: the file or symlink there stays as it is, and
 # a reboot undoes the mount, the address and the forwarder by itself.
 #
 # `down` undoes exactly what `up` did, also after a crash part-way: each
-# change is noted in /run/kiri-test-wsl-shape before it is made. While the
+# change is noted in /run/hangar-test-wsl-shape before it is made. While the
 # shape is up, systemd-resolved may take the shaped file's address as a
 # server of its own; `down` restarts it then, so it forgets it.
 #
@@ -27,14 +27,14 @@
 # does all of it around the DNS checks of tests/e2e.sh.
 
 set -u
-STATE=/run/kiri-test-wsl-shape
-ADDR=${KIRI_SHAPE_ADDR:-10.255.255.254}
+STATE=/run/hangar-test-wsl-shape
+ADDR=${HANGAR_SHAPE_ADDR:-10.255.255.254}
 say() { echo "wsl-shape: $*"; }
 die() { echo "wsl-shape: $*" >&2; exit 1; }
 
 guard() {
   [ "$(uname -s)" = Linux ] || die "Linux hosts only"
-  [ "${KIRI_TEST_ALLOW_HOST_CHANGES:-0}" = 1 ] || die "this changes the host's DNS; set KIRI_TEST_ALLOW_HOST_CHANGES=1 to allow it"
+  [ "${HANGAR_TEST_ALLOW_HOST_CHANGES:-0}" = 1 ] || die "this changes the host's DNS; set HANGAR_TEST_ALLOW_HOST_CHANGES=1 to allow it"
   [ "$(id -u)" = 0 ] || die "run as root"
   command -v ip >/dev/null || die "needs ip (iproute2)"
 }
@@ -107,9 +107,9 @@ up() {
   local up_ns target
   if [ -s "$STATE/upstream" ]; then up_ns=$(cat "$STATE/upstream")
   else
-    up_ns=${KIRI_SHAPE_UPSTREAM:-$(upstream_in /run/systemd/resolve/resolv.conf)}
+    up_ns=${HANGAR_SHAPE_UPSTREAM:-$(upstream_in /run/systemd/resolve/resolv.conf)}
     [ -n "$up_ns" ] || up_ns=$(upstream_in /etc/resolv.conf)
-    [ -n "$up_ns" ] || die "no upstream resolver found; set KIRI_SHAPE_UPSTREAM"
+    [ -n "$up_ns" ] || die "no upstream resolver found; set HANGAR_SHAPE_UPSTREAM"
   fi
   if has_addr && forwarder_up && mounted; then say "already up"; status; return 0; fi
   # The file the mount covers: /etc/resolv.conf, or where its symlink leads.

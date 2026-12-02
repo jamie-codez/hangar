@@ -1,5 +1,5 @@
 //! The Workspace: the Dockerfiles, Compose files, Kubernetes manifests and
-//! Terraform files the page edits. They are kept in a folder of Kiri's own
+//! Terraform files the page edits. They are kept in a folder of Hangar's own
 //! (`workspace/` under its state folder), and a file's name says what it is.
 //! The actions run them: Compose starts the project, Dockerfile builds an image,
 //! a manifest is applied to the node, and Terraform's validate, plan and fmt
@@ -133,7 +133,7 @@ fn clip(mut s: String) -> String {
     s
 }
 
-/// The docker CLI Kiri ships, on Kiri's own socket: the same engine as the rest of the page.
+/// The docker CLI Hangar ships, on Hangar's own socket: the same engine as the rest of the page.
 fn docker(args: &[&str]) -> io::Result<String> {
     let cli = client::docker_cli().ok_or_else(|| io::Error::other(tr("no docker CLI found (Hangar.app bundles one)")))?;
     let out = Command::new(cli).env("DOCKER_HOST", format!("unix://{}", client::socket()?.display())).env_remove("DOCKER_CONTEXT").args(args).output()?;

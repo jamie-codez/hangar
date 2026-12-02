@@ -1,6 +1,6 @@
 //! The window's page as every system loads it: index.html with its icons
 //! and the terminal emulator (xterm.js, vendored unmodified in `xterm/`)
-//! spliced into their placeholders. The Mac and Linux window (crates/kiri)
+//! spliced into their placeholders. The Mac and Linux window (crates/hangar)
 //! and Windows (kiri-win includes this file) load the same string, and
 //! scripts/ui-test.py builds it the same way.
 //!
@@ -556,7 +556,7 @@ mod tests {
             assert!(!setup.contains(p), "{p} left in the setup page");
         }
         assert!(setup.contains("function langStep("), "langstep.js missing from the setup page");
-        assert!(page.contains("window.KIRI_LANG = {") && page.contains(&lang::strings_js(lang::resolve(None))), "words missing");
+        assert!(page.contains("window.HANGAR_LANG = {") && page.contains(&lang::strings_js(lang::resolve(None))), "words missing");
         // Each language the page can open in carries the keys and that language
         // alone.
         let (mut worst, mut biggest) = (0, "");

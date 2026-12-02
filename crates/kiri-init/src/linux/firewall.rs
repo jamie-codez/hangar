@@ -1,36 +1,36 @@
-//! A Linux host's own firewall, which must let Kiri's containers through.
+//! A Linux host's own firewall, which must let Hangar's containers through.
 //!
 //! Every base chain on the forward hook sees each forwarded packet, and an
-//! accept in one is not final: any other that drops it wins. Kiri's own
+//! accept in one is not final: any other that drops it wins. Hangar's own
 //! table accepting its containers' traffic is not enough when the host has
 //! another forward chain that drops what it does not know:
 //!
 //! - iptables' FORWARD with policy drop (or an unconditional trailing
 //!   `DROP`/`REJECT` rule): set by Docker when it turns ip_forward on, by
-//!   ufw (its default), or by hand. Kiri adds three rules (`kiri_rules`) with
+//!   ufw (its default), or by hand. Hangar adds three rules (`kiri_rules`) with
 //!   the host's own iptables, into Docker's DOCKER-USER chain when it is
 //!   there, else at the top of FORWARD, and allows gateway DNS on INPUT when
 //!   INPUT's policy is drop (ufw).
-//! - firewalld: Kiri's bridges go into a runtime `kiri` zone with target
-//!   ACCEPT plus a `kiri-forwarding` policy (`ANY -> kiri`, target ACCEPT) so
+//! - firewalld: Hangar's bridges go into a runtime `hangar` zone with target
+//!   ACCEPT plus a `kiri-forwarding` policy (`ANY -> hangar`, target ACCEPT) so
 //!   both outbound multi-NIC/VPN traffic and inbound published-port DNAT work;
-//!   Kiri's own forward chain keeps containers off other programs' bridges.
+//!   Hangar's own forward chain keeps containers off other programs' bridges.
 //! - any other nftables chain on the forward hook with policy drop (an
-//!   /etc/nftables.conf of the administrator's own): Kiri does not change
+//!   /etc/nftables.conf of the administrator's own): Hangar does not change
 //!   another program's nftables chain. It says once in its log, and in
 //!   `docker info`, which rules let its containers through, and while
 //!   forwarding is blocked falls back to user-space relays for published ports.
 //!
-//! Only what Kiri's containers need passes: new connections out through the
-//! uplink Kiri masquerades on, replies, and traffic into Kiri's bridges,
-//! which Kiri's own forward chain judges (replies, published ports, the same
+//! Only what Hangar's containers need passes: new connections out through the
+//! uplink Hangar masquerades on, replies, and traffic into Hangar's bridges,
+//! which Hangar's own forward chain judges (replies, published ports, the same
 //! network). No new connection into another program's bridge (Docker's,
 //! libvirt's) is accepted by these rules.
 //!
 //! Checked when the engine starts, when it brings up a bridge, and after
 //! every nf_tables change (`changed`), so a firewall started, reloaded or
 //! flushed after the engine is covered: the rules are added again, and
-//! Kiri's own table too when a flush took it. A check is one netlink dump of
+//! Hangar's own table too when a flush took it. A check is one netlink dump of
 //! the chains; a program runs only when something must change. On a host
 //! with none of these firewalls nothing runs. Taken out when the engine
 //! stops; rules an engine that crashed left behind are reused, not doubled.
@@ -51,26 +51,26 @@ pub enum Why {
     Stop,
 }
 
-/// Kiri's rules in iptables' filter table FORWARD/DOCKER-USER chains, as
-/// iptables arguments after the chain: containers out to any non-Kiri
-/// interface (primary NIC, VPNs, secondary NICs — while Kiri's own forward
+/// Hangar's rules in iptables' filter table FORWARD/DOCKER-USER chains, as
+/// iptables arguments after the chain: containers out to any non-Hangar
+/// interface (primary NIC, VPNs, secondary NICs — while Hangar's own forward
 /// chain blocks other programs' bridges), their replies wherever they go,
-/// and anything into Kiri's bridges, which Kiri's own forward chain judges.
+/// and anything into Hangar's bridges, which Hangar's own forward chain judges.
 pub fn kiri_rules() -> [Vec<&'static str>; 3] {
     [
-        vec!["-i", "kiri+", "!", "-o", "kiri+", "-m", "comment", "--comment", "kiri", "-j", "ACCEPT"],
-        vec!["-i", "kiri+", "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-m", "comment", "--comment", "kiri", "-j", "ACCEPT"],
-        vec!["-o", "kiri+", "-m", "comment", "--comment", "kiri", "-j", "ACCEPT"],
+        vec!["-i", "hangar+", "!", "-o", "hangar+", "-m", "comment", "--comment", "hangar", "-j", "ACCEPT"],
+        vec!["-i", "hangar+", "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-m", "comment", "--comment", "hangar", "-j", "ACCEPT"],
+        vec!["-o", "hangar+", "-m", "comment", "--comment", "hangar", "-j", "ACCEPT"],
     ]
 }
 
-/// Kiri's rules in iptables' `INPUT` chain when the host's `INPUT` policy is
-/// `DROP` (e.g. ufw): allow only DNS (UDP/TCP port 53) from `kiri+` so
+/// Hangar's rules in iptables' `INPUT` chain when the host's `INPUT` policy is
+/// `DROP` (e.g. ufw): allow only DNS (UDP/TCP port 53) from `hangar+` so
 /// containers reach the gateway's embedded DNS without opening host services.
 pub fn dns_input_rules() -> [Vec<&'static str>; 2] {
     [
-        vec!["-i", "kiri+", "-p", "udp", "-m", "udp", "--dport", "53", "-m", "comment", "--comment", "kiri", "-j", "ACCEPT"],
-        vec!["-i", "kiri+", "-p", "tcp", "-m", "tcp", "--dport", "53", "-m", "comment", "--comment", "kiri", "-j", "ACCEPT"],
+        vec!["-i", "hangar+", "-p", "udp", "-m", "udp", "--dport", "53", "-m", "comment", "--comment", "hangar", "-j", "ACCEPT"],
+        vec!["-i", "hangar+", "-p", "tcp", "-m", "tcp", "--dport", "53", "-m", "comment", "--comment", "hangar", "-j", "ACCEPT"],
     ]
 }
 
@@ -79,7 +79,7 @@ const DOCKER_USER: &str = "DOCKER-USER";
 const FORWARD: &str = "FORWARD";
 const INPUT: &str = "INPUT";
 
-/// Where Kiri's rules go in iptables' filter table of one family: Docker's
+/// Where Hangar's rules go in iptables' filter table of one family: Docker's
 /// DOCKER-USER when it is there (Docker jumps to it first and never empties
 /// it, also when it restarts), else the top of FORWARD when its policy is
 /// drop or it carries an unconditional trailing `DROP`/`REJECT` rule.
@@ -102,7 +102,7 @@ const NF_DROP: u32 = 0;
 /// What the host's nf_tables chains say about its forward and input hooks.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Hook {
-    /// Per family (IPv4, IPv6): where Kiri's rules go in iptables-nft's
+    /// Per family (IPv4, IPv6): where Hangar's rules go in iptables-nft's
     /// filter table.
     pub iptables: [Option<&'static str>; 2],
     /// Per family (IPv4, IPv6): whether iptables-nft's `INPUT` chain has
@@ -110,14 +110,14 @@ pub struct Hook {
     pub input_drop: [bool; 2],
     /// firewalld runs (its `inet firewalld` table), by the handle of a chain
     /// of it: a new one after firewalld reloads or restarts, which drops the
-    /// runtime zone Kiri's bridges were put in.
+    /// runtime zone Hangar's bridges were put in.
     pub firewalld: Option<u64>,
     /// Whether `inet firewalld` has a `filter_FORWARD_POLICIES` chain
-    /// (firewalld >= 0.9), requiring an ingress forwarding policy for `kiri`.
+    /// (firewalld >= 0.9), requiring an ingress forwarding policy for `hangar`.
     pub firewalld_policies: bool,
-    /// Kiri's own forward chain, IPv4 and IPv6: gone after an `nft flush
+    /// Hangar's own forward chain, IPv4 and IPv6: gone after an `nft flush
     /// ruleset` (nftables.service starting or reloading).
-    pub kiri: [bool; 2],
+    pub hangar: [bool; 2],
     /// Other base chains on the forward hook with policy drop, as (family,
     /// table, chain): an nftables.conf of the administrator's.
     pub foreign: Vec<(u8, String, String)>,
@@ -130,13 +130,13 @@ pub fn read_hook(chains: &[Chain]) -> Hook {
         let forward_drop = has("filter", FORWARD).is_some_and(|c| c.policy == Some(NF_DROP));
         h.iptables[i] = iptables_target(has("filter", DOCKER_USER).is_some(), forward_drop);
         h.input_drop[i] = has("filter", INPUT).is_some_and(|c| c.policy == Some(NF_DROP));
-        h.kiri[i] = has("kiri", "forward").is_some();
+        h.hangar[i] = has("hangar", "forward").is_some();
     }
     h.firewalld = chains.iter().filter(|c| c.family == NFPROTO_INET && c.table == "firewalld").map(|c| c.handle).min();
     h.firewalld_policies = chains.iter().any(|c| c.family == NFPROTO_INET && c.table == "firewalld" && c.name == "filter_FORWARD_POLICIES");
     for c in chains {
         let iptables = matches!(c.family, NFPROTO_IPV4 | NFPROTO_IPV6) && c.table == "filter" && c.name == FORWARD;
-        let ours = c.table == "kiri" && c.family != NFPROTO_INET;
+        let ours = c.table == "hangar" && c.family != NFPROTO_INET;
         let firewalld = c.family == NFPROTO_INET && c.table == "firewalld";
         if c.hook == Some(NF_INET_FORWARD) && c.policy == Some(NF_DROP) && matches!(c.family, NFPROTO_INET | NFPROTO_IPV4 | NFPROTO_IPV6) && !iptables && !ours && !firewalld {
             h.foreign.push((c.family, c.table.clone(), c.name.clone()));
@@ -145,28 +145,28 @@ pub fn read_hook(chains: &[Chain]) -> Hook {
     h
 }
 
-/// Kiri's rules in an `iptables -S` listing, as (chain, arguments after
-/// it): the lines with the comment `kiri`, quotes taken off.
+/// Hangar's rules in an `iptables -S` listing, as (chain, arguments after
+/// it): the lines with the comment `hangar`, quotes taken off.
 pub fn kiri_lines(listing: &str) -> Vec<(String, Vec<String>)> {
     listing
         .lines()
         .filter_map(|l| {
             let words: Vec<String> = l.split_whitespace().map(|w| w.trim_matches('"').to_owned()).collect();
-            let ours = words.windows(2).any(|w| w[0] == "--comment" && w[1] == "kiri");
+            let ours = words.windows(2).any(|w| w[0] == "--comment" && w[1] == "hangar");
             (ours && words.len() > 2 && words[0] == "-A").then(|| (words[1].clone(), words[2..].to_vec()))
         })
         .collect()
 }
 
 /// Whether an `iptables -S` listing contains an unconditional `DROP` or
-/// `REJECT` rule in `FORWARD` (ignoring any rule commented with `kiri`).
+/// `REJECT` rule in `FORWARD` (ignoring any rule commented with `hangar`).
 fn listed_forward_unconditional_drop(listing: &str) -> bool {
     listing.lines().any(|l| {
         let words: Vec<&str> = l.split_whitespace().collect();
         if words.len() < 4 || words[0] != "-A" || words[1] != FORWARD {
             return false;
         }
-        if words.windows(2).any(|w| w[0] == "--comment" && w[1].trim_matches('"') == "kiri") {
+        if words.windows(2).any(|w| w[0] == "--comment" && w[1].trim_matches('"') == "hangar") {
             return false;
         }
         let mut i = 2;
@@ -198,7 +198,7 @@ pub fn listed_input_drop(listing: &str) -> bool {
     listing.lines().any(|l| l.trim_end() == format!("-P {INPUT} DROP"))
 }
 
-/// Where Kiri's rules go, from an `iptables -S` listing of the filter
+/// Where Hangar's rules go, from an `iptables -S` listing of the filter
 /// table (iptables-legacy, which only the program reads).
 pub fn listed_target(listing: &str) -> Option<&'static str> {
     let docker_user = listing.lines().any(|l| l.trim_end() == format!("-N {DOCKER_USER}"));
@@ -206,7 +206,7 @@ pub fn listed_target(listing: &str) -> Option<&'static str> {
     iptables_target(docker_user, forward_drop)
 }
 
-/// The changes that bring Kiri's rules in `listing` in line: `kiri_rules()` in
+/// The changes that bring Hangar's rules in `listing` in line: `kiri_rules()` in
 /// `target` (None: nowhere, the engine stopping) and `dns_input_rules()` in
 /// `INPUT` when `allow_dns_input` is true, as iptables arguments (`-D chain …`,
 /// then `-I chain …`). Rules an engine that crashed left behind are kept where
@@ -233,7 +233,7 @@ pub fn iptables_changes(listing: &str, target: Option<&str>, allow_dns_input: bo
     out
 }
 
-/// What the administrator's own forward chain needs to let Kiri's
+/// What the administrator's own forward chain needs to let Hangar's
 /// containers through, as `nft` commands.
 pub fn foreign_advice(family: u8, table: &str, chain: &str) -> String {
     let fam = match family {
@@ -242,9 +242,9 @@ pub fn foreign_advice(family: u8, table: &str, chain: &str) -> String {
         _ => "ip",
     };
     let rules = [
-        "iifname \"kiri*\" oifname != \"kiri*\" accept",
-        "iifname \"kiri*\" ct state established,related accept",
-        "oifname \"kiri*\" accept",
+        "iifname \"hangar*\" oifname != \"hangar*\" accept",
+        "iifname \"hangar*\" ct state established,related accept",
+        "oifname \"hangar*\" accept",
     ];
     let cmds: Vec<String> = rules.iter().map(|r| format!("nft insert rule {fam} {table} {chain} {r}")).collect();
     format!(
@@ -253,7 +253,7 @@ pub fn foreign_advice(family: u8, table: &str, chain: &str) -> String {
     )
 }
 
-/// What Kiri did in one place: nothing yet, its rules are in (the chain
+/// What Hangar did in one place: nothing yet, its rules are in (the chain
 /// or zone), or adding them there failed (said once, and not tried again on
 /// every change while that is still where they go).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -274,15 +274,15 @@ impl Rules {
 struct State {
     /// iptables-nft and iptables-legacy, each for IPv4 and IPv6.
     iptables: [[Rules; 2]; 2],
-    /// Whether Kiri installed INPUT DNS port 53 rules (nft/legacy x v4/v6).
+    /// Whether Hangar installed INPUT DNS port 53 rules (nft/legacy x v4/v6).
     input_dns: [[bool; 2]; 2],
     firewalld: Rules,
     /// The firewalld (by `Hook::firewalld`) that `firewalld` is about.
     firewalld_seen: Option<u64>,
-    /// Whether firewalld blocks ingress forwarding into Kiri bridges (e.g.
-    /// `filter_FORWARD_POLICIES` present without an `ANY -> kiri` policy).
+    /// Whether firewalld blocks ingress forwarding into Hangar bridges (e.g.
+    /// `filter_FORWARD_POLICIES` present without an `ANY -> hangar` policy).
     firewalld_blocked: bool,
-    /// Whether host kernel forwarding into Kiri bridges is blocked (by an
+    /// Whether host kernel forwarding into Hangar bridges is blocked (by an
     /// unmanaged foreign nftables forward drop chain, failed iptables, or
     /// firewalld without an ingress policy), triggering user-space relay fallback.
     forwarding_blocked: bool,
@@ -294,7 +294,7 @@ struct State {
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
-/// Whether the host firewall blocks kernel `FORWARD` into Kiri's bridges,
+/// Whether the host firewall blocks kernel `FORWARD` into Hangar's bridges,
 /// in which case published ports must be relayed in user space (`INPUT`)
 /// rather than DNATed in `prerouting`.
 pub fn forwarding_blocked() -> bool {
@@ -307,11 +307,11 @@ fn compute_forwarding_blocked(iptables_v4_failed: bool, firewalld_blocked: bool,
     iptables_v4_failed || firewalld_blocked || unmanaged_foreign_v4
 }
 
-/// Brings the host's firewall in line with Kiri's needs (see the module
-/// documentation), or takes Kiri's part out of it (`Why::Stop`). `rebuild`
-/// builds Kiri's own tables (IPv4, IPv6) again as last built, when a flush
+/// Brings the host's firewall in line with Hangar's needs (see the module
+/// documentation), or takes Hangar's part out of it (`Why::Stop`). `rebuild`
+/// builds Hangar's own tables (IPv4, IPv6) again as last built, when a flush
 /// took them or their forwarding policy changed; it does nothing for a
-/// table Kiri has not built.
+/// table Hangar has not built.
 pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
     let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let st = guard.get_or_insert_with(State::default);
@@ -337,11 +337,11 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
         let rules = &mut st.iptables[0][i];
         if let Rules::In(chain) = *rules {
             // Gone with a flush, `iptables -F`, a restore of saved rules, or Docker appearing (FORWARD -> DOCKER-USER).
-            if nft_target != Some(chain) || netlink::rules_with(family, "filter", chain, b"kiri\0").unwrap_or(0) < 3 {
+            if nft_target != Some(chain) || netlink::rules_with(family, "filter", chain, b"hangar\0").unwrap_or(0) < 3 {
                 *rules = Rules::None;
             }
         }
-        if st.input_dns[0][i] && (!want_dns || netlink::rules_with(family, "filter", INPUT, b"kiri\0").unwrap_or(0) < 2) {
+        if st.input_dns[0][i] && (!want_dns || netlink::rules_with(family, "filter", INPUT, b"hangar\0").unwrap_or(0) < 2) {
             st.input_dns[0][i] = false;
         }
         // Tried again when the engine starts or makes a bridge, or when
@@ -401,8 +401,8 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
     firewalld(st, hook.firewalld, hook.firewalld_policies, why, &mut warnings);
     let mut unmanaged_foreign_v4 = false;
     for (family, table, chain) in &hook.foreign {
-        // Already let through (a rule naming Kiri's bridges).
-        if netlink::rules_with(*family, table, chain, b"kiri").unwrap_or(0) > 0 {
+        // Already let through (a rule naming Hangar's bridges).
+        if netlink::rules_with(*family, table, chain, b"hangar").unwrap_or(0) > 0 {
             continue;
         }
         if matches!(*family, NFPROTO_INET | NFPROTO_IPV4) {
@@ -420,9 +420,9 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
     let blocked_changed = st.forwarding_blocked != new_blocked;
     st.forwarding_blocked = new_blocked;
     // A flush of the whole ruleset (nftables.service starting or
-    // reloading) took Kiri's own tables. The IPv6 one is there only with an
+    // reloading) took Hangar's own tables. The IPv6 one is there only with an
     // IPv6 network, which `rebuild` knows.
-    let gone = [why == Why::Event && !hook.kiri[0], why == Why::Event && !hook.kiri[1]];
+    let gone = [why == Why::Event && !hook.hangar[0], why == Why::Event && !hook.hangar[1]];
     if gone[0] {
         eprintln!("kiri-init: Hangar's nftables table was removed (a flush of the whole ruleset?); building it again");
     }
@@ -433,7 +433,7 @@ pub fn sync(why: Why, rebuild: impl Fn([bool; 2])) {
     }
 }
 
-/// Brings Kiri's rules in iptables' filter table (`listing`, or listed
+/// Brings Hangar's rules in iptables' filter table (`listing`, or listed
 /// now) in line with `target` and `allow_dns_input`; see `iptables_changes`.
 /// Returns `(forward_rules, all_succeeded)`.
 fn iptables_sync(tool: &Path, listing: Option<&str>, target: Option<&'static str>, allow_dns_input: bool) -> (Rules, bool) {
@@ -475,7 +475,7 @@ fn iptables_sync(tool: &Path, listing: Option<&str>, target: Option<&'static str
     (r, ok)
 }
 
-const ZONE_KIRI: &str = "kiri";
+const ZONE_KIRI: &str = "hangar";
 const ZONE_TRUSTED: &str = "trusted";
 const POLICY_FORWARDING: &str = "kiri-forwarding";
 
@@ -487,9 +487,9 @@ fn firewall_cmd_out(cmd: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// Ensures `kiri` zone (`target=ACCEPT`) and `kiri-forwarding` policy (`ANY -> kiri`,
+/// Ensures `hangar` zone (`target=ACCEPT`) and `kiri-forwarding` policy (`ANY -> hangar`,
 /// `target=ACCEPT`) exist in firewalld runtime, falling back gracefully on older
-/// firewalld without policies or if `kiri` zone creation is rejected.
+/// firewalld without policies or if `hangar` zone creation is rejected.
 /// Returns `(rules_state, forwarding_blocked)`.
 fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
     let rt_zones = firewall_cmd_out(cmd, &["--get-zones"]).unwrap_or_default();
@@ -504,8 +504,8 @@ fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
         let perm_zones = firewall_cmd_out(cmd, &["--permanent", "--get-zones"]).unwrap_or_default();
         let mut perm_ok = perm_zones.split_whitespace().any(|z| z == ZONE_KIRI);
         if !perm_ok {
-            perm_ok = firewall_cmd_out(cmd, &["--permanent", "--new-zone=kiri"]).is_ok()
-                && firewall_cmd_out(cmd, &["--permanent", "--zone=kiri", "--set-target=ACCEPT"]).is_ok();
+            perm_ok = firewall_cmd_out(cmd, &["--permanent", "--new-zone=hangar"]).is_ok()
+                && firewall_cmd_out(cmd, &["--permanent", "--zone=hangar", "--set-target=ACCEPT"]).is_ok();
         }
         if perm_ok {
             need_reload = true;
@@ -520,7 +520,7 @@ fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
         if !perm_ok {
             perm_ok = firewall_cmd_out(cmd, &["--permanent", "--new-policy=kiri-forwarding"]).is_ok()
                 && firewall_cmd_out(cmd, &["--permanent", "--policy=kiri-forwarding", "--add-ingress-zone=ANY"]).is_ok()
-                && firewall_cmd_out(cmd, &["--permanent", "--policy=kiri-forwarding", "--add-egress-zone=kiri"]).is_ok()
+                && firewall_cmd_out(cmd, &["--permanent", "--policy=kiri-forwarding", "--add-egress-zone=hangar"]).is_ok()
                 && firewall_cmd_out(cmd, &["--permanent", "--policy=kiri-forwarding", "--set-target=ACCEPT"]).is_ok();
         }
         if perm_ok {
@@ -536,15 +536,15 @@ fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
 
     let target_zone = if zone_ready { ZONE_KIRI } else { ZONE_TRUSTED };
     let add_arg = format!("--zone={target_zone}");
-    match firewall_cmd_out(cmd, &[&add_arg, "--add-interface=kiri+"]) {
+    match firewall_cmd_out(cmd, &[&add_arg, "--add-interface=hangar+"]) {
         Ok(_) => {
             let blocked = policies_hook && (!zone_ready || !policy_ready);
-            eprintln!("kiri-init: firewalld runs: Hangar's bridges (kiri+) are in its {target_zone} zone until the engine stops");
+            eprintln!("kiri-init: firewalld runs: Hangar's bridges (hangar+) are in its {target_zone} zone until the engine stops");
             (Rules::In(target_zone), blocked)
         }
         Err(why) if why.contains("ZONE_CONFLICT") => {
-            eprintln!("kiri-init: firewalld runs, and Hangar's bridges (kiri+) are in a zone of the administrator's already, which decides what Hangar's containers may reach");
-            let blocked = policies_hook && netlink::rules_with(NFPROTO_INET, "firewalld", "filter_FORWARD_POLICIES", b"kiri").unwrap_or(0) == 0;
+            eprintln!("kiri-init: firewalld runs, and Hangar's bridges (hangar+) are in a zone of the administrator's already, which decides what Hangar's containers may reach");
+            let blocked = policies_hook && netlink::rules_with(NFPROTO_INET, "firewalld", "filter_FORWARD_POLICIES", b"hangar").unwrap_or(0) == 0;
             (Rules::None, blocked)
         }
         Err(why) => {
@@ -554,7 +554,7 @@ fn configure_firewalld(cmd: &Path, policies_hook: bool) -> (Rules, bool) {
     }
 }
 
-/// Puts Kiri's bridges into firewalld's `kiri` zone (plus `kiri-forwarding`
+/// Puts Hangar's bridges into firewalld's `hangar` zone (plus `kiri-forwarding`
 /// policy when supported, falling back to `trusted` on older installations),
 /// runtime interface attachment only, once per firewalld run.
 fn firewalld(st: &mut State, seen: Option<u64>, policies_hook: bool, why: Why, warnings: &mut Vec<String>) {
@@ -580,13 +580,13 @@ fn firewalld(st: &mut State, seen: Option<u64>, policies_hook: bool, why: Why, w
         }
     }
     if st.firewalld.failed() {
-        warnings.push("firewalld: Hangar could not put its bridges (kiri+) in a firewalld zone, so firewalld may reject its containers' traffic; see the engine log".into());
+        warnings.push("firewalld: Hangar could not put its bridges (hangar+) in a firewalld zone, so firewalld may reject its containers' traffic; see the engine log".into());
     } else if st.firewalld_blocked {
-        warnings.push("firewalld: Hangar could not install an ingress forwarding policy for kiri+, so published ports will be relayed in user space".into());
+        warnings.push("firewalld: Hangar could not install an ingress forwarding policy for hangar+, so published ports will be relayed in user space".into());
     }
 }
 
-/// The engine stopping: Kiri's rules out of iptables (where it put them)
+/// The engine stopping: Hangar's rules out of iptables (where it put them)
 /// and its bridges out of firewalld's zone, unless the administrator put
 /// them there for good (the permanent configuration).
 fn stop(st: &mut State) {
@@ -604,8 +604,8 @@ fn stop(st: &mut State) {
     if let Rules::In(zone) = st.firewalld
         && let Some(cmd) = sbin("firewall-cmd")
     {
-        let kept = run(&cmd, &["--permanent", &format!("--zone={zone}"), "--query-interface=kiri+"]).is_some_and(|o| o.trim() == "yes");
-        if !kept && run(&cmd, &[&format!("--zone={zone}"), "--remove-interface=kiri+"]).is_none() {
+        let kept = run(&cmd, &["--permanent", &format!("--zone={zone}"), "--query-interface=hangar+"]).is_some_and(|o| o.trim() == "yes");
+        if !kept && run(&cmd, &[&format!("--zone={zone}"), "--remove-interface=hangar+"]).is_none() {
             eprintln!("kiri-init: Hangar's bridges could not be taken out of firewalld's {zone} zone");
         }
     }
@@ -670,17 +670,17 @@ mod tests {
     #[test]
     fn kiri_rules_accept_only_kiris_own_traffic() {
         let [out, replies, into] = kiri_rules();
-        // New connections out of Kiri's bridges to any non-Kiri interface (VPNs, secondary NICs, WAN), replies anywhere.
-        assert_eq!(out.join(" "), "-i kiri+ ! -o kiri+ -m comment --comment kiri -j ACCEPT");
-        assert_eq!(replies.join(" "), "-i kiri+ -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment kiri -j ACCEPT");
-        // Into Kiri's bridges, where Kiri's forward chain judges.
-        assert_eq!(into.join(" "), "-o kiri+ -m comment --comment kiri -j ACCEPT");
+        // New connections out of Hangar's bridges to any non-Hangar interface (VPNs, secondary NICs, WAN), replies anywhere.
+        assert_eq!(out.join(" "), "-i hangar+ ! -o hangar+ -m comment --comment hangar -j ACCEPT");
+        assert_eq!(replies.join(" "), "-i hangar+ -m conntrack --ctstate RELATED,ESTABLISHED -m comment --comment hangar -j ACCEPT");
+        // Into Hangar's bridges, where Hangar's forward chain judges.
+        assert_eq!(into.join(" "), "-o hangar+ -m comment --comment hangar -j ACCEPT");
     }
 
     #[test]
     fn a_host_without_a_firewall_needs_nothing() {
-        let chains = [chain(2, "kiri", "forward", Some(2), Some(1)), chain(2, "kiri", "postrouting", Some(4), Some(1)), chain(10, "kiri", "forward", Some(2), Some(1))];
-        assert_eq!(read_hook(&chains), Hook { kiri: [true, true], ..Hook::default() });
+        let chains = [chain(2, "hangar", "forward", Some(2), Some(1)), chain(2, "hangar", "postrouting", Some(4), Some(1)), chain(10, "hangar", "forward", Some(2), Some(1))];
+        assert_eq!(read_hook(&chains), Hook { hangar: [true, true], ..Hook::default() });
     }
 
     #[test]
@@ -701,7 +701,7 @@ mod tests {
     fn with_docker_the_rules_stay_in_docker_user() {
         let chains = [chain(2, "filter", "FORWARD", Some(2), Some(0)), chain(2, "filter", "DOCKER-USER", None, None)];
         assert_eq!(read_hook(&chains).iptables, [Some("DOCKER-USER"), None]);
-        // Docker's chain is used even while FORWARD accepts (Docker started after Kiri turned forwarding on).
+        // Docker's chain is used even while FORWARD accepts (Docker started after Hangar turned forwarding on).
         let chains = [chain(2, "filter", "FORWARD", Some(2), Some(1)), chain(2, "filter", "DOCKER-USER", None, None)];
         assert_eq!(read_hook(&chains).iptables, [Some("DOCKER-USER"), None]);
     }
@@ -724,12 +724,12 @@ mod tests {
 
     #[test]
     fn kiris_lines_and_trailing_drops_and_input_drop_are_found_in_a_listing() {
-        let listing = "-P INPUT DROP\n-P FORWARD DROP\n-N ufw-before-forward\n-A FORWARD -o kiri+ -m comment --comment kiri -j ACCEPT\n-A FORWARD -j ufw-before-forward\n-A ufw-before-forward -i kiri+ -j ACCEPT\n-A DOCKER-USER -i kiri+ ! -o kiri+ -m comment --comment \"kiri\" -j ACCEPT\n";
+        let listing = "-P INPUT DROP\n-P FORWARD DROP\n-N ufw-before-forward\n-A FORWARD -o hangar+ -m comment --comment hangar -j ACCEPT\n-A FORWARD -j ufw-before-forward\n-A ufw-before-forward -i hangar+ -j ACCEPT\n-A DOCKER-USER -i hangar+ ! -o hangar+ -m comment --comment \"hangar\" -j ACCEPT\n";
         assert_eq!(
             kiri_lines(listing),
             vec![
-                ("FORWARD".to_owned(), "-o kiri+ -m comment --comment kiri -j ACCEPT".split(' ').map(String::from).collect()),
-                ("DOCKER-USER".to_owned(), "-i kiri+ ! -o kiri+ -m comment --comment kiri -j ACCEPT".split(' ').map(String::from).collect()),
+                ("FORWARD".to_owned(), "-o hangar+ -m comment --comment hangar -j ACCEPT".split(' ').map(String::from).collect()),
+                ("DOCKER-USER".to_owned(), "-i hangar+ ! -o hangar+ -m comment --comment hangar -j ACCEPT".split(' ').map(String::from).collect()),
             ]
         );
         assert_eq!(listed_target(listing), Some("FORWARD"));
@@ -768,11 +768,11 @@ mod tests {
         // Inserted last first, so they end up in order at the top.
         let changes = iptables_changes("-P FORWARD DROP\n", Some("FORWARD"), false);
         assert_eq!(changes.iter().map(|c| c[2].as_str()).collect::<Vec<_>>(), ["-o", "-i", "-i"]);
-        // Old single-uplink rule left behind is replaced by `-i kiri+ ! -o kiri+`.
-        let old = "-P FORWARD DROP\n-A FORWARD -i kiri+ -o eth0 -m comment --comment kiri -j ACCEPT\n";
+        // Old single-uplink rule left behind is replaced by `-i hangar+ ! -o hangar+`.
+        let old = "-P FORWARD DROP\n-A FORWARD -i hangar+ -o eth0 -m comment --comment hangar -j ACCEPT\n";
         let changes = iptables_changes(old, Some("FORWARD"), false);
         assert!(changes.iter().any(|c| c[0] == "-D" && c.contains(&"eth0".to_owned())));
-        assert!(changes.iter().any(|c| c[0] == "-I" && c.windows(3).any(|w| w == ["!", "-o", "kiri+"])));
+        assert!(changes.iter().any(|c| c[0] == "-I" && c.windows(3).any(|w| w == ["!", "-o", "hangar+"])));
         // Under ufw / INPUT DROP, DNS port 53 UDP/TCP rules are added in INPUT only and removed on stop.
         let dns_changes = iptables_changes("-P INPUT DROP\n-P FORWARD DROP\n", Some("FORWARD"), true);
         assert_eq!(dns_changes.iter().filter(|c| c[0] == "-I" && c[1] == "INPUT").count(), 2);
@@ -791,10 +791,10 @@ mod tests {
     #[test]
     fn advice_for_an_nftables_conf_uses_non_kiri_uplinks() {
         let a = foreign_advice(1, "filter", "forward");
-        assert!(a.contains("nft insert rule inet filter forward iifname \"kiri*\" oifname != \"kiri*\" accept"));
-        assert!(a.contains("nft insert rule inet filter forward iifname \"kiri*\" ct state established,related accept"));
-        assert!(a.contains("nft insert rule inet filter forward oifname \"kiri*\" accept"));
-        assert!(foreign_advice(10, "f", "fwd").contains("nft insert rule ip6 f fwd iifname \"kiri*\" oifname != \"kiri*\" accept"));
+        assert!(a.contains("nft insert rule inet filter forward iifname \"hangar*\" oifname != \"hangar*\" accept"));
+        assert!(a.contains("nft insert rule inet filter forward iifname \"hangar*\" ct state established,related accept"));
+        assert!(a.contains("nft insert rule inet filter forward oifname \"hangar*\" accept"));
+        assert!(foreign_advice(10, "f", "fwd").contains("nft insert rule ip6 f fwd iifname \"hangar*\" oifname != \"hangar*\" accept"));
     }
 
     #[test]

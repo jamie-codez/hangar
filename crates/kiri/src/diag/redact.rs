@@ -31,7 +31,7 @@ impl Redactor {
         Redactor::new(std::env::var("HOME").ok(), Vec::new())
     }
 
-    /// For a report: also the Kiri Cloud token, when signed in.
+    /// For a report: also the Hangar Cloud token, when signed in.
     pub fn for_user() -> Redactor {
         Redactor::new(std::env::var("HOME").ok(), crate::share::read_config().token.into_iter().collect())
     }
@@ -546,8 +546,8 @@ mod tests {
 
     #[test]
     fn home_becomes_tilde_but_not_a_longer_name() {
-        let out = r().apply("open /Users/ada/.kiri/logs and /Users/adam/x and /Users/ada");
-        assert_eq!(out, "open ~/.kiri/logs and /Users/adam/x and ~");
+        let out = r().apply("open /Users/ada/.hangar/logs and /Users/adam/x and /Users/ada");
+        assert_eq!(out, "open ~/.hangar/logs and /Users/adam/x and ~");
     }
 
     #[test]
@@ -584,7 +584,7 @@ mod tests {
         assert_eq!(patterns("https://x/?password=hunter2"), "https://x/?password=[redacted]");
         assert_eq!(patterns("-e DB_PASSWORD=hunter2 -e MODE=dev"), "-e DB_PASSWORD=[redacted] -e MODE=dev");
         assert_eq!(patterns("--password='two words' next"), "--password='[redacted]' next");
-        assert_eq!(patterns("KIRI_SHARE_TOKEN=\"abc def\""), "KIRI_SHARE_TOKEN=\"[redacted]\"");
+        assert_eq!(patterns("HANGAR_SHARE_TOKEN=\"abc def\""), "HANGAR_SHARE_TOKEN=\"[redacted]\"");
         assert_eq!(patterns("if token == other"), "if token == other");
         assert_eq!(patterns("a=b token="), "a=b token=");
     }

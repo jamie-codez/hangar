@@ -161,14 +161,14 @@ attempt() {
   tag=$run-$2
   img=kiri-test/stall:$tag by=stall-by-$tag big=stall-big-$tag vol=stall-vol-$tag join=stall-join-$tag second=stall-second-$tag
   names="$names c:stall-seed-$tag c:$join c:$second c:$by c:$big v:$vol i:$img i:$img-c"
-  marker=kiri-start-stall-marker-$tag
+  marker=hangar-start-stall-marker-$tag
   $D run --name stall-seed-$tag alpine sh -c "adduser -D dev && mkdir -p /payload && echo $tag > /payload/tag &&
     dd if=/dev/zero of=/payload/big bs=1M count=$1 2>/dev/null &&
     seq $2 | xargs -n 1000 sh -c 'd=/payload/d\$((\$1 / 10000)); mkdir -p \$d; for f; do echo \$f > \$d/f\$f; done' _ &&
     chown -R dev /payload" >/dev/null 2>"$tmp/err" || say "fail: could not make the test image: $(head -c 300 "$tmp/err")"
   $D commit -c 'USER dev' stall-seed-$tag "$img" >/dev/null 2>"$tmp/err" || say "fail: could not commit the test image: $(head -c 300 "$tmp/err")"
   $D rm -f stall-seed-$tag >/dev/null
-  sum="cd /payload && find . -type f ! -name 'kiri-start-stall-marker-*' | sort | xargs md5sum | md5sum"
+  sum="cd /payload && find . -type f ! -name 'hangar-start-stall-marker-*' | sort | xargs md5sum | md5sum"
   want=$($D run --rm "$img" sh -c "$sum")
   $D run -d --name "$by" alpine sleep 300 >/dev/null
   $D exec "$by" true || say "fail: the bystander container cannot exec"
@@ -189,7 +189,7 @@ attempt() {
     # A second container on the same new volume counts what it sees once it
     # runs: its start must wait for the fill (the marker of `cp` is not
     # part of the folder).
-    job second $D run --rm --name "$second" --mount type=volume,source="$vol",target=/payload "$img" sh -c "find /payload -type f ! -name 'kiri-start-stall-marker-*' | wc -l"
+    job second $D run --rm --name "$second" --mount type=volume,source="$vol",target=/payload "$img" sh -c "find /payload -type f ! -name 'hangar-start-stall-marker-*' | wc -l"
     if [ "$mode" = cp ]; then
       echo marker >"$tmp/$marker"
       job cp $D cp "$tmp/$marker" "$big:/payload/$marker"

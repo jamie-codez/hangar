@@ -6,8 +6,8 @@ const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.pu
 ui.vm = "running";
 const ctrs = Array.from({ length: 26 }, (_, i) => ({ Id: "c" + i, Names: [`/p${i}-web-1`], Image: "nginx", State: "running", Status: "Up 1 hour", Created: 1, Ports: [],
   Labels: { "com.docker.compose.project": "p" + i, "com.docker.compose.service": "web" } }));
-kiri.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
-kiri.on({ type: "usb", devices: Array.from({ length: 12 }, (_, i) => ({ key: "0x0" + i, name: "Dongle " + i, state: "kiri" })) });
+hangar.on({ type: "lists", containers: ctrs, images: [], volumes: [], networks: [] });
+hangar.on({ type: "usb", devices: Array.from({ length: 12 }, (_, i) => ({ key: "0x0" + i, name: "Dongle " + i, state: "hangar" })) });
 const entry = (v) => { const b = document.querySelector(`nav button[data-view="${v}"]`); return { b, lbl: b.querySelector(".lbl"), tag: b.querySelector(".beta"), count: b.querySelector(".count") }; };
 t("no New tag is left", () => { if (document.querySelector("nav .new, .beta.new")) throw new Error(document.querySelector("nav .new, .beta.new").outerHTML); });
 for (const [id] of LANGS) t(`${id}: Compose and USB have no Beta tag, and their names and counts fit`, () => {

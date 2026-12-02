@@ -1,4 +1,4 @@
-# dmgbuild settings for Kiri's drag-to-install disk image (xtask passes the -D values):
+# dmgbuild settings for Hangar's drag-to-install disk image (xtask passes the -D values):
 #   app=<path to Hangar.app>  background=<1x png; a <name>@2x.png next to it is joined into one HiDPI TIFF>
 # A fixed 640x400 (content) icon-view window with no toolbar, sidebar or status bar: the app on the left, an
 # Applications alias on the right, and the background's arrow between them. dmgbuild writes the .DS_Store itself, so

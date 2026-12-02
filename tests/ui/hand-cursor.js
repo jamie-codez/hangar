@@ -26,16 +26,16 @@ function sweep(where, root = document) {
 const click = (el) => el && el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 const now = Math.floor(Date.now() / 1000);
 ui.vm = "running";
-kiri.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "kiri", context: "kiri" });
+hangar.on({ type: "status", version: "0.1.4", dev: true, share: true, app: "Hangar", ours: "hangar", context: "hangar" });
 const C = (id, project, service, state) => ({ Id: id, Names: [`/${project}-${service}-1`], Image: `${service}:dev`, State: state, Status: state === "running" ? "Up 1 hour" : "Exited (0)",
   Created: now - 600, Ports: [{ IP: "0.0.0.0", PrivatePort: 80, PublicPort: 8081, Type: "tcp" }], Labels: { "com.docker.compose.project": project, "com.docker.compose.service": service } });
-kiri.on({ type: "lists", containers: [...ui.containers, C("b1", "blog", "app", "running"), C("b2", "blog", "worker", "exited")],
+hangar.on({ type: "lists", containers: [...ui.containers, C("b1", "blog", "app", "running"), C("b2", "blog", "worker", "exited")],
   images: [{ Id: "sha256:1", RepoTags: ["nginx:alpine"], Size: 5e7, Created: now - 9000 }, { Id: "sha256:2", RepoTags: ["<none>:<none>"], Size: 1e7, Created: now - 9000 }],
   volumes: [{ Name: "pgdata", Driver: "local", CreatedAt: "2026-11-01T00:00:00Z" }], networks: [{ Id: "n1", Name: "blog_default", Driver: "bridge", Created: "2026-11-01T00:00:00Z", IPAM: { Config: [{ Subnet: "172.20.0.0/16" }] } }] });
 const svc = (name) => ({ name, image: name + ":dev", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "blog", dir: "/w/blog", files: ["/w/blog/compose.yaml"], readable: true, services: [svc("app"), svc("worker"), svc("cache")],
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "blog", dir: "/w/blog", files: ["/w/blog/compose.yaml"], readable: true, services: [svc("app"), svc("worker"), svc("cache")],
   containers: [{ service: "app", id: "b1", name: "blog-app-1", image: "app:dev", state: "running", status: "Up" }, { service: "worker", id: "b2", name: "blog-worker-1", image: "worker:dev", state: "exited", status: "Exited (0)" }] }] });
-kiri.on({ type: "k8s", state: "running", ready: true, context: "kiri",
+hangar.on({ type: "k8s", state: "running", ready: true, context: "hangar",
   services: [{ ns: "default", name: "web", type: "LoadBalancer", clusterIP: "10.43.42.10", ports: [{ port: 18080, targetPort: 80, protocol: "TCP" }], selector: { app: "web" }, ingress: [], created: "2026-10-28T00:00:00Z" }],
   pods: [{ ns: "default", name: "web-1", ip: "10.42.0.9", labels: { app: "web" }, status: "Running", phase: "Running", ready: "1/1", allReady: true, restarts: 0, created: "2026-10-28T00:00:00Z",
     containers: [{ name: "c", image: "nginx", ready: true, restarts: 0, state: "running", ports: [{ containerPort: 80, protocol: "TCP" }] }] }] });
@@ -46,7 +46,7 @@ show("containers"); openDetail("b1");
 for (const tab of ["overview", "logs", "terminal", "files"]) {
   setTab(tab);
   if (tab === "files") {
-    kiri.on({ type: "files", name: ui.detail.name, path: "/etc", entries: [{ name: "nginx", dir: true, mtime: now - 60 }, { name: "hosts", dir: false, size: 120, mtime: now - 60 }] });
+    hangar.on({ type: "files", name: ui.detail.name, path: "/etc", entries: [{ name: "nginx", dir: true, mtime: now - 60 }, { name: "hosts", dir: false, size: 120, mtime: now - 60 }] });
     t("the Files browser: a folder's row, a file's row and the path's parts show the hand, across the whole row", () => {
       const rows = [...document.querySelectorAll("table.files tbody tr")];
       const cur = (el) => getComputedStyle(el).cursor;
@@ -56,7 +56,7 @@ for (const tab of ["overview", "logs", "terminal", "files"]) {
     });
     sweep("container files");
     click(document.querySelector("table.files tr[data-file]"));
-    kiri.on({ type: "preview", name: ui.detail.name, path: "/etc/hosts", text: "127.0.0.1 localhost" });
+    hangar.on({ type: "preview", name: ui.detail.name, path: "/etc/hosts", text: "127.0.0.1 localhost" });
   }
   sweep("container " + tab);
 }
@@ -68,7 +68,7 @@ show("settings");
 for (const b of [...document.querySelectorAll("[data-stab]")].map((b) => b.dataset.stab)) { click(document.querySelector(`[data-stab="${b}"]`)); sweep("settings " + b); }
 // A Compose project's page, every tab.
 show("compose"); cmpOpen("blog");
-kiri.on({ type: "composefile", name: "blog", path: "/w/blog/compose.yaml", text: "services:\n  app:\n    image: app:dev\n", hash: "h1" });
+hangar.on({ type: "composefile", name: "blog", path: "/w/blog/compose.yaml", text: "services:\n  app:\n    image: app:dev\n", hash: "h1" });
 for (const tab of ["structure", "services", "file", "logs"]) { click(document.querySelector(`[data-cmptab="${tab}"]`)); sweep("compose " + tab); }
 cmp.open = null;
 // The menus: a container's ⋯ and a project's ⋯.

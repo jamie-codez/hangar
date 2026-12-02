@@ -11,12 +11,12 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
 const click = (el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 const lastToast = () => [...document.querySelectorAll(".toast")].pop()?.textContent || "";
 ui.vm = "running";
-kiri.on({ type: "lists", containers: [{ Id: "d1", Names: ["/shop-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [{ Id: "d1", Names: ["/shop-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": "db" } }], images: [], volumes: [], networks: [] });
 const services = [{ name: "db", image: "postgres:16", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] }];
-const list = (o = {}, ask) => kiri.on({ type: "composeprojects", ask, logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }], ...o }] });
+const list = (o = {}, ask) => hangar.on({ type: "composeprojects", ask, logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }], ...o }] });
 list();
 show("compose");
-const F = (text, hash, o = {}) => kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text, hash, mtime: 1, ...o });
+const F = (text, hash, o = {}) => hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", text, hash, mtime: 1, ...o });
 const edit = (from, to) => { const ta = $("cmp-ta"); ta.value = ta.value.replace(from, to); ta.dispatchEvent(new Event("input")); };
 const open = (text, hash) => { cmpOpen("shop"); F(text, hash); click(document.querySelector('[data-cmptab="file"]')); };
 const GONE = { error: "Hangar can't find this project's compose file" };
@@ -25,9 +25,9 @@ const TEXT = "services:\n  db:\n    image: postgres:16\n";
 t("two services stop after Apply: both are named, each with its logs", () => {
   open(TEXT, "h1");
   edit("postgres:16", "postgres:17");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:17" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:17" }], services });
   click(document.querySelector("[data-cmpapply]"));
-  kiri.on({ type: "composeapply", name: "shop", done: true, ok: true, hash: "h2", failed: [{ svc: "a", id: "ia", status: "Exited (2)" }, { svc: "b", id: "ib", status: "Exited (4)" }] });
+  hangar.on({ type: "composeapply", name: "shop", done: true, ok: true, hash: "h2", failed: [{ svc: "a", id: "ia", status: "Exited (2)" }, { svc: "b", id: "ib", status: "Exited (4)" }] });
   eq([lastToast().includes("a und b"), lastToast().includes("shop")], [true, true], lastToast());
   eq([...document.querySelectorAll("[data-cmplogof]")].map((b) => b.dataset.cmplogof), ["ia", "ib"], "a logs link each");
 });
@@ -47,22 +47,22 @@ t("the file back as it was before it went: no Overwrite, the edits can be applie
   edit("postgres:16", "postgres:19");
   F(undefined, undefined, GONE);
   F(TEXT, "h1");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:19" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:19" }], services });
   eq([!!cmp.conflict, cmp.gone, cmpDirty(), document.querySelector("[data-cmpapply]").disabled], [false, false, true, false], "Apply on");
 });
 t("reloaded mid-Apply: the running Apply shows, with a Cancel that works", () => {
   open(TEXT, "h1");
   edit("postgres:16", "postgres:20");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:20" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:20" }], services });
   click(document.querySelector("[data-cmpapply]"));
-  kiri.on({ type: "composeapply", name: "shop", done: true, ok: false, busy: true, error: "shop is already being applied", errkey: "busy", errargs: { name: "shop" } });
+  hangar.on({ type: "composeapply", name: "shop", done: true, ok: false, busy: true, error: "shop is already being applied", errkey: "busy", errargs: { name: "shop" } });
   eq([cmp.applying?.name, !!document.querySelector("[data-cmpcancel]")], ["shop", true], "running, with Cancel");
-  kiri.on({ type: "composeapply", name: "shop", svc: ["db"], state: "recreating" });
+  hangar.on({ type: "composeapply", name: "shop", svc: ["db"], state: "recreating" });
   eq(cmp.applying?.svc.db, "recreating", "its progress shows");
   sent.length = 0;
   click(document.querySelector("[data-cmpcancel]"));
   eq(sent.some((m) => m.type === "composecancel" && m.name === "shop"), true, "Cancel asks the engine");
-  kiri.on({ type: "composeapply", name: "shop", done: true, ok: false, cancelled: true, changed: [], saved: true, hash: "h9", error: "Apply cancelled", errkey: "cancelled", errargs: {} });
+  hangar.on({ type: "composeapply", name: "shop", done: true, ok: false, cancelled: true, changed: [], saved: true, hash: "h9", error: "Apply cancelled", errkey: "cancelled", errargs: {} });
   eq([cmp.applying, sent.some((m) => m.type === "composefile")], [null, true], "ended; the file read afresh");
 });
 t("a project that never appears: said, and not left waiting", () => {
@@ -79,21 +79,21 @@ t("Hangar's own errors in the list and the plan: in the window's language", () =
   list();
   open(TEXT, "h1");
   edit("postgres:16", "postgres:21");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, error: { line: null, text: "no docker CLI found", errkey: "noCli", errargs: {} } });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, error: { line: null, text: "no docker CLI found", errkey: "noCli", errargs: {} } });
   eq([cmp.plan.error.text.includes("docker-CLI"), cmp.plan.error.text.includes("no docker CLI found")], [true, false], cmp.plan.error.text);
 });
 t("reloaded mid-Apply with an edit of one's own: the edit stays, Apply stays on, and the toast says so", () => {
   cmp.open = null; cmp.file = null;
   open(TEXT, "h1");
   edit("postgres:16", "postgres:22");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:22" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:22" }], services });
   click(document.querySelector("[data-cmpapply]"));
-  kiri.on({ type: "composeapply", name: "shop", done: true, ok: false, busy: true, error: "shop is already being applied", errkey: "busy", errargs: { name: "shop" } });
-  kiri.on({ type: "composeapply", name: "shop", done: true, ok: true, saved: true, hash: "h7" });
+  hangar.on({ type: "composeapply", name: "shop", done: true, ok: false, busy: true, error: "shop is already being applied", errkey: "busy", errargs: { name: "shop" } });
+  hangar.on({ type: "composeapply", name: "shop", done: true, ok: true, saved: true, hash: "h7" });
   const toastText = lastToast();
   // The other Apply saved its own file.
   F(TEXT.replace("postgres:16", "postgres:17"), "h7");
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:17", to: "postgres:22" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:17", to: "postgres:22" }], services });
   eq([/postgres:22/.test(cmp.draft || ""), cmpDirty(), document.querySelector("[data-cmpapply]")?.disabled], [true, true, false], "the edit, with Apply on");
   eq([/angewendet$/.test(toastText), toastText.includes("noch nicht")], [false, true], toastText);
 });

@@ -15,7 +15,7 @@ const MYLOG = ["2026-10-29 15:34:52+00:00 [Note] [Entrypoint]: Entrypoint script
   "2026-10-29 15:34:52+00:00 [ERROR] [Entrypoint]: Database is uninitialized and password option is not specified", "    You need to specify one of the following as an environment variable:",
   "    - MYSQL_ROOT_PASSWORD", "    - MYSQL_ALLOW_EMPTY_PASSWORD", "    - MYSQL_RANDOM_ROOT_PASSWORD"];
 const KINDLOG = ["INFO: ensuring we can execute mount/umount even with userns-remap", "INFO: remounting /sys read-only", "mount: /sys: permission denied.", "       dmesg(1) may have more information after failed mount system call."];
-const lists = (cs) => kiri.on({ type: "lists", containers: cs, images: [{ Id: "sha256:" + "a".repeat(64), RepoTags: ["postgres:17"], Size: 1e8, Created: now - 9e4 }], volumes: [], networks: [] });
+const lists = (cs) => hangar.on({ type: "lists", containers: cs, images: [{ Id: "sha256:" + "a".repeat(64), RepoTags: ["postgres:17"], Size: 1e8, Created: now - 9e4 }], volumes: [], networks: [] });
 const holder = { Id: "h1", Names: ["/siem-postgres-1"], Image: "postgres:17", State: "running", Status: "Up 2 hours", Created: now - 9e3, Labels: {}, Ports: [{ PrivatePort: 5432, PublicPort: 5432, Type: "tcp", IP: "0.0.0.0" }] };
 lists([ctr("pg1", "fast_kalam", "postgres:17"), ctr("os1", "fearless_thompson", "opensearchproject/opensearch:3.3.0"), ctr("k1", "tidy_johnson", "kindest/node:v1.33.1"), ctr("my1", "eager_mandela", "mysql:latest"),
   ctr("u1", "odd_one", "busybox"), ctr("p1", "late_port", "postgres:17", { State: "created", KiriStartedAt: null, KiriFinishedAt: null, KiriExitCode: 0 }), holder]);
@@ -23,15 +23,15 @@ const open = (id, lines) => {
   sent.length = 0;
   if (ui.view !== "containers") show("containers");
   openDetail(id);
-  kiri.on({ type: "inspect", id, info: { Id: id.padEnd(64, "0"), Config: { Image: "x", Env: ["PATH=/usr/bin", "PG_MAJOR=17"] }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
-  if (lines) kiri.on({ type: "lastlogs", id, lines });
+  hangar.on({ type: "inspect", id, info: { Id: id.padEnd(64, "0"), Config: { Image: "x", Env: ["PATH=/usr/bin", "PG_MAJOR=17"] }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
+  if (lines) hangar.on({ type: "lastlogs", id, lines });
 };
 const box = () => document.querySelector(".fix");
 const asked = (type) => sent.filter((m) => m.type === type);
 
 open("pg1", null);
 t("a quick stop asks for the log once", () => { if (asked("lastlogs").length !== 1 || asked("lastlogs")[0].id !== "pg1") throw new Error(JSON.stringify(asked("lastlogs"))); });
-kiri.on({ type: "lastlogs", id: "pg1", lines: PGLOG });
+hangar.on({ type: "lastlogs", id: "pg1", lines: PGLOG });
 t("Postgres: it needs a password, quoting the log", () => {
   if (!/Postgres needs a password to start/.test(box()?.textContent)) throw new Error(box()?.textContent);
   if (!/You must specify POSTGRES_PASSWORD/.test(box().querySelector("q").textContent)) throw new Error(box().querySelector("q").textContent);
@@ -50,7 +50,7 @@ t("Save and start keeps the environment, adds the password, then starts it", () 
   const env = asked("env")[0];
   if (!env || env.id !== "pg1" || JSON.stringify(env.value) !== JSON.stringify(["PATH=/usr/bin", "PG_MAJOR=17", `POSTGRES_PASSWORD=${v}`])) throw new Error(JSON.stringify(env));
   if (!/Starting…/.test(box().textContent) || !document.getElementById("fix-val").disabled) throw new Error("not busy");
-  kiri.on({ type: "inspect", id: "pg1", info: { Id: "pg1".padEnd(64, "0"), Config: { Image: "x", Env: env.value }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
+  hangar.on({ type: "inspect", id: "pg1", info: { Id: "pg1".padEnd(64, "0"), Config: { Image: "x", Env: env.value }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
   if (!asked("container").some((m) => m.action === "start" && m.id === "pg1")) throw new Error("not started");
 });
 t("once it runs, the panel goes and says it started", () => {
@@ -110,7 +110,7 @@ t("anything else: the last error line, as it is", () => {
 });
 
 closeDetail(); open("p1", null);
-kiri.on({ type: "startfailed", id: "p1", error: "driver failed programming external connectivity on endpoint late_port: Bind for 0.0.0.0:5432 failed: port is already allocated" });
+hangar.on({ type: "startfailed", id: "p1", error: "driver failed programming external connectivity on endpoint late_port: Bind for 0.0.0.0:5432 failed: port is already allocated" });
 t("a port taken: who has it, another port, or stop that one", () => {
   if (!new RegExp(`Port 5432 is already in use on this ${HOST}`).test(box()?.textContent)) throw new Error(box()?.textContent);
   if (!/siem-postgres-1 has it/.test(box().textContent)) throw new Error("holder");
@@ -121,15 +121,15 @@ closeDetail();
 t("a running container has no panel", () => { open("h1", null); if (box()) throw new Error("panel on a running one"); });
 
 closeDetail(); show("images");
-kiri.on({ type: "notice", kind: "ok", text: "Started fast_kalam", open: "pg2", image: "postgres:17" });
+hangar.on({ type: "notice", kind: "ok", text: "Started fast_kalam", open: "pg2", image: "postgres:17" });
 lists([...ui.containers, ctr("pg2", "fast_kalam", "postgres:17")]);
-kiri.on({ type: "lastlogs", id: "pg2", lines: PGLOG });
+hangar.on({ type: "lastlogs", id: "pg2", lines: PGLOG });
 t("Images: the Started tip turns red and offers the fix", () => {
   const tip = document.querySelector(".run-tip.fail");
   if (!tip) throw new Error("no red tip: " + document.querySelector(".run-tip")?.outerHTML);
   if (!/fast_kalam stopped: needs POSTGRES_PASSWORD/.test(tip.textContent)) throw new Error(tip.textContent);
   tip.querySelector("[data-tfix]").click();
-  kiri.on({ type: "inspect", id: "pg2", info: { Id: "pg2".padEnd(64, "0"), Config: { Image: "x", Env: [] }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
+  hangar.on({ type: "inspect", id: "pg2", info: { Id: "pg2".padEnd(64, "0"), Config: { Image: "x", Env: [] }, HostConfig: {}, State: { Running: false }, NetworkSettings: {}, Mounts: [] } });
   if (ui.detail?.id !== "pg2" || !document.getElementById("fix-val")) throw new Error("didn't open the fix");
   if (document.activeElement?.id !== "fix-val") throw new Error("field not focused: " + document.activeElement?.outerHTML.slice(0, 60));
 });

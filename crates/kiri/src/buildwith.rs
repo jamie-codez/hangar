@@ -1,6 +1,6 @@
-//! Which builder plain `docker build` uses: Docker's own, or Kiri's.
+//! Which builder plain `docker build` uses: Docker's own, or Hangar's.
 //!
-//! On a machine with no other engine, Kiri's, without asking. On one with
+//! On a machine with no other engine, Hangar's, without asking. On one with
 //! OrbStack, Docker Desktop or another engine, the window asks once
 //! ("Keep building with Docker" is the default), and Settings → Builds
 //! switches it any time, at once, in terminals already open too.
@@ -11,29 +11,29 @@
 //! in which case buildx takes its current builder (`~/.docker/buildx/current`).
 //! Compose and `docker buildx build` take buildx's current builder.
 //!
-//! - Always: a buildx builder named after Kiri's context (`kiri`), a copy
-//!   of Kiri's builder (`kiri-build`: the same BuildKit and cache). A
+//! - Always: a buildx builder named after Hangar's context (`hangar`), a copy
+//!   of Hangar's builder (`kiri-build`: the same BuildKit and cache). A
 //!   builder in buildx's store wins over the context of the same name, so
-//!   `docker --context kiri build` builds on Kiri and loads into Kiri,
+//!   `docker --context hangar build` builds on Hangar and loads into Hangar,
 //!   where buildx would otherwise ask the engine for a BuildKit of its own,
-//!   which Kiri doesn't have. No other context is touched.
+//!   which Hangar doesn't have. No other context is touched.
 //! - Build with Docker: nothing more. Builds follow docker's context, as
-//!   they did before Kiri: OrbStack's builds stay OrbStack's, and once
-//!   docker uses Kiri, builds run on Kiri.
-//! - Build with Kiri: the `builder` alias, and Kiri's builder as buildx's
+//!   they did before Hangar: OrbStack's builds stay OrbStack's, and once
+//!   docker uses Hangar, builds run on Hangar.
+//! - Build with Hangar: the `builder` alias, and Hangar's builder as buildx's
 //!   current builder for every context (what `docker buildx use --global`
 //!   writes). `docker build`, `docker compose build` and `docker buildx
-//!   build` run on Kiri and load into Kiri whatever context docker uses.
+//!   build` run on Hangar and load into Hangar whatever context docker uses.
 //!   Everything else (`docker run`, `ps`, `compose up`…) still follows the
-//!   context, so an image built this way is in Kiri, not in Docker
+//!   context, so an image built this way is in Hangar, not in Docker
 //!   Desktop's store.
 //!
-//! What Kiri changes for "Build with Hangar" (the alias and buildx's current
+//! What Hangar changes for "Build with Hangar" (the alias and buildx's current
 //! builder) is kept as it was in `build.json` first, and choosing Docker
 //! puts it back exactly, unless something else has changed it since.
-//! `kiri build` always builds on Kiri, whichever is chosen.
+//! `hangar build` always builds on Hangar, whichever is chosen.
 //!
-//! The same file serves the Mac and Linux (`kiri build-with`, the window)
+//! The same file serves the Mac and Linux (`hangar build-with`, the window)
 //! and Windows (kiri-win includes it).
 
 use std::io;
@@ -41,18 +41,18 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-/// Docker's builder, or Kiri's.
+/// Docker's builder, or Hangar's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum With {
     Docker,
-    Kiri,
+    Hangar,
 }
 
 impl With {
     pub fn parse(s: &str) -> Option<With> {
         match s {
             "docker" => Some(With::Docker),
-            "kiri" => Some(With::Kiri),
+            "hangar" => Some(With::Hangar),
             _ => None,
         }
     }
@@ -60,13 +60,13 @@ impl With {
     pub fn name(self) -> &'static str {
         match self {
             With::Docker => "docker",
-            With::Kiri => "kiri",
+            With::Hangar => "hangar",
         }
     }
 }
 
-/// Where everything is: docker's config directory, buildx's, Kiri's
-/// `build.json`, and Kiri's builder and context names.
+/// Where everything is: docker's config directory, buildx's, Hangar's
+/// `build.json`, and Hangar's builder and context names.
 #[derive(Debug, Clone)]
 pub struct Places {
     pub docker: PathBuf,
@@ -102,7 +102,7 @@ fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let file = path.file_name().and_then(|n| n.to_str()).unwrap_or("tmp");
     let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let tmp = dir.join(format!(".{file}.kiri-tmp-{}-{seq}", std::process::id()));
+    let tmp = dir.join(format!(".{file}.hangar-tmp-{}-{seq}", std::process::id()));
     let res = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
     if res.is_err() {
         let _ = std::fs::remove_file(&tmp);
@@ -137,28 +137,28 @@ impl Places {
     }
 
     /// Whether to ask: another engine is here, and nobody has chosen. A
-    /// choice Kiri made by itself on a machine that had none at the time is
+    /// choice Hangar made by itself on a machine that had none at the time is
     /// asked about once another engine appears.
     pub fn ask(&self, other: Option<&str>) -> bool {
         let s = self.state();
         other.is_some() && (s["with"].is_null() || s["auto"] == true)
     }
 
-    /// Whether Kiri's builder is in buildx's store yet.
+    /// Whether Hangar's builder is in buildx's store yet.
     pub fn ready(&self) -> bool {
         self.instance(&self.builder).is_file()
     }
 
-    /// Whether `docker build` goes to Kiri's builder in every context now.
+    /// Whether `docker build` goes to Hangar's builder in every context now.
     pub fn taken(&self) -> bool {
         let cfg = read_json(&self.config()).unwrap_or_default();
         let cur = read_json(&self.current()).unwrap_or_default();
         cfg["aliases"]["builder"] == "buildx" && cur["Name"] == self.builder.as_str() && cur["Global"] == true
     }
 
-    /// The builder named after Kiri's context: Kiri's builder under that
+    /// The builder named after Hangar's context: Hangar's builder under that
     /// name. Left alone if one of that name is there that isn't a copy of
-    /// Kiri's.
+    /// Hangar's.
     fn shadow(&self) -> io::Result<()> {
         let ours = read_json(&self.instance(&self.builder))?;
         if ours.get("Name").is_none() {
@@ -177,7 +177,7 @@ impl Places {
         Ok(())
     }
 
-    /// Whether a builder is Kiri's copy: its nodes are Kiri's builder's (`<builder>0`, …).
+    /// Whether a builder is Hangar's copy: its nodes are Hangar's builder's (`<builder>0`, …).
     fn copied(&self, instance: &Value) -> bool {
         let nodes = instance["Nodes"].as_array().map(Vec::as_slice).unwrap_or_default();
         !nodes.is_empty()
@@ -196,8 +196,8 @@ impl Places {
         write_json(&self.state, &s)
     }
 
-    /// Build with Kiri: the alias and the global current builder, after
-    /// keeping what was there. False if Kiri's builder isn't made yet (it
+    /// Build with Hangar: the alias and the global current builder, after
+    /// keeping what was there. False if Hangar's builder isn't made yet (it
     /// is taken once it is: `apply`).
     fn take(&self) -> io::Result<bool> {
         if !self.ready() {
@@ -229,7 +229,7 @@ impl Places {
     }
 
     /// Build with Docker: puts back what `take` kept, where it is still
-    /// as Kiri left it. Also when Kiri's program is gone (appwatch.rs):
+    /// as Hangar left it. Also when Hangar's program is gone (appwatch.rs):
     /// the choice itself is kept, so `apply` takes it again later.
     pub fn give_back(&self) -> io::Result<()> {
         let mut s = self.state();
@@ -271,17 +271,17 @@ impl Places {
         write_json(&self.state, &s)
     }
 
-    /// What was chosen, made so: called whenever Kiri's builder has been
+    /// What was chosen, made so: called whenever Hangar's builder has been
     /// (re)made. Never fights a change made since, such as a `docker buildx
     /// use` of the user's own: only choosing again does that.
     pub fn apply(&self, other: Option<&str>) -> io::Result<()> {
         self.shadow()?;
         let s = self.state();
         match self.saved() {
-            Some(With::Kiri) if s["before"].is_null() => self.take().map(drop),
+            Some(With::Hangar) if s["before"].is_null() => self.take().map(drop),
             Some(With::Docker) => self.give_back(),
             None if other.is_none() => {
-                self.save(With::Kiri, true)?;
+                self.save(With::Hangar, true)?;
                 self.take().map(drop)
             }
             _ => Ok(()),
@@ -293,7 +293,7 @@ impl Places {
         self.save(with, false)?;
         self.shadow()?;
         match with {
-            With::Kiri => self.take().map(drop),
+            With::Hangar => self.take().map(drop),
             With::Docker => self.give_back(),
         }
     }
@@ -301,7 +301,7 @@ impl Places {
     /// For the window: {with, ask, engine, taken, ready, builder, context}.
     pub fn status(&self, other: Option<&str>) -> Value {
         // Not chosen yet: Docker's, which is what happens until someone does.
-        let with = self.saved().unwrap_or(if other.is_some() { With::Docker } else { With::Kiri });
+        let with = self.saved().unwrap_or(if other.is_some() { With::Docker } else { With::Hangar });
         json!({"type": "buildwith", "with": with.name(), "ask": self.ask(other), "engine": other, "taken": self.taken(), "ready": self.ready(), "builder": self.builder, "context": self.context})
     }
 
@@ -345,15 +345,15 @@ pub fn places() -> io::Result<Places> {
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from).ok_or_else(|| io::Error::other("USERPROFILE is not set"))?;
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or_else(|| io::Error::other("LOCALAPPDATA is not set"))?;
     let docker = docker_dir(&home);
-    Ok(Places { buildx: buildx_dir(&docker), docker, state: local.join("Kiri").join("build.json"), builder: crate::builds::BUILDER.get().to_owned(), context: crate::flavor::CONTEXT.get().to_owned() })
+    Ok(Places { buildx: buildx_dir(&docker), docker, state: local.join("Hangar").join("build.json"), builder: crate::builds::BUILDER.get().to_owned(), context: crate::flavor::CONTEXT.get().to_owned() })
 }
 
-/// The engine besides Kiri on this machine, by name, if there is one.
+/// The engine besides Hangar on this machine, by name, if there is one.
 #[cfg(unix)]
 pub fn other_engine() -> Option<&'static str> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     let ours = crate::client::socket().ok().and_then(|s| s.canonicalize().ok());
-    // A socket that is Kiri's own (a /var/run/docker.sock pointing at Kiri) isn't another engine.
+    // A socket that is Hangar's own (a /var/run/docker.sock pointing at Hangar) isn't another engine.
     let live = |p: &Path| p.exists() && p.canonicalize().ok() != ours;
     let name = |p: &Path| {
         let t = p.canonicalize().unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned();
@@ -394,7 +394,7 @@ pub fn other_engine() -> Option<&'static str> {
     apps.iter().find(|(p, _)| Path::new(p).exists()).map(|(_, n)| *n)
 }
 
-/// The engine besides Kiri on this PC, by name, if there is one.
+/// The engine besides Hangar on this PC, by name, if there is one.
 #[cfg(windows)]
 pub fn other_engine() -> Option<&'static str> {
     let under = |var: &str, rel: &str| std::env::var_os(var).is_some_and(|d| Path::new(&d).join(rel).is_file());
@@ -411,7 +411,7 @@ pub fn other_engine() -> Option<&'static str> {
     }
 }
 
-/// After Kiri's builder is (re)made: what was chosen, made so.
+/// After Hangar's builder is (re)made: what was chosen, made so.
 pub fn apply() -> io::Result<()> {
     places()?.apply(other_engine())
 }
@@ -437,9 +437,9 @@ pub fn ask() -> Option<&'static str> {
     places().ok().filter(|p| p.ask(other)).and(other)
 }
 
-const USAGE: &str = "usage: kiri build-with [docker|kiri|status]";
+const USAGE: &str = "usage: hangar build-with [docker|hangar|status]";
 
-/// `kiri build-with [docker|kiri|status]`: says which, or switches.
+/// `hangar build-with [docker|hangar|status]`: says which, or switches.
 #[cfg(any(unix, windows))]
 pub fn cli(args: &[String]) -> io::Result<()> {
     if args.iter().any(|a| matches!(a.as_str(), "-h" | "--help"))
@@ -459,18 +459,18 @@ pub fn cli(args: &[String]) -> io::Result<()> {
     let other = other_engine();
     if let Some(with) = choice {
         p.choose(with)?;
-        if with == With::Kiri && !p.ready() {
+        if with == With::Hangar && !p.ready() {
             crate::builds::ensure_builder();
         }
     }
     let s = p.status(other);
     let builder = &p.builder;
     match (s["with"].as_str(), other) {
-        (Some("kiri"), _) if !p.ready() => println!("docker build builds on Hangar once its builder `{builder}` is made (the window or `kiri setup` makes it while Hangar runs)"),
-        (Some("kiri"), Some(o)) => println!("docker build and docker compose build run on Hangar, whatever docker context is in use; the images are in Hangar, not {o}. `kiri build-with docker` switches back"),
-        (Some("kiri"), None) => println!("docker build and docker compose build run on Hangar (builder `{builder}`)"),
+        (Some("hangar"), _) if !p.ready() => println!("docker build builds on Hangar once its builder `{builder}` is made (the window or `hangar setup` makes it while Hangar runs)"),
+        (Some("hangar"), Some(o)) => println!("docker build and docker compose build run on Hangar, whatever docker context is in use; the images are in Hangar, not {o}. `hangar build-with docker` switches back"),
+        (Some("hangar"), None) => println!("docker build and docker compose build run on Hangar (builder `{builder}`)"),
         (_, o) => println!(
-            "docker build follows docker's context{}: on Hangar when docker uses Hangar. `kiri build` always builds on Hangar; `kiri build-with kiri` sends every build to Hangar",
+            "docker build follows docker's context{}: on Hangar when docker uses Hangar. `hangar build` always builds on Hangar; `hangar build-with hangar` sends every build to Hangar",
             o.map(|o| format!(" ({o}'s builds stay {o}'s)")).unwrap_or_default()
         ),
     }
@@ -483,7 +483,7 @@ mod tests {
 
     fn places(dir: &Path) -> Places {
         let docker = dir.join(".docker");
-        Places { buildx: docker.join("buildx"), docker, state: dir.join(".kiri/build.json"), builder: "kiri-build".into(), context: "kiri".into() }
+        Places { buildx: docker.join("buildx"), docker, state: dir.join(".hangar/build.json"), builder: "kiri-build".into(), context: "hangar".into() }
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -494,7 +494,7 @@ mod tests {
     }
 
     fn builder(p: &Places) {
-        let i = json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "kiri", "DriverOpts": {"default-load": "true"}}], "Dynamic": false});
+        let i = json!({"Name": "kiri-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-build0", "Endpoint": "hangar", "DriverOpts": {"default-load": "true"}}], "Dynamic": false});
         write_bytes(&p.instance("kiri-build"), i.to_string().as_bytes()).unwrap();
     }
 
@@ -508,14 +508,14 @@ mod tests {
         let p = places(&d);
         // Before the builder exists: chosen, taken later.
         p.apply(None).unwrap();
-        assert_eq!(p.saved(), Some(With::Kiri));
+        assert_eq!(p.saved(), Some(With::Hangar));
         assert!(!p.taken());
         builder(&p);
         p.apply(None).unwrap();
         assert!(p.taken());
-        let copy = read_json(&p.instance("kiri")).unwrap();
-        assert_eq!((copy["Name"].as_str(), copy["Nodes"][0]["Name"].as_str()), (Some("kiri"), Some("kiri-build0")));
-        assert_eq!(read_json(&p.current()).unwrap(), json!({"Key": "kiri", "Name": "kiri-build", "Global": true}));
+        let copy = read_json(&p.instance("hangar")).unwrap();
+        assert_eq!((copy["Name"].as_str(), copy["Nodes"][0]["Name"].as_str()), (Some("hangar"), Some("kiri-build0")));
+        assert_eq!(read_json(&p.current()).unwrap(), json!({"Key": "hangar", "Name": "kiri-build", "Global": true}));
         assert!(!p.ask(None));
         // Docker Desktop installed afterwards: asked once.
         assert!(p.ask(Some("Docker Desktop")));
@@ -524,8 +524,8 @@ mod tests {
         assert!(!p.taken());
         assert_eq!(read_json(&p.config()).unwrap(), json!({}));
         assert!(!p.current().exists());
-        // The context's builder stays: it serves `docker --context kiri build`.
-        assert!(p.instance("kiri").is_file());
+        // The context's builder stays: it serves `docker --context hangar build`.
+        assert!(p.instance("hangar").is_file());
     }
 
     #[test]
@@ -533,17 +533,17 @@ mod tests {
         let d = scratch("second");
         let main = places(&d);
         builder(&main);
-        main.choose(With::Kiri).unwrap();
-        // A development build of Kiri, its own state and builder, takes them.
-        let dev = Places { state: d.join(".kiri-layers/build.json"), builder: "kiri-layers-build".into(), context: "kiri-layers".into(), ..places(&d) };
+        main.choose(With::Hangar).unwrap();
+        // A development build of Hangar, its own state and builder, takes them.
+        let dev = Places { state: d.join(".hangar-layers/build.json"), builder: "kiri-layers-build".into(), context: "kiri-layers".into(), ..places(&d) };
         let i = json!({"Name": "kiri-layers-build", "Driver": "docker-container", "Nodes": [{"Name": "kiri-layers-build0", "Endpoint": "kiri-layers"}], "Dynamic": false});
         write_bytes(&dev.instance("kiri-layers-build"), i.to_string().as_bytes()).unwrap();
-        dev.choose(With::Kiri).unwrap();
+        dev.choose(With::Hangar).unwrap();
         assert!(dev.taken() && !main.taken());
         // Its app deleted: the daemon hands back (daemon/mod.rs).
         dev.give_back().unwrap();
         assert!(main.taken(), "builds go to the first Hangar again");
-        assert_eq!(dev.saved(), Some(With::Kiri), "the choice stays");
+        assert_eq!(dev.saved(), Some(With::Hangar), "the choice stays");
         // Taken up again, it takes them again.
         dev.apply(None).unwrap();
         assert!(dev.taken());
@@ -563,11 +563,11 @@ mod tests {
         assert!(p.ask(Some("OrbStack")));
         assert_eq!(read(&p.current()).as_deref(), Some(current));
         assert_eq!(read_json(&p.config()).unwrap(), cfg);
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         assert!(p.taken());
         assert_eq!(read_json(&p.config()).unwrap()["aliases"], json!({"foo": "bar", "builder": "buildx"}));
         // Choosing again keeps the first snapshot.
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         p.choose(With::Docker).unwrap();
         assert_eq!(read_json(&p.config()).unwrap(), cfg);
         assert_eq!(read(&p.current()).as_deref(), Some(current));
@@ -580,13 +580,13 @@ mod tests {
         let p = places(&d);
         builder(&p);
         write_json(&p.config(), &json!({"aliases": {"builder": "mybuilder"}})).unwrap();
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         assert_eq!(read_json(&p.config()).unwrap()["aliases"]["builder"], "buildx");
         p.choose(With::Docker).unwrap();
         assert_eq!(read_json(&p.config()).unwrap(), json!({"aliases": {"builder": "mybuilder"}}));
         // An empty `aliases` that was there stays.
         write_json(&p.config(), &json!({"aliases": {}})).unwrap();
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         p.choose(With::Docker).unwrap();
         assert_eq!(read_json(&p.config()).unwrap(), json!({"aliases": {}}));
     }
@@ -596,9 +596,9 @@ mod tests {
         let d = scratch("since");
         let p = places(&d);
         builder(&p);
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         // `docker buildx use other` afterwards: apply doesn't take it back.
-        let theirs = r#"{"Key":"kiri","Name":"other","Global":false}"#;
+        let theirs = r#"{"Key":"hangar","Name":"other","Global":false}"#;
         write_bytes(&p.current(), theirs.as_bytes()).unwrap();
         p.apply(None).unwrap();
         assert_eq!(read(&p.current()).as_deref(), Some(theirs));
@@ -613,12 +613,12 @@ mod tests {
         let d = scratch("foreign");
         let p = places(&d);
         builder(&p);
-        let foreign = json!({"Name": "kiri", "Driver": "remote", "Nodes": [{"Name": "kiri0", "Endpoint": "tcp://x:1234"}]});
-        write_json(&p.instance("kiri"), &foreign).unwrap();
+        let foreign = json!({"Name": "hangar", "Driver": "remote", "Nodes": [{"Name": "hangar0", "Endpoint": "tcp://x:1234"}]});
+        write_json(&p.instance("hangar"), &foreign).unwrap();
         p.choose(With::Docker).unwrap();
-        assert_eq!(read_json(&p.instance("kiri")).unwrap(), foreign);
+        assert_eq!(read_json(&p.instance("hangar")).unwrap(), foreign);
         p.uninstall().unwrap();
-        assert!(p.instance("kiri").is_file());
+        assert!(p.instance("hangar").is_file());
     }
 
     #[test]
@@ -630,7 +630,7 @@ mod tests {
         assert!(p.taken());
         p.uninstall().unwrap();
         assert_eq!(read_json(&p.config()).unwrap(), json!({}));
-        assert!(!p.current().exists() && !p.instance("kiri").exists() && !p.state.exists());
+        assert!(!p.current().exists() && !p.instance("hangar").exists() && !p.state.exists());
     }
 
     #[test]
@@ -641,7 +641,7 @@ mod tests {
         std::fs::create_dir_all(&p.docker).unwrap();
         for bad in ["[1, 2]", "\"str\"", "true", "null"] {
             std::fs::write(p.config(), bad).unwrap();
-            assert_eq!(p.choose(With::Kiri).unwrap_err().kind(), io::ErrorKind::InvalidData, "{bad}");
+            assert_eq!(p.choose(With::Hangar).unwrap_err().kind(), io::ErrorKind::InvalidData, "{bad}");
             assert_eq!(std::fs::read_to_string(p.config()).unwrap(), bad);
         }
         std::fs::remove_file(p.config()).unwrap();
@@ -649,19 +649,19 @@ mod tests {
         // Corrupt non-object build.json recovers as `{}` without panicking.
         std::fs::create_dir_all(p.state.parent().unwrap()).unwrap();
         std::fs::write(&p.state, "[1, 2]").unwrap();
-        p.choose(With::Kiri).unwrap();
+        p.choose(With::Hangar).unwrap();
         assert!(p.taken());
         p.choose(With::Docker).unwrap();
         assert!(!p.taken());
 
         // Foreign builders whose node names share prefix `kiri-build` (`kiri-builder0`, `kiri-build-dev0`) stay untouched.
         for node_name in ["kiri-builder0", "kiri-build-dev0", "kiri-build"] {
-            let foreign = json!({"Name": "kiri", "Driver": "docker-container", "Nodes": [{"Name": node_name, "Endpoint": "desktop-linux"}]});
-            write_json(&p.instance("kiri"), &foreign).unwrap();
+            let foreign = json!({"Name": "hangar", "Driver": "docker-container", "Nodes": [{"Name": node_name, "Endpoint": "desktop-linux"}]});
+            write_json(&p.instance("hangar"), &foreign).unwrap();
             p.choose(With::Docker).unwrap();
-            assert_eq!(read_json(&p.instance("kiri")).unwrap(), foreign, "{node_name}");
+            assert_eq!(read_json(&p.instance("hangar")).unwrap(), foreign, "{node_name}");
             p.uninstall().unwrap();
-            assert!(p.instance("kiri").is_file(), "{node_name}");
+            assert!(p.instance("hangar").is_file(), "{node_name}");
         }
         let _ = std::fs::remove_dir_all(&d);
     }

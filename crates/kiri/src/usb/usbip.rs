@@ -308,7 +308,7 @@ fn read_loop<B: Backend + ?Sized>(
                         let _ = done.send(());
                     });
                     if let Err(e) = spawned {
-                        eprintln!("kiri usb: no thread for endpoint {key:02x}: {e}");
+                        eprintln!("hangar usb: no thread for endpoint {key:02x}: {e}");
                     }
                     tx
                 });
@@ -333,7 +333,7 @@ pub fn connect(socket: &Path, location: &str, name: &str, speed: u32, devid: u32
     let name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '+' }).collect();
     write!(
         &stream,
-        "POST /kiri/usb?location={location}&name={name}&speed={speed}&devid={devid} HTTP/1.1\r\nHost: kiri\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Length: 0\r\n\r\n"
+        "POST /hangar/usb?location={location}&name={name}&speed={speed}&devid={devid} HTTP/1.1\r\nHost: hangar\r\nConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Length: 0\r\n\r\n"
     )?;
     let mut r = BufReader::new(stream.try_clone()?);
     let mut line = String::new();

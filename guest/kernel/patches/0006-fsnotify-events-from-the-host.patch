@@ -63,8 +63,8 @@
 +#include <linux/string.h>
 +#include <linux/uaccess.h>
 +
-+#define KIRI_SHARE "/mnt/mac"
-+#define KIRI_SCOPED (LOOKUP_BENEATH | LOOKUP_NO_SYMLINKS | LOOKUP_NO_XDEV | LOOKUP_NO_MAGICLINKS)
++#define HANGAR_SHARE "/mnt/mac"
++#define HANGAR_SCOPED (LOOKUP_BENEATH | LOOKUP_NO_SYMLINKS | LOOKUP_NO_XDEV | LOOKUP_NO_MAGICLINKS)
 +
 +/* Drop a cached file or negative dentry so the next lookup asks the Mac.
 + * Directories and mount points stay reachable. */
@@ -150,7 +150,7 @@
 +
 +	if (slash) {
 +		*slash = '\0';
-+		err = vfs_path_lookup(share->dentry, share->mnt, rel, KIRI_SCOPED | LOOKUP_DIRECTORY, &parent);
++		err = vfs_path_lookup(share->dentry, share->mnt, rel, HANGAR_SCOPED | LOOKUP_DIRECTORY, &parent);
 +		*slash = '/';
 +		if (err)
 +			return err;
@@ -177,7 +177,7 @@
 +			dput(cached);
 +		}
 +	}
-+	err = vfs_path_lookup(share->dentry, share->mnt, rel, KIRI_SCOPED, &target);
++	err = vfs_path_lookup(share->dentry, share->mnt, rel, HANGAR_SCOPED, &target);
 +	if (err)
 +		goto out;
 +	switch (op) {
@@ -205,10 +205,10 @@
 +/* PATH below the share, or NULL if the line names anything else. */
 +static char *kiri_relative(char *path)
 +{
-+	size_t n = strlen(KIRI_SHARE);
++	size_t n = strlen(HANGAR_SHARE);
 +	char *rel;
 +
-+	if (strncmp(path, KIRI_SHARE "/", n + 1))
++	if (strncmp(path, HANGAR_SHARE "/", n + 1))
 +		return NULL;
 +	rel = path + n + 1;
 +	if (!rel[0] || rel[0] == '/' || rel[strlen(rel) - 1] == '/')
@@ -227,7 +227,7 @@
 +		return -EPERM;
 +	if (count == 0 || count > PATH_MAX + 4)
 +		return -EINVAL;
-+	if (kern_path(KIRI_SHARE, 0, &share))
++	if (kern_path(HANGAR_SHARE, 0, &share))
 +		return -ENOENT;
 +	if (share.dentry != share.mnt->mnt_root || share.dentry->d_sb->s_magic != FUSE_SUPER_MAGIC) {
 +		path_put(&share);

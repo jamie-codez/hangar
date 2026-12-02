@@ -10,9 +10,9 @@ use std::time::Duration;
 /// How long a client's request may take to come before it is answered anyway.
 pub const REQUEST_WAIT: Duration = Duration::from_secs(2);
 
-/// What a docker client is told while Kiri is stopped (explicit Stop in the
+/// What a docker client is told while Hangar is stopped (explicit Stop in the
 /// window or tray): matches `crates/kiri/src/daemon/engine.rs::STOPPED`.
-pub const STOPPED: &str = "Hangar is stopped: run `kiri start`, or press Start in the Hangar window, to run containers again";
+pub const STOPPED: &str = "Hangar is stopped: run `hangar start`, or press Start in the Hangar window, to run containers again";
 
 /// Strips an optional Docker API version prefix (`/v1.47`) from `path`,
 /// matching `crates/kiri/src/daemon/http.rs::strip_version`.
@@ -49,20 +49,20 @@ fn matches_post_endpoint(request: &[u8], endpoint: &str) -> bool {
     strip_version(path) == endpoint
 }
 
-/// Whether the first HTTP request line in `request` is `POST /kiri/wake`
+/// Whether the first HTTP request line in `request` is `POST /hangar/wake`
 /// (or versioned `POST /v*/kiri/wake`).
 pub fn is_wake_request(request: &[u8]) -> bool {
-    matches_post_endpoint(request, "/kiri/wake")
+    matches_post_endpoint(request, "/hangar/wake")
 }
 
-/// Whether the first HTTP request line in `request` is `POST /kiri/stop`
+/// Whether the first HTTP request line in `request` is `POST /hangar/stop`
 /// (or versioned `POST /v*/kiri/stop`).
 pub fn is_stop_request(request: &[u8]) -> bool {
-    matches_post_endpoint(request, "/kiri/stop")
+    matches_post_endpoint(request, "/hangar/stop")
 }
 
-/// Returns `Some(d)` only when `distro` is Kiri's dedicated bundled distro
-/// (`kiri_distro`, i.e. `"kiri"`). Never returns a shared user distro such as
+/// Returns `Some(d)` only when `distro` is Hangar's dedicated bundled distro
+/// (`kiri_distro`, i.e. `"hangar"`). Never returns a shared user distro such as
 /// Ubuntu so explicit Stop / Stop-on-quit never kills unrelated WSL shells.
 pub fn terminate_target<'a>(distro: Option<&'a str>, kiri_distro: &str) -> Option<&'a str> {
     distro.filter(|&d| d == kiri_distro)
@@ -73,10 +73,10 @@ pub fn terminate_target<'a>(distro: Option<&'a str>, kiri_distro: &str) -> Optio
 pub enum GateDecision {
     /// Engine is not stopped: forward normally.
     Forward,
-    /// Engine was stopped and the request is `POST /kiri/wake` (or `/v*/kiri/wake`):
+    /// Engine was stopped and the request is `POST /hangar/wake` (or `/v*/kiri/wake`):
     /// gate and marker are now cleared; forward the already-read request bytes.
     Wake,
-    /// Engine is already stopped and the request is `POST /kiri/stop`: reply
+    /// Engine is already stopped and the request is `POST /hangar/stop`: reply
     /// HTTP 204 No Content immediately without spawning `wsl.exe`.
     AlreadyStopped,
     /// Engine is stopped and the request is not a wake: reply HTTP 503 with
@@ -85,8 +85,8 @@ pub enum GateDecision {
 }
 
 /// Windows-side stopped gate (`AtomicBool`) mirrored on disk at
-/// `%LOCALAPPDATA%\Kiri\stopped` so `kiri-win.exe` keeps WSL off after an
-/// explicit Stop and across restarts until Start or `kiri start`.
+/// `%LOCALAPPDATA%\Hangar\stopped` so `hangar-win.exe` keeps WSL off after an
+/// explicit Stop and across restarts until Start or `hangar start`.
 pub struct StoppedGate {
     stopped: AtomicBool,
 }
@@ -126,7 +126,7 @@ impl StoppedGate {
     }
 
     /// Decides what to do with `first_request` when the pipe server saw
-    /// `is_stopped()`. Clears the gate and marker on `POST /kiri/wake`.
+    /// `is_stopped()`. Clears the gate and marker on `POST /hangar/wake`.
     pub fn inspect_request(&self, first_request: &[u8], marker: Option<&Path>) -> GateDecision {
         if !self.is_stopped() {
             return GateDecision::Forward;
@@ -152,7 +152,7 @@ pub fn message(why: Option<&str>) -> String {
         Some(why) if why.contains("emergency_ro") || why.contains("mounted read-only") || why.contains("remounted read-only") => {
             format!("Hangar's engine did not start: {why}")
         }
-        Some(why) => format!("Hangar's engine did not start: {why}. Run `kiri start`, or open Hangar and press Start"),
+        Some(why) => format!("Hangar's engine did not start: {why}. Run `hangar start`, or open Hangar and press Start"),
         None => "Hangar's engine closed the connection without answering".to_owned(),
     }
 }
@@ -216,8 +216,8 @@ mod tests {
     /// What docker prints: the reason, and what to do about it.
     #[test]
     fn a_refusal_says_why_and_what_to_do() {
-        let m = message(Some("kiri daemon exited as it started; see /var/log/kiri.log"));
-        assert_eq!(m, "Hangar's engine did not start: kiri daemon exited as it started; see /var/log/kiri.log. Run `kiri start`, or open Hangar and press Start");
+        let m = message(Some("hangar daemon exited as it started; see /var/log/kiri.log"));
+        assert_eq!(m, "Hangar's engine did not start: hangar daemon exited as it started; see /var/log/kiri.log. Run `hangar start`, or open Hangar and press Start");
         let (head, body) = split(&refusal(false, &m));
         assert!(head.starts_with("HTTP/1.1 503 Service Unavailable\r\n"), "{head}");
         assert!(head.contains("Content-Type: application/json") && head.contains("Connection: close"), "{head}");
@@ -281,7 +281,7 @@ mod tests {
     fn stopped_gate_persists_and_initializes_from_marker() {
         let dir = std::env::temp_dir().join(format!("kiri-win-stopped-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let marker = dir.join("Kiri").join("stopped");
+        let marker = dir.join("Hangar").join("stopped");
 
         let gate = StoppedGate::new();
         assert!(!gate.init_from(Some(&marker)));
@@ -303,9 +303,9 @@ mod tests {
         let after_start = StoppedGate::new();
         assert!(!after_start.init_from(Some(&marker)));
 
-        // POST /kiri/stop while already stopped returns AlreadyStopped and keeps the marker.
+        // POST /hangar/stop while already stopped returns AlreadyStopped and keeps the marker.
         gate.set(true, Some(&marker));
-        assert_eq!(gate.inspect_request(b"POST /kiri/stop HTTP/1.1\r\nHost: kiri\r\n\r\n", Some(&marker)), GateDecision::AlreadyStopped);
+        assert_eq!(gate.inspect_request(b"POST /hangar/stop HTTP/1.1\r\nHost: hangar\r\n\r\n", Some(&marker)), GateDecision::AlreadyStopped);
         assert!(gate.is_stopped());
         assert!(marker.is_file());
 
@@ -316,25 +316,25 @@ mod tests {
     fn stopped_gate_allows_wake_and_refuses_other_requests_with_503() {
         let dir = std::env::temp_dir().join(format!("kiri-win-wake-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let marker = dir.join("Kiri").join("stopped");
+        let marker = dir.join("Hangar").join("stopped");
 
         // Request matcher coverage.
-        assert!(is_wake_request(b"POST /kiri/wake HTTP/1.1\r\nHost: kiri\r\n\r\n"));
-        assert!(is_wake_request(b"POST /kiri/wake HTTP/1.0\r\n\r\n"));
-        assert!(is_wake_request(b"POST /kiri/wake?from=cli HTTP/1.1\r\n\r\n"));
-        assert!(is_wake_request(b"POST /v1.47/kiri/wake HTTP/1.1\r\nHost: kiri\r\n\r\n"));
-        assert!(is_wake_request(b"POST /v1.24/kiri/wake?x=1 HTTP/1.1\r\n\r\n"));
-        assert!(!is_wake_request(b"GET /kiri/wake HTTP/1.1\r\n\r\n"));
+        assert!(is_wake_request(b"POST /hangar/wake HTTP/1.1\r\nHost: hangar\r\n\r\n"));
+        assert!(is_wake_request(b"POST /hangar/wake HTTP/1.0\r\n\r\n"));
+        assert!(is_wake_request(b"POST /hangar/wake?from=cli HTTP/1.1\r\n\r\n"));
+        assert!(is_wake_request(b"POST /v1.47/hangar/wake HTTP/1.1\r\nHost: hangar\r\n\r\n"));
+        assert!(is_wake_request(b"POST /v1.24/hangar/wake?x=1 HTTP/1.1\r\n\r\n"));
+        assert!(!is_wake_request(b"GET /hangar/wake HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"HEAD /_ping HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"GET /_ping HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"GET /v1.47/containers/json HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"POST /containers/create HTTP/1.1\r\n\r\n"));
-        assert!(!is_wake_request(b"POST /kiri/stop HTTP/1.1\r\n\r\n"));
-        assert!(is_stop_request(b"POST /kiri/stop HTTP/1.1\r\nHost: kiri\r\n\r\n"));
-        assert!(is_stop_request(b"POST /v1.47/kiri/stop HTTP/1.1\r\nHost: kiri\r\n\r\n"));
-        assert!(!is_stop_request(b"GET /kiri/stop HTTP/1.1\r\n\r\n"));
-        assert!(!is_stop_request(b"POST /kiri/wake HTTP/1.1\r\n\r\n"));
-        assert!(!is_wake_request(b"POST /kiri/wake/extra HTTP/1.1\r\n\r\n"));
+        assert!(!is_wake_request(b"POST /hangar/stop HTTP/1.1\r\n\r\n"));
+        assert!(is_stop_request(b"POST /hangar/stop HTTP/1.1\r\nHost: hangar\r\n\r\n"));
+        assert!(is_stop_request(b"POST /v1.47/hangar/stop HTTP/1.1\r\nHost: hangar\r\n\r\n"));
+        assert!(!is_stop_request(b"GET /hangar/stop HTTP/1.1\r\n\r\n"));
+        assert!(!is_stop_request(b"POST /hangar/wake HTTP/1.1\r\n\r\n"));
+        assert!(!is_wake_request(b"POST /hangar/wake/extra HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"POST /v/kiri/wake HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b"POST /v./kiri/wake HTTP/1.1\r\n\r\n"));
         assert!(!is_wake_request(b""));
@@ -347,11 +347,11 @@ mod tests {
         // and leave the gate + marker intact.
         gate.set(true, Some(&marker));
         for req in [
-            b"GET /_ping HTTP/1.1\r\nHost: kiri\r\n\r\n".as_slice(),
-            b"HEAD /_ping HTTP/1.1\r\nHost: kiri\r\n\r\n".as_slice(),
+            b"GET /_ping HTTP/1.1\r\nHost: hangar\r\n\r\n".as_slice(),
+            b"HEAD /_ping HTTP/1.1\r\nHost: hangar\r\n\r\n".as_slice(),
             b"GET /v1.47/containers/json HTTP/1.1\r\n\r\n".as_slice(),
             b"POST /containers/create HTTP/1.1\r\n\r\n".as_slice(),
-            b"GET /kiri/wake HTTP/1.1\r\n\r\n".as_slice(),
+            b"GET /hangar/wake HTTP/1.1\r\n\r\n".as_slice(),
             b"".as_slice(),
         ] {
             assert_eq!(gate.inspect_request(req, Some(&marker)), GateDecision::Refuse);
@@ -366,20 +366,20 @@ mod tests {
             }
         }
 
-        // POST /kiri/wake clears the gate and removes the marker.
-        assert_eq!(gate.inspect_request(b"POST /kiri/wake HTTP/1.1\r\nHost: kiri\r\n\r\n", Some(&marker)), GateDecision::Wake);
+        // POST /hangar/wake clears the gate and removes the marker.
+        assert_eq!(gate.inspect_request(b"POST /hangar/wake HTTP/1.1\r\nHost: hangar\r\n\r\n", Some(&marker)), GateDecision::Wake);
         assert!(!gate.is_stopped());
         assert!(!marker.exists());
 
-        // Versioned POST /v1.47/kiri/wake also wakes and clears the marker.
+        // Versioned POST /v1.47/hangar/wake also wakes and clears the marker.
         gate.set(true, Some(&marker));
-        assert_eq!(gate.inspect_request(b"POST /v1.47/kiri/wake HTTP/1.1\r\nHost: kiri\r\n\r\n", Some(&marker)), GateDecision::Wake);
+        assert_eq!(gate.inspect_request(b"POST /v1.47/hangar/wake HTTP/1.1\r\nHost: hangar\r\n\r\n", Some(&marker)), GateDecision::Wake);
         assert!(!gate.is_stopped());
         assert!(!marker.exists());
 
-        // POST /kiri/stop while already stopped returns AlreadyStopped and keeps the marker.
+        // POST /hangar/stop while already stopped returns AlreadyStopped and keeps the marker.
         gate.set(true, Some(&marker));
-        assert_eq!(gate.inspect_request(b"POST /kiri/stop HTTP/1.1\r\nHost: kiri\r\n\r\n", Some(&marker)), GateDecision::AlreadyStopped);
+        assert_eq!(gate.inspect_request(b"POST /hangar/stop HTTP/1.1\r\nHost: hangar\r\n\r\n", Some(&marker)), GateDecision::AlreadyStopped);
         assert!(gate.is_stopped());
         assert!(marker.is_file());
 
@@ -388,13 +388,13 @@ mod tests {
 
     #[test]
     fn terminate_target_only_allows_kiri_distro() {
-        assert_eq!(terminate_target(Some("kiri"), "kiri"), Some("kiri"));
-        assert_eq!(terminate_target(Some("Ubuntu"), "kiri"), None);
-        assert_eq!(terminate_target(Some("Ubuntu-26.04"), "kiri"), None);
-        assert_eq!(terminate_target(Some("Debian"), "kiri"), None);
-        assert_eq!(terminate_target(Some("kiri-linux"), "kiri"), None);
-        assert_eq!(terminate_target(Some("Kiri"), "kiri"), None);
-        assert_eq!(terminate_target(Some(""), "kiri"), None);
-        assert_eq!(terminate_target(None, "kiri"), None);
+        assert_eq!(terminate_target(Some("hangar"), "hangar"), Some("hangar"));
+        assert_eq!(terminate_target(Some("Ubuntu"), "hangar"), None);
+        assert_eq!(terminate_target(Some("Ubuntu-26.04"), "hangar"), None);
+        assert_eq!(terminate_target(Some("Debian"), "hangar"), None);
+        assert_eq!(terminate_target(Some("hangar-linux"), "hangar"), None);
+        assert_eq!(terminate_target(Some("Hangar"), "hangar"), None);
+        assert_eq!(terminate_target(Some(""), "hangar"), None);
+        assert_eq!(terminate_target(None, "hangar"), None);
     }
 }

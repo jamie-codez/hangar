@@ -1,5 +1,5 @@
-//! The docker CLI, Compose and buildx versions Kiri ships (bundled in
-//! Hangar.app, downloaded by Kiri Lite), each with the SHA-256 it must match.
+//! The docker CLI, Compose and buildx versions Hangar ships (bundled in
+//! Hangar.app, downloaded by Hangar Lite), each with the SHA-256 it must match.
 //! Shared with xtask, so both always agree.
 
 #![allow(dead_code)]
@@ -17,7 +17,7 @@ pub fn grype_url(v: &str) -> String {
 }
 
 /// The same Grype for Linux, x86-64 and arm64: the engine scans in WSL for
-/// Windows' window, where Kiri's store is.
+/// Windows' window, where Hangar's store is.
 pub const LINUX_GRYPE: (&str, &str) = ("0.120.1", "0a9ee97ef5ae2ee953b0a80098105052e846cdbe319a57d808b519c33cd1343d");
 pub const LINUX_ARM64_GRYPE: (&str, &str) = ("0.120.1", "29f47391dc283aa79fcc38e65224cd61f64dec0ecfd0db7074128ebf8ff23514");
 
@@ -115,8 +115,8 @@ impl MacArch {
     }
 }
 
-/// The same versions for Linux x86-64, bundled in the `kiri` .deb and .rpm
-/// (packaging/linux; `kiri-lite` ships the engine alone). The docker CLI is
+/// The same versions for Linux x86-64, bundled in the `hangar` .deb and .rpm
+/// (packaging/linux; `hangar-lite` ships the engine alone). The docker CLI is
 /// `docker/docker` inside download.docker.com's static tarball; Compose and
 /// buildx are GitHub's asset digests.
 pub const LINUX_DOCKER_CLI: (&str, &str) = ("29.9.2", "9ac225999fd5e863f7694c728ef23d480616b1e5639328fa309befd4243d69eb");
@@ -135,7 +135,7 @@ pub fn linux_buildx_url(v: &str) -> String {
     format!("https://github.com/docker/buildx/releases/download/{v}/buildx-{v}.linux-amd64")
 }
 
-/// The same versions for Linux arm64, in the arm64 `kiri` .deb and .rpm,
+/// The same versions for Linux arm64, in the arm64 `hangar` .deb and .rpm,
 /// from the same places (packaging/linux/fetch-cli.sh).
 pub const LINUX_ARM64_DOCKER_CLI: (&str, &str) = ("29.9.2", "873b3e0207857c3b2f28392fb922f3ea6efe37620c16d4d4aaf2fef409c90b73");
 pub const LINUX_ARM64_COMPOSE: (&str, &str) = ("v5.8.0", "1a9c918b2fb49b9c87f0018c64b5abd0d30715155e98dc939779fbaee6c414d3");

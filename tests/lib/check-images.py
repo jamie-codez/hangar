@@ -27,7 +27,7 @@ IGNORE = {"python:3", "alpine:3", "busybox:1", "docker:cli-plugins"}
 
 
 def listed():
-    out = subprocess.run(["sh", "-c", '. "$1"; for i in $KIRI_TEST_IMAGES; do printf "%s %s\\n" "$(kiri_image_full "$i")" "$(kiri_image_remote "$i")"; done', "_", str(IMAGES_SH)],
+    out = subprocess.run(["sh", "-c", '. "$1"; for i in $HANGAR_TEST_IMAGES; do printf "%s %s\\n" "$(kiri_image_full "$i")" "$(kiri_image_remote "$i")"; done', "_", str(IMAGES_SH)],
                          capture_output=True, text=True, check=True).stdout
     return {line.split()[0]: (line.split() + [""])[1] for line in out.splitlines() if line.strip()}
 

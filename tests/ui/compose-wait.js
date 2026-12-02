@@ -11,9 +11,9 @@ const later = (ms) => new Promise((r) => setTimeout(r, ms));
 const spin = (root) => root?.querySelector('[role="status"] .sh-spin');
 ui.vm = "running";
 const ctr = { Id: "d1", Names: ["/shop-db-1"], Image: "postgres:16", State: "running", Status: "Up 1 hour", Created: 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": "db" } };
-kiri.on({ type: "lists", containers: [ctr], images: [], volumes: [], networks: [] });
+hangar.on({ type: "lists", containers: [ctr], images: [], volumes: [], networks: [] });
 const services = [{ name: "db", image: "postgres:16", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] }];
-const list = (o = {}) => kiri.on({ type: "composeprojects", logos: {}, ...o, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }] }] });
+const list = (o = {}) => hangar.on({ type: "composeprojects", logos: {}, ...o, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: 1, services, containers: [{ service: "db", id: "d1", name: "shop-db-1", image: "postgres:16", state: "running", status: "Up" }] }] });
 const hw = () => $("cmp-hwait");
 (async () => {
   show("compose");
@@ -46,31 +46,31 @@ const hw = () => $("cmp-hwait");
   t("Restart all rolls till its answer", () => {
     eq(sent.filter((m) => m.type === "composeaction").map((m) => m.value.action), ["restart"], JSON.stringify(sent));
     eq(document.querySelector('tr.group [data-g="restart"]').classList.contains("rolling"), true, "rolling");
-    kiri.on({ type: "composeaction", name: "shop", done: true });
+    hangar.on({ type: "composeaction", name: "shop", done: true });
     eq(document.querySelector('tr.group [data-g="restart"]').classList.contains("rolling"), false, "done");
   });
   t("a service's Stop rolls till the list shows it stopped", () => {
     click(document.querySelector('tr.member [data-c="stop"]'));
     eq(document.querySelector('tr.member [data-c="stop"]').classList.contains("rolling"), true, "rolling");
-    kiri.on({ type: "lists", containers: [{ ...ctr, State: "exited", Status: "Exited (0)" }], images: [], volumes: [], networks: [] });
+    hangar.on({ type: "lists", containers: [{ ...ctr, State: "exited", Status: "Exited (0)" }], images: [], volumes: [], networks: [] });
     eq(document.querySelector('tr.member [data-c="stop"].rolling'), null, "done");
-    kiri.on({ type: "lists", containers: [ctr], images: [], volumes: [], networks: [] });
+    hangar.on({ type: "lists", containers: [ctr], images: [], volumes: [], networks: [] });
   });
   // The page: the file, then a slow plan, then Logs.
   cmpOpen("shop");
   click(document.querySelector('[data-cmptab="file"]'));
   t("the file tab waits on the file with the spinner", () => eq(!!spin($("cmp-tab")), true, $("cmp-tab").innerHTML));
-  kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", mtime: 1, text: "services:\n  db:\n    image: postgres:16\n", hash: "h1" });
+  hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", mtime: 1, text: "services:\n  db:\n    image: postgres:16\n", hash: "h1" });
   const ta = $("cmp-ta"); ta.value = ta.value.replace("16", "17"); ta.dispatchEvent(new Event("input"));
   await later(350 + 250);
   t("a plan under 600 ms: no spinner", () => eq(!!spin($("cmp-plan")), false, $("cmp-plan").innerHTML));
   await later(700);
   t("a slow plan: the spinner in the plan box", () => eq(!!spin($("cmp-plan")), true, $("cmp-plan").innerHTML));
-  kiri.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:17" }], services });
+  hangar.on({ type: "composeplan", name: "shop", seq: cmp.seq, steps: [{ n: "db", act: "chg", what: ["image"], from: "postgres:16", to: "postgres:17" }], services });
   t("the plan's answer takes it away", () => eq(!!spin($("cmp-plan")), false, $("cmp-plan").innerHTML));
   click(document.querySelector('[data-cmptab="logs"]'));
   t("Logs wait with the spinner", () => eq(!!spin($("cmp-tab")), true, $("cmp-tab").innerHTML));
-  kiri.on({ type: "composelogs", name: "shop", lines: [] }); render();
+  hangar.on({ type: "composelogs", name: "shop", lines: [] }); render();
   t("the logs' answer takes it away", () => eq(!!spin($("cmp-tab")), false, $("cmp-tab").innerHTML));
   t("reduced motion: the spinner slows, as Hangar's other spinners do", () => {
     const rules = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.media?.mediaText?.includes("reduce")).map((r) => r.cssText).join(" ");

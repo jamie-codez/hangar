@@ -1,4 +1,4 @@
-//! Wire protocol between `kiri share` and the Kiri Share edge.
+//! Wire protocol between `hangar share` and the Hangar Share edge.
 //!
 //! The client dials the edge over TLS on port 443 (ALPN [`ALPN`]) and keeps
 //! that one connection open. Each visitor connection the edge accepts for the
@@ -113,22 +113,22 @@ pub enum Msg<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hello<'a> {
     pub protocol: u16,
-    /// The account token from `kiri share login`.
+    /// The account token from `hangar share login`.
     pub token: &'a str,
-    /// Random id of this Kiri install, kept in `~/.kiri/share.json`.
+    /// Random id of this Hangar install, kept in `~/.hangar/share.json`.
     pub device: &'a str,
     /// Preferred first label of the hostname, such as a container name. The
     /// edge sanitises it and adds a random suffix.
     pub name: &'a str,
     /// What the tunnel points at, for the owner's dashboard and abuse review.
     pub target: &'a str,
-    /// Client version, such as `kiri 0.1.0`.
+    /// Client version, such as `hangar 0.1.0`.
     pub client: &'a str,
     /// `FEATURE_*` bits. Sent after the other fields and read as 0 when a
     /// client leaves it out, so older clients and edges interoperate.
     pub features: u32,
     /// Stable id of the computer, a hash of its hardware id: the same for
-    /// the app and `kiri share` on one Mac, whatever their config dirs.
+    /// the app and `hangar share` on one Mac, whatever their config dirs.
     /// After `features`, read as empty when left out, like `host`.
     pub machine: &'a str,
     /// The computer's name as people know it, such as `paul-mbp`.
@@ -438,8 +438,8 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        round(Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "kiri 0.1.0", features: 0, machine: "", host: "" }));
-        round(Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "kiri 0.1.0", features: FEATURE_ATTEST, machine: "", host: "" }));
+        round(Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "hangar 0.1.0", features: 0, machine: "", host: "" }));
+        round(Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "hangar 0.1.0", features: FEATURE_ATTEST, machine: "", host: "" }));
         round(Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "Hangar Dev 0.9.4", features: FEATURE_ATTEST, machine: "3f9a0c41d2e87b65", host: "paul-mbp" }));
         round(Msg::Welcome(Welcome { url: "https://web-x7k2.runkiri.cloud", rate: 512 * 1024, remaining: u64::MAX, warning: true, domains: "", lanes: 0, lane_key: "", window: 0 }));
         round(Msg::Welcome(Welcome { url: "https://web.runkiri.cloud", rate: 0, remaining: u64::MAX, warning: false, domains: "https://dev.example.com,https://b.example.org", lanes: 0, lane_key: "", window: 0 }));
@@ -469,7 +469,7 @@ mod tests {
         let mut buf = Vec::new();
         frame(&mut buf, kind::HELLO, |o| {
             o.extend_from_slice(&PROTOCOL.to_le_bytes());
-            for s in ["tok", "dev", "web", "localhost:3000", "kiri 0.0.9"] {
+            for s in ["tok", "dev", "web", "localhost:3000", "hangar 0.0.9"] {
                 put_str(o, s);
             }
         });
@@ -480,7 +480,7 @@ mod tests {
     fn old_hello_has_no_features() {
         let old = old_hello();
         let Msg::Hello(h) = decode(&old).unwrap() else { panic!("not a Hello") };
-        assert_eq!((h.client, h.features, h.machine, h.host), ("kiri 0.0.9", 0, "", ""));
+        assert_eq!((h.client, h.features, h.machine, h.host), ("hangar 0.0.9", 0, "", ""));
     }
 
     #[test]
@@ -495,7 +495,7 @@ mod tests {
         // A newer client's Hello starts with exactly that, so those edges
         // read it the same and ignore the rest.
         let mut new = Vec::new();
-        Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "kiri 0.0.9", features: FEATURE_ATTEST, machine: "m1", host: "paul-mbp" }).encode(&mut new);
+        Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "hangar 0.0.9", features: FEATURE_ATTEST, machine: "m1", host: "paul-mbp" }).encode(&mut new);
         assert_eq!(&new[4..old.len()], &old[4..]);
         assert_eq!(new.len(), old.len() + 4 + 2 + 4 + 8);
     }
@@ -505,7 +505,7 @@ mod tests {
         // Older edges decode a Hello field by field and ignore what follows,
         // so a new client's Hello reads the same to them minus `features`.
         let mut new = Vec::new();
-        Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "kiri 0.0.9", features: FEATURE_ATTEST, machine: "", host: "" }).encode(&mut new);
+        Msg::Hello(Hello { protocol: PROTOCOL, token: "tok", device: "dev", name: "web", target: "localhost:3000", client: "hangar 0.0.9", features: FEATURE_ATTEST, machine: "", host: "" }).encode(&mut new);
         let old = old_hello();
         assert_eq!(&new[4..old.len()], &old[4..]);
         assert_eq!(new.len(), old.len() + 4 + 4 + 4);

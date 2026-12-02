@@ -1,7 +1,7 @@
-//! Container domains: `http://<name>.kiri.local` reaches a running
+//! Container domains: `http://<name>.hangar.local` reaches a running
 //! container's HTTP port, and Compose services answer at
-//! `<service>.<project>.kiri.local`. dns.rs points those names at loopback;
-//! `*.kiri.localhost` works too, with no setup, since macOS resolves
+//! `<service>.<project>.hangar.local`. dns.rs points those names at loopback;
+//! `*.hangar.localhost` works too, with no setup, since macOS resolves
 //! `*.localhost` by itself. An unprivileged process may listen on port 80 on
 //! the wildcard address, so serving needs no root. Only connections from
 //! this Mac are served.
@@ -186,14 +186,14 @@ fn start_router(engine: Arc<Engine>, kind: Kind, tls: Option<Arc<rustls::ServerC
 }
 
 /// Starts the HTTPS router on port 443, or the port Settings → Domains (or
-/// `KIRI_HTTPS_PORT`) gives: the same routing, behind TLS with certificates
+/// `HANGAR_HTTPS_PORT`) gives: the same routing, behind TLS with certificates
 /// from tls.rs. Returns the port.
 pub fn start_tls(engine: Arc<Engine>) -> io::Result<u16> {
     start_router(engine, Kind::Https, Some(super::tls::server_config()?))
 }
 
 /// Starts the router on port 80, or the port Settings → Domains (or
-/// `KIRI_HTTP_PORT`) gives. Returns the port.
+/// `HANGAR_HTTP_PORT`) gives. Returns the port.
 pub fn start(engine: Arc<Engine>) -> io::Result<u16> {
     start_router(engine, Kind::Http, None)
 }
@@ -208,8 +208,8 @@ enum Kind {
 impl Kind {
     fn var(self) -> &'static str {
         match self {
-            Kind::Http => "KIRI_HTTP_PORT",
-            Kind::Https => "KIRI_HTTPS_PORT",
+            Kind::Http => "HANGAR_HTTP_PORT",
+            Kind::Https => "HANGAR_HTTPS_PORT",
         }
     }
     fn key(self) -> &'static str {
@@ -225,7 +225,7 @@ impl Kind {
         }
     }
     /// The port it should use: the environment variable, then Settings →
-    /// Domains (`~/.kiri/domains.json`), then 80 or 443.
+    /// Domains (`~/.hangar/domains.json`), then 80 or 443.
     fn port(self) -> u16 {
         env_port(self.var()).or_else(|| saved_port(self)).unwrap_or(self.default())
     }
@@ -249,8 +249,8 @@ fn saved_port(kind: Kind) -> Option<u16> {
     v[kind.key()].as_u64().and_then(|p| u16::try_from(p).ok()).filter(|&p| p != 0)
 }
 
-/// Whether this engine has router ports of its own: Kiri Dev starts its
-/// routers only then, leaving 80 and 443 to the installed Kiri.
+/// Whether this engine has router ports of its own: Hangar Dev starts its
+/// routers only then, leaving 80 and 443 to the installed Hangar.
 pub fn own_ports() -> bool {
     env_port(Kind::Http.var()).is_some() || settings_path().is_some_and(|p| p.exists())
 }
@@ -265,7 +265,7 @@ pub fn report() -> serde_json::Value {
         v[kind.key()] = serde_json::json!({
             "port": r.as_ref().map_or(kind.port(), |r| r.port),
             "default": kind.default(),
-            // Off: no router (its port was taken at start, or Kiri Dev
+            // Off: no router (its port was taken at start, or Hangar Dev
             // without ports of its own). Running but not serving: it
             // stepped aside for a container.
             "running": r.is_some(),
@@ -341,9 +341,9 @@ fn move_routers(engine: &Arc<Engine>, http: u16, https: u16) -> Result<(), Strin
 }
 
 /// The routers' ports with nothing saved, as the daemon starts them: the
-/// environment's, else 80 and 443; `None` for a test copy (Kiri Dev, Kiri
-/// Repro...) without KIRI_HTTP_PORT, which starts none and so never takes
-/// 80 and 443 from the installed Kiri.
+/// environment's, else 80 and 443; `None` for a test copy (Hangar Dev, Hangar
+/// Repro...) without HANGAR_HTTP_PORT, which starts none and so never takes
+/// 80 and 443 from the installed Hangar.
 fn default_ports(dev: bool, env: impl Fn(Kind) -> Option<u16>) -> Option<(u16, u16)> {
     if dev && env(Kind::Http).is_none() {
         return None;
@@ -460,7 +460,7 @@ fn route(client: &mut impl ReadWrite, engine: &Engine, scheme: &str) -> io::Resu
 pub struct Target {
     pub ip: [u8; 4],
     pub id: String,
-    /// `dev.kiri.http.port`: the owner said so.
+    /// `dev.hangar.http.port`: the owner said so.
     pub label: Option<u16>,
     /// Container ports published with `-p` or `-P`.
     pub published: Vec<u16>,
@@ -634,7 +634,7 @@ fn respond(client: &mut impl Write, status: u16, reason: &str, body: &str) -> io
 }
 
 /// Parses a request `Host` header (`[::1]:80`, `127.0.0.1:80`,
-/// `web.kiri.local:8080`, `web.kiri.local.`), rejecting malformed or zero
+/// `web.hangar.local:8080`, `web.hangar.local.`), rejecting malformed or zero
 /// ports, non-IPv6 bracketed hosts, and multiple trailing dots.
 pub(super) fn parse_host_name(host: &str) -> Option<String> {
     let host = host.trim();
@@ -665,11 +665,11 @@ pub(super) fn parse_host_name(host: &str) -> Option<String> {
 
 /// Whether a request's Host is a name for this machine itself: `localhost`,
 /// anything under `.localhost` (which always resolves to loopback), a
-/// `.kiri.local` name, or a loopback address. Another site's domain is not,
+/// `.hangar.local` name, or a loopback address. Another site's domain is not,
 /// even when its DNS answers with 127.0.0.1.
 fn local_host(host: &str) -> bool {
     let Some(name) = parse_host_name(host) else { return false };
-    name == "localhost" || name.ends_with(".localhost") || name.ends_with(".kiri.local") || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    name == "localhost" || name.ends_with(".localhost") || name.ends_with(".hangar.local") || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 fn escape(s: &str) -> String {
@@ -693,27 +693,27 @@ mod tests {
         assert_eq!(default_ports(true, none), None, "a test copy starts no routers");
         assert_eq!(default_ports(true, env), Some((8080, 8443)));
         assert_eq!(default_ports(true, http_only), Some((8080, 443)), "as the daemon starts it");
-        assert_eq!(default_ports(true, |k: Kind| (k == Kind::Https).then_some(8443)), None, "KIRI_HTTPS_PORT alone starts none");
+        assert_eq!(default_ports(true, |k: Kind| (k == Kind::Https).then_some(8443)), None, "HANGAR_HTTPS_PORT alone starts none");
     }
 
     /// The "no such container" page lists the running containers for this
     /// machine's own names only: a rebinding page's Host is its own domain.
     #[test]
     fn only_this_machines_names_get_the_container_list() {
-        for local in ["localhost", "localhost:80", "localhost:65535", "nope.kiri.localhost", "NOPE.Hangar.Localhost:8080", "web.shop.kiri.local", "api.kiri.local:18780", "127.0.0.1", "127.0.0.1:80", "[::1]", "[::1]:1", "[::1]:443", "[::1]:65535", "anything.localhost."] {
+        for local in ["localhost", "localhost:80", "localhost:65535", "nope.hangar.localhost", "NOPE.Hangar.Localhost:8080", "web.shop.hangar.local", "api.hangar.local:18780", "127.0.0.1", "127.0.0.1:80", "[::1]", "[::1]:1", "[::1]:443", "[::1]:65535", "anything.localhost."] {
             assert!(super::local_host(local), "{local}");
         }
         for foreign in [
             "",
             "rebind.example.com",
             "rebind.example.com:80",
-            "kiri.localhost.example.com",
+            "hangar.localhost.example.com",
             "localhost.example.com",
             "192.168.1.10",
             "10.0.0.1:80",
             "[2001:db8::1]:80",
             "notlocalhost",
-            "kiri.local.evil.io",
+            "hangar.local.evil.io",
             "[::1]rebind.example.com",
             "[::1]:notaport",
             "[::1",
@@ -766,10 +766,10 @@ mod tests {
 
     #[test]
     fn parse_host_name_trims_trailing_dot_and_rejects_bad_ports() {
-        assert_eq!(super::parse_host_name("web.kiri.local."), Some("web.kiri.local".into()));
-        assert_eq!(super::parse_host_name("WEB.KIRI.LOCAL:8080"), Some("web.kiri.local".into()));
+        assert_eq!(super::parse_host_name("web.hangar.local."), Some("web.hangar.local".into()));
+        assert_eq!(super::parse_host_name("WEB.HANGAR.LOCAL:8080"), Some("web.hangar.local".into()));
         assert_eq!(super::parse_host_name("[::1]:8080"), Some("::1".into()));
-        for bad in ["", "web.kiri.local:0", "web.kiri.local:65536", "web.kiri.local:abc", "web.kiri.local:", "web.kiri.local:+80", "a:b:80", "[web.kiri.local]:80", "[localhost]", "web.kiri.local.."] {
+        for bad in ["", "web.hangar.local:0", "web.hangar.local:65536", "web.hangar.local:abc", "web.hangar.local:", "web.hangar.local:+80", "a:b:80", "[web.hangar.local]:80", "[localhost]", "web.hangar.local.."] {
             assert_eq!(super::parse_host_name(bad), None, "{bad}");
         }
     }

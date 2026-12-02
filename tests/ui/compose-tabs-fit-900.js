@@ -12,9 +12,9 @@ const now = Math.floor(Date.now() / 1000);
 const svc = (name) => ({ name, image: "alpine:3.20", build: "", ports: [], volumes: [], depends: [], networks: ["default"], kinds: [] });
 const st = { web: "running", api: "running", jobs: "exited", mail: "exited" };
 ui.vm = "running";
-kiri.on({ type: "lists", images: [], volumes: [], networks: [], containers: Object.entries(st).map(([s, x]) => ({ Id: "shop-" + s, Names: [`/shop-${s}-1`], Image: "alpine:3.20", State: x, Created: now - 99,
+hangar.on({ type: "lists", images: [], volumes: [], networks: [], containers: Object.entries(st).map(([s, x]) => ({ Id: "shop-" + s, Names: [`/shop-${s}-1`], Image: "alpine:3.20", State: x, Created: now - 99,
   Status: x === "running" ? "Up 3 hours" : "Exited (1) 2 minutes ago", KiriExitCode: x === "running" ? 0 : 1, Ports: [], Labels: { "com.docker.compose.project": "shop", "com.docker.compose.service": s } })) });
-kiri.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: now - 99, services: [...Object.keys(st), "idle"].map(svc),
+hangar.on({ type: "composeprojects", logos: {}, projects: [{ name: "shop", dir: "/w/shop", files: ["/w/shop/compose.yaml"], readable: true, updated: now - 99, services: [...Object.keys(st), "idle"].map(svc),
   containers: Object.entries(st).map(([s, x]) => ({ service: s, id: "shop-" + s, name: `shop-${s}-1`, image: "alpine:3.20", state: x, status: "Up" })) }] });
 const lang_ = (l) => { prefs.lang = l; setLang(l); setLang(l); if (LANG !== l) throw new Error("the window isn't in " + l); };
 const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
@@ -34,7 +34,7 @@ for (const lang of ALL) {
   t(`${lang}: the edited file, and the Services tab with its pills`, () => {
     lang_(lang);
     cmpOpen("shop");
-    kiri.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", mtime: 1, hash: "h1", text: "services:\n  web:\n    image: alpine:3.20\n" });
+    hangar.on({ type: "composefile", name: "shop", path: "/w/shop/compose.yaml", mtime: 1, hash: "h1", text: "services:\n  web:\n    image: alpine:3.20\n" });
     click(document.querySelector('[data-cmptab="file"]'));
     const ta = $("cmp-ta"); ta.value = ta.value.replace("3.20", "3.21"); ta.dispatchEvent(new Event("input"));
     if (!document.querySelector("#cmp-acts [data-cmpdiscard]")) throw new Error("no Discard");

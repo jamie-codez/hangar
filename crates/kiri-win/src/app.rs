@@ -1,9 +1,9 @@
-//! Kiri's window on Windows: the Mac app's own page
-//! (crates/kiri/src/ui/index.html) in WebView2, and Kiri's icon in the
-//! notification area. Closing the window hides it and Kiri keeps serving
+//! Hangar's window on Windows: the Mac app's own page
+//! (crates/kiri/src/ui/index.html) in WebView2, and Hangar's icon in the
+//! notification area. Closing the window hides it and Hangar keeps serving
 //! from the tray, as the Mac app stays in the menu bar.
 //!
-//! The page talks to its host through `webkit.messageHandlers.kiri`; a
+//! The page talks to its host through `webkit.messageHandlers.hangar`; a
 //! script added before it loads forwards that to WebView2's
 //! `chrome.webview.postMessage`, so the page itself is unchanged.
 
@@ -49,7 +49,7 @@ pub const WM_SHOW: u32 = WM_APP + 3;
 const PAGE: &str = include_str!("../../kiri/src/ui/index.html");
 /// The first-run setup (setup.rs), Windows only.
 const SETUP_PAGE: &str = include_str!("setup.html");
-/// The window opens on setup rather than Kiri.
+/// The window opens on setup rather than Hangar.
 static SETUP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether the window is on the setup page (setup commands are live then).
@@ -60,7 +60,7 @@ pub fn in_setup() -> bool {
 fn page_html() -> String {
     if SETUP.load(Ordering::SeqCst) { crate::assemble::words(SETUP_PAGE, crate::engine::prefs()["lang"].as_str()) } else { crate::assemble::page(PAGE, crate::engine::prefs()["lang"].as_str()) }
 }
-/// Kiri's icon cropped to its artwork for Windows (brand/windows-icons.ps1),
+/// Hangar's icon cropped to its artwork for Windows (brand/windows-icons.ps1),
 /// by size: the Mac's has Apple's margin and looks small in the taskbar.
 const ICONS: [(i32, &[u8]); 8] = [
     (16, include_bytes!("../../../brand/icon/windows/hangar-16.png")),
@@ -73,12 +73,12 @@ const ICONS: [(i32, &[u8]); 8] = [
     (256, include_bytes!("../../../brand/icon/windows/hangar-256.png")),
 ];
 
-/// Before the page's own scripts: its `webkit.messageHandlers.kiri` on WebView2.
+/// Before the page's own scripts: its `webkit.messageHandlers.hangar` on WebView2.
 /// It can run before there is a root element (WebView2 122, as Windows 11
 /// ships it), so the class waits for one. Script errors go to the log: a
 /// page that fails to run shows no other sign of it.
-const SHIM: &str = r#"window.KIRI_OS = "windows";
-window.webkit = { messageHandlers: { kiri: { postMessage: m =>
+const SHIM: &str = r#"window.HANGAR_OS = "windows";
+window.webkit = { messageHandlers: { hangar: { postMessage: m =>
   window.chrome.webview.postMessage(typeof m === "string" ? m : JSON.stringify(m)) } } };
 if (document.documentElement) document.documentElement.classList.add("windows");
 else new MutationObserver((_, o) => {
@@ -273,7 +273,7 @@ const TIMER_FOREGROUND: usize = 1;
 /// Brings the window to the front. Windows lets a process take the
 /// foreground only while the user is working in it; to any other it
 /// flashes the taskbar button and leaves the window behind, which is how
-/// Kiri came up behind the installer's window and the shell. For a window
+/// Hangar came up behind the installer's window and the shell. For a window
 /// the user asked for, sharing the input queue of the thread that is
 /// foreground makes the call ours to make; failing even that, the window
 /// at least goes on top of the others.
@@ -388,7 +388,7 @@ impl Ui {
         unsafe { IsWindowVisible(self.hwnd).as_bool() }
     }
 
-    /// Setup is done: the window becomes Kiri's.
+    /// Setup is done: the window becomes Hangar's.
     pub fn navigate_main(&mut self) {
         SETUP.store(false, Ordering::SeqCst);
         self.loaded = false;
@@ -473,7 +473,7 @@ pub fn run(show: bool, setup: bool, on_message: impl Fn(String) + 'static, on_tr
         let scale = |v: i32| v * GetDpiForSystem() as i32 / 96;
         let (sw, sh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         let (w, h) = (scale(1280).min(sw * 9 / 10), scale(840).min(sh * 9 / 10));
-        let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), CLASS, w!("Kiri"), WS_OVERLAPPEDWINDOW, (sw - w) / 2, (sh - h) / 2, w, h, None, None, Some(instance.into()), None)?;
+        let hwnd = CreateWindowExW(WINDOW_EX_STYLE(0), CLASS, w!("Hangar"), WS_OVERLAPPEDWINDOW, (sw - w) / 2, (sh - h) / 2, w, h, None, None, Some(instance.into()), None)?;
         let flag = windows::core::BOOL::from(windows_dark());
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const flag).cast(), std::mem::size_of_val(&flag) as u32);
         hwnd
@@ -574,7 +574,7 @@ fn tray(hwnd: HWND, icon: Option<HICON>, op: windows::Win32::UI::Shell::NOTIFY_I
     if let Some(i) = icon {
         nid.hIcon = i;
     }
-    for (d, s) in nid.szTip.iter_mut().zip("Kiri".encode_utf16()) {
+    for (d, s) in nid.szTip.iter_mut().zip("Hangar".encode_utf16()) {
         *d = s;
     }
     // SAFETY: a filled-in NOTIFYICONDATAW for our window.
@@ -676,9 +676,9 @@ fn taskbar_created() -> u32 {
     ID.with(|id| *id)
 }
 
-/// WebView2's data (cache, local storage) lives in %LOCALAPPDATA%\Kiri.
+/// WebView2's data (cache, local storage) lives in %LOCALAPPDATA%\Hangar.
 fn data_dir() -> HSTRING {
-    let dir = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Kiri").join("WebView2")).unwrap_or_default();
+    let dir = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Hangar").join("WebView2")).unwrap_or_default();
     HSTRING::from(dir.as_os_str())
 }
 
@@ -725,7 +725,7 @@ fn webview_ready(hwnd: HWND, generation: u64, env: &ICoreWebView2Environment, ct
         let wv = ctl.CoreWebView2()?;
         let settings = wv.Settings()?;
         settings.SetIsStatusBarEnabled(false)?;
-        settings.SetAreDevToolsEnabled(cfg!(debug_assertions) || std::env::var_os("KIRI_DEVTOOLS").is_some())?;
+        settings.SetAreDevToolsEnabled(cfg!(debug_assertions) || std::env::var_os("HANGAR_DEVTOOLS").is_some())?;
         settings.SetAreDefaultContextMenusEnabled(cfg!(debug_assertions))?;
         settings.SetIsZoomControlEnabled(false)?;
         let shim = CoTaskMemPWSTR::from(SHIM);
@@ -1035,7 +1035,7 @@ mod tests {
         // SAFETY: plain Win32 and WebView2 calls on this thread, which pumps
         // their callbacks; LOCALAPPDATA is set before anything reads it.
         unsafe {
-            // The log (serve::log) goes to the test's folder, not Kiri's.
+            // The log (serve::log) goes to the test's folder, not Hangar's.
             std::env::set_var("LOCALAPPDATA", local());
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let hwnd = CreateWindowExW(WINDOW_EX_STYLE::default(), w!("STATIC"), w!("kiri-win test"), WS_OVERLAPPEDWINDOW, 0, 0, 900, 700, None, None, None, None).unwrap();
@@ -1134,7 +1134,7 @@ mod tests {
             )
             .unwrap();
         }
-        eval(&wv, "window.webkit.messageHandlers.kiri.postMessage({ cmd: 'test' })");
+        eval(&wv, "window.webkit.messageHandlers.hangar.postMessage({ cmd: 'test' })");
         let source = pump(&rx, 10).expect("no message from the page");
         assert!(crate::page::from_page(&source), "a message from {source}");
         assert_eq!(eval(&wv, "isSecureContext"), "true");
@@ -1150,7 +1150,7 @@ mod tests {
         show_error(&wv, "a reason for the test");
         assert_eq!(completed(&wv, 30), Some(true), "the error page did not load");
         assert!(eval(&wv, "document.body.innerText").contains("a reason for the test"));
-        let log = std::fs::read_to_string(local().join("Kiri").join("kiri-win.log")).unwrap_or_default();
+        let log = std::fs::read_to_string(local().join("Hangar").join("hangar-win.log")).unwrap_or_default();
         assert!(log.contains("the page did not load: a reason for the test"), "not in the log: {log}");
         // The error page can't reach the host commands.
         assert_eq!(eval(&wv, "location.href"), "\"about:blank\"");

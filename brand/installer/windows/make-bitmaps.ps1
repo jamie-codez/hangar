@@ -1,5 +1,5 @@
-# The WiX dialog bitmaps for installer/windows/kiri.wxs, to the design in the
-# Kiri Installer Windows canvas: the dialog bitmap is a 164 px night panel
+# The WiX dialog bitmaps for installer/windows/hangar.wxs, to the design in the
+# Hangar Installer Windows canvas: the dialog bitmap is a 164 px night panel
 # (the stacked lockup, the version under it) beside a white field the WixUI
 # text sits on; the banner is a chalk strip with the horizontal lockup at
 # its right (Windows Installer draws the banner text black, so it stays

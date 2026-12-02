@@ -1,4 +1,4 @@
-//! The window's USB view on Windows: WSL 2, where Kiri's containers run,
+//! The window's USB view on Windows: WSL 2, where Hangar's containers run,
 //! gets USB devices through usbipd-win (Microsoft's recommended tool). A
 //! device is shared once (`usbipd bind`, which Windows asks an
 //! administrator to approve) and then attached to WSL (`usbipd attach
@@ -75,7 +75,7 @@ fn rows(state: &Value) -> Vec<Value> {
         let serial = d["InstanceId"].as_str().and_then(|i| i.rsplit('\\').next()).filter(|s| !s.contains('&') && !s.starts_with("VID_")).unwrap_or("");
         out.push(json!({
             "key": bus, "name": d["Description"].as_str().unwrap_or("USB device"), "id": id, "speed": "",
-            "state": if inside { "kiri" } else { "host" }, "path": "", "shared": !d["PersistedGuid"].is_null(),
+            "state": if inside { "hangar" } else { "host" }, "path": "", "shared": !d["PersistedGuid"].is_null(),
             "serial": serial, "busid": bus, "since": if inside { attached_at(bus) } else { None },
         }));
     }
@@ -83,15 +83,15 @@ fn rows(state: &Value) -> Vec<Value> {
 }
 
 /// Where each device in WSL shows up there (`paths`), from the engine's
-/// `GET /kiri/usb/nodes`. Bus ids differ between Windows and WSL, so a
+/// `GET /hangar/usb/nodes`. Bus ids differ between Windows and WSL, so a
 /// device is found by vendor:product and serial number, or by
 /// vendor:product alone when only one device in WSL has it.
 fn with_paths(mut rows: Vec<Value>) -> Vec<Value> {
-    if !rows.iter().any(|r| r["state"] == "kiri") {
+    if !rows.iter().any(|r| r["state"] == "hangar") {
         return rows;
     }
-    let wsl = crate::client::get_background("/kiri/usb/nodes").ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
-    for r in rows.iter_mut().filter(|r| r["state"] == "kiri") {
+    let wsl = crate::client::get_background("/hangar/usb/nodes").ok().and_then(|v| v.as_array().cloned()).unwrap_or_default();
+    for r in rows.iter_mut().filter(|r| r["state"] == "hangar") {
         if let Some(paths) = paths_for(r, &wsl) {
             r["paths"] = paths;
         }
@@ -207,7 +207,7 @@ mod tests {
         let r = rows(&state);
         assert_eq!(r.len(), 2);
         assert_eq!((r[0]["key"].as_str(), r[0]["id"].as_str(), r[0]["state"].as_str(), r[0]["shared"].as_bool()), (Some("1-3"), Some("10c4:ea60"), Some("host"), Some(false)));
-        assert_eq!((r[1]["id"].as_str(), r[1]["state"].as_str(), r[1]["shared"].as_bool()), (Some("046d:c077"), Some("kiri"), Some(true)));
+        assert_eq!((r[1]["id"].as_str(), r[1]["state"].as_str(), r[1]["shared"].as_bool()), (Some("046d:c077"), Some("hangar"), Some(true)));
         // The serial number when the device has one; none when Windows made the id up.
         assert_eq!((r[0]["serial"].as_str(), r[1]["serial"].as_str(), r[0]["busid"].as_str()), (Some("0001"), Some(""), Some("1-3")));
     }
