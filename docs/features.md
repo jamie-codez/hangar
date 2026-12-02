@@ -41,7 +41,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   setup. Compose services answer at `<service>.<project>.hangar.local`, and a
   `dev.hangar.domain=api.myapp` label picks a container's own names; HTTPS too
   (`https://<name>.hangar.local`), with Hangar's own certificate authority in
-  `~/.kiri/tls`, whose name constraints allow only `*.hangar.local` and
+  `~/.hangar/tls`, whose name constraints allow only `*.hangar.local` and
   `*.hangar.localhost` (Settings → Domains → HTTPS asks macOS to trust it).
   The routers' ports from the terminal: `hangar domains` shows them,
   `hangar domains set --http 8080 --https 8443` moves them with no restart,
@@ -56,7 +56,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
 - **Images**: `pull` (with `docker login` credentials), `push`, `tag`,
   `save`, `load`, `history`, `search`, `image prune`, `system df`;
   **amd64 images run through Rosetta**, `--platform` honoured
-- **Private registries**: Hangar's own `~/.kiri/daemon.json` takes Docker's
+- **Private registries**: Hangar's own `~/.hangar/daemon.json` takes Docker's
   `insecure-registries` (hosts such as `registry.lan:5000`, or networks
   such as `10.0.0.0/8`, reached with a self-signed certificate or plain
   HTTP: HTTPS without checking the certificate first, then HTTP) and
@@ -128,7 +128,7 @@ Apple silicon and Intel Macs (macOS 14+), Windows 10 and 11 (x86-64 and Arm, thr
   a command line (and "Open in Terminal" for a full shell) and its files
   (preview, Save to Downloads, Show in Finder); Settings for fonts, text
   size, starting at sign-in, stopping the engine when Hangar quits, the VM's
-  CPUs, memory, swap and disk image size (`~/.kiri/vm.json`, used from the VM's
+  CPUs, memory, swap and disk image size (`~/.hangar/vm.json`, used from the VM's
   next start; `HANGAR_CPUS`, `HANGAR_MEMORY_MIB`, `HANGAR_SWAP_MIB` and `HANGAR_DISK_GB`
   override it; the disk grows online on boot and never shrinks) and local names
 - **Menu bar**: Hangar stays in the menu bar (or the tray on Windows and Linux)

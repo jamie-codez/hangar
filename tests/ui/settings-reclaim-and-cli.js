@@ -24,8 +24,8 @@ t("Resources disk description links to Settings → Storage instead of saying ne
 t("Storage: VM disk space row reclaims online on macOS and disables when clean", () => {
   hangar.on({
     type: "storage",
-    path: "/Users/me/.kiri/data",
-    default: "/Users/me/.kiri/data",
+    path: "/Users/me/.hangar/data",
+    default: "/Users/me/.hangar/data",
     custom: false, env: false, state: "ok",
     used: 29_400_000_000, free: 412_600_000_000, fs: "apfs",
     disk_host: 29_400_000_000, disk_in_use: 17_300_000_000, disk_limit: 64 * 1073741824, reclaimable: 12_100_000_000,
@@ -113,14 +113,14 @@ t("Network: Outbound VM traffic toggles macOS NAT and Host relay", () => {
 t("Kubernetes: Cluster section exposes k3s version, extra server flags, and startup manifests", () => {
   hangar.on({
     type: "k8s", state: "running", ready: true, context: "hangar", port: 6443, want_port: 6443,
-    default_version: "v1.37.1-k3s1", manifests_dir: "/Users/me/.kiri/k8s-manifests",
+    default_version: "v1.37.1-k3s1", manifests_dir: "/Users/me/.hangar/k8s-manifests",
     config: { lan: false, tls_san: [], version: null, k3s_args: [] },
     pods: [], services: [],
   });
   document.querySelector('[data-stab="kubernetes"]').click();
   const pane = document.querySelector(".settings .pane");
   if (!pane.textContent.includes("Cluster") || !pane.textContent.includes("k3s version")) throw new Error("missing Cluster section");
-  if (!pane.textContent.includes("/Users/me/.kiri/k8s-manifests")) throw new Error("missing manifests dir");
+  if (!pane.textContent.includes("/Users/me/.hangar/k8s-manifests")) throw new Error("missing manifests dir");
 
   const ver = document.getElementById("k8s-ver");
   if (!ver) throw new Error("missing #k8s-ver");

@@ -32,7 +32,7 @@ if sys.argv[1:] != ["daemon"]: sys.exit(1)
 open("/tmp/launches", "a").write("%d\n" % os.getpid())
 mode = open("/tmp/mode").read().strip()
 if mode == "exits": sys.exit(1)
-s = "/var/lib/hangar-daemon/.kiri/run/docker.sock"
+s = "/var/lib/hangar-daemon/.hangar/run/docker.sock"
 if mode == "sockexit":
     os.makedirs(os.path.dirname(s), exist_ok=True)
     l = socket.socket(socket.AF_UNIX); l.bind(s); l.listen(8)
@@ -48,7 +48,7 @@ if mode == "up":
 while True: time.sleep(1)
 K
   chmod 755 /usr/local/bin/hangar
-  S=/var/lib/hangar-daemon/.kiri/run/docker.sock
+  S=/var/lib/hangar-daemon/.hangar/run/docker.sock
   daemons() { pgrep -f "/usr/local/bin/[k]iri daemon"; }
   fail=0
   echo up >/tmp/mode

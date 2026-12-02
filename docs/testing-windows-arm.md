@@ -115,12 +115,12 @@ Windows PC, or real Arm hardware), **not** inside a Mac VM. You need:
        wix extension add -g WixToolset.UI.wixext/5.0.2
        wix extension add -g WixToolset.Util.wixext/5.0.2
 
-2. For an arm64 kiri-win from an x86-64 PC, the arm64 compiler:
+2. For an arm64 hangar-win from an x86-64 PC, the arm64 compiler:
    `rustup target add aarch64-pc-windows-msvc`, and in the Visual Studio
    Installer, Individual components, "MSVC v143 - VS 2022 C++ ARM64/ARM64EC
    build tools (Latest)". ring needs clang for aarch64 Windows, so also add
    "C++ Clang Compiler for Windows" and put its `bin` on PATH (ring's build
-   calls `clang` for this target). On an Arm PC, kiri-win builds natively
+   calls `clang` for this target). On an Arm PC, hangar-win builds natively
    and none of this applies.
 3. `git` and a Go of 1.21 or later on PATH, for docker.exe (below). Go
    fetches the pinned toolchain (go1.26.10) by itself.
@@ -135,11 +135,11 @@ Windows PC, or real Arm hardware), **not** inside a Mac VM. You need:
    there, and works inside the Mac VM too if you copy the bundle in
    (WiX runs on Windows on Arm).
 
-To check the arm64 kiri-win from the Mac without Windows (cargo-xwin, with
+To check the arm64 hangar-win from the Mac without Windows (cargo-xwin, with
 LLVM on PATH):
 
     PATH="$(ls -d /opt/homebrew/Cellar/llvm@22/*/bin):$PATH" \
-      cargo xwin check --cross-compiler clang -p kiri-win --target aarch64-pc-windows-msvc
+      cargo xwin check --cross-compiler clang -p hangar-win --target aarch64-pc-windows-msvc
 
 `--cross-compiler clang` matters: ring builds aarch64 Windows code with
 `clang`, and xwin's default clang-cl flags (`/imsvc`) break it.

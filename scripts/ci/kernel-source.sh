@@ -19,7 +19,7 @@ for patch in "$root"/guest/kernel/patches/*.patch; do
   patch -p1 -s < "$patch"
 done
 mkdir hangar
-cp "$root/guest/kernel/build.sh" "$root/guest/kernel/kiri.config" "$root/guest/kernel/kiri-x86_64.config" kiri/
+cp "$root/guest/kernel/build.sh" "$root/guest/kernel/hangar.config" "$root/guest/kernel/kiri-x86_64.config" kiri/
 cp -R "$root/guest/kernel/patches" kiri/
 printf '%s\n' \
   "Hangar guest kernel corresponding source" \

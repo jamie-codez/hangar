@@ -43,7 +43,7 @@
     GUIDs, so two products side by side would fight over one folder. Shared,
     the arm64 MSI replaces an x64 Hangar put on an Arm PC by mistake (as a
     major upgrade, AllowSameVersionUpgrades even at the same version), and
-    the reverse. kiri-win's updater checks the MSI's platform as well as
+    the reverse. hangar-win's updater checks the MSI's platform as well as
     this code, and reads its own feed per architecture, so an update never
     swaps architectures.
   -->
@@ -106,7 +106,7 @@
 
     <!--
       Per-user components key on HKCU values, not files (ICE38). The bundle
-      files keep their names and places: kiri-win verifies each of them
+      files keep their names and places: hangar-win verifies each of them
       against the SHA-256 embedded at build time before it imports or copies
       anything.
     -->
@@ -122,7 +122,7 @@
         <File Id="KiriPs1" Source="$(Bundle)\hangar.ps1" />
         <File Id="KiriLicense" Source="$(Bundle)\LICENSE" />
         <File Id="KiriNotice" Source="$(Bundle)\NOTICE" />
-        <!-- Run by kiri-win as files (-File), never as script text it carries: setup's tools step, and its elevated steps (WSL, the DNS rule). -->
+        <!-- Run by hangar-win as files (-File), never as script text it carries: setup's tools step, and its elevated steps (WSL, the DNS rule). -->
         <File Id="SetupToolsPs1" Source="$(Bundle)\setup-tools.ps1" />
         <File Id="KiriAdminPs1" Source="$(Bundle)\hangar-admin.ps1" />
         <Shortcut Id="StartMenuShortcut"
@@ -164,7 +164,7 @@
       System64Folder is the 64-bit PowerShell: for the 32-bit msiexec,
       SystemFolder is SysWOW64, and a 32-bit PowerShell from there sees
       SysWOW64 in place of System32, where wsl.exe is not. The script logs
-      to %TEMP%\kiri-uninstall.log (INSTALLFOLDER is going).
+      to %TEMP%\hangar-uninstall.log (INSTALLFOLDER is going).
     -->
     <CustomAction Id="KiriUninstall"
                   Directory="INSTALLFOLDER"
@@ -180,7 +180,7 @@
       The pages, as drawn in the Hangar Installer Windows design: Welcome,
       licence, ready, progress, done. All but the ready page are stock
       WixUI dialogs. It is WixUI_InstallDir without its folder page:
-      kiri-win runs from %LOCALAPPDATA%\Hangar and nowhere else, so the
+      hangar-win runs from %LOCALAPPDATA%\Hangar and nowhere else, so the
       folder is not a choice; the ready page (KiriReadyDlg, below) shows
       it instead, with the size and the scope. Repair and remove still go
       through the stock VerifyReadyDlg.

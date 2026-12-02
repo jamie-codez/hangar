@@ -36,7 +36,7 @@ import unicodedata
 # crates/kiri/src/ui/assemble.rs splices into it (icons.js, langstep.js, the
 # vendored xterm.js), the translations (put into the page as strings, and
 # often into innerHTML), and the Windows setup page. Any other file that
-# assemble.rs, lang.rs or kiri-win's app.rs include_str!s is added from
+# assemble.rs, lang.rs or hangar-win's app.rs include_str!s is added from
 # their own text (page_files below), so a new spliced file is not missed.
 PAGE_FILES = (
     "crates/kiri/src/ui/*.html",

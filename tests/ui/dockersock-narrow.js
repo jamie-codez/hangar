@@ -14,7 +14,7 @@ hangar.on({
   owner: "other",
   engine: WIN ? "Docker Desktop" : "Docker",
   target: WIN ? "Docker Desktop.exe" : "/var/run/dockerd.sock",
-  hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar-custom-developer-instance" : "DOCKER_HOST=unix:///home/alexandra-workstation/.kiri/custom/docker.sock",
+  hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar-custom-developer-instance" : "DOCKER_HOST=unix:///home/alexandra-workstation/.hangar/custom/docker.sock",
   take: false,
 });
 hangar.on({

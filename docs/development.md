@@ -20,7 +20,7 @@ Hangar with its own engine, for trying a change. It builds the host with
 build takes about half a minute and a rebuild after an edit a few seconds.
 The binary is bigger and a little slower than a release one; `app`, `release`
 and speed checks keep `[profile.release]`. The docker CLI, Compose and buildx
-downloads are cached once for every checkout, in `~/Library/Caches/kiri-build/cli`
+downloads are cached once for every checkout, in `~/Library/Caches/hangar-build/cli`
 (`HANGAR_CLI_CACHE` to move it), and checked against their pinned SHA-256 each time.
 
 `cargo xtask linux` builds the static Linux engine (`hangar`, `kiri-init`) in a
@@ -41,7 +41,7 @@ build are refused.
 On Windows, `cargo xtask windows-dev` builds the Linux engine, Hangar Linux and
 Docker tools into `target/kiri-windows-x86_64` with a debug `hangar-win.exe`,
 and the engine with `[profile.fast]`.
-`cargo run -p kiri-win` uses that bundle automatically. Use `cargo xtask
+`cargo run -p hangar-win` uses that bundle automatically. Use `cargo xtask
 windows` for the release bundle and `cargo xtask msi` for the installer.
 Add `--arch arm64` to any of the three for Windows on Arm
 (`target/kiri-windows-aarch64`, `Hangar-<version>-arm64.msi`); testing it in
@@ -50,10 +50,10 @@ a VM on a Mac is in [docs/testing-windows-arm.md](docs/testing-windows-arm.md).
 ## Use
 
 ```sh
-./target/release/hangar daemon &      # serves ~/.kiri/run/docker.sock; the VM boots on first use
-docker context create hangar --docker host=unix://$HOME/.kiri/run/docker.sock
+./target/release/hangar daemon &      # serves ~/.hangar/run/docker.sock; the VM boots on first use
+docker context create hangar --docker host=unix://$HOME/.hangar/run/docker.sock
 docker --context hangar run --rm alpine echo hello
-docker buildx create --name kiri-build --driver docker-container \
+docker buildx create --name hangar-build --driver docker-container \
   --driver-opt default-load=true --use hangar    # for docker build
 ./target/release/hangar bench         # Hangar vs OrbStack vs Docker Desktop
 SOAK=600 tests/e2e.sh               # every check, then 600 runs watching for leaks
@@ -70,7 +70,7 @@ that boot their own guest are `hangar raw run|pull|images|rmi`.
 `HANGAR_DATA_DIR`). It does not touch `/usr/local/bin/docker`.
 
 On macOS the VM starts with a sparse 64 GiB data disk. Change its size in
-Settings → Resources (saved as `"disk_gb"` in `~/.kiri/vm.json`), or set
+Settings → Resources (saved as `"disk_gb"` in `~/.hangar/vm.json`), or set
 `HANGAR_DISK_GB` for the daemon to override it on the next VM start, for example
 `HANGAR_DISK_GB=128 ./target/release/hangar daemon`. The backing file grows before
 the VM opens it, and the guest grows ext4 online before starting containers. No
@@ -80,7 +80,7 @@ space on the Mac only as it is written. Linux and WSL use their host's storage
 instead of this disk image.
 
 The VM also keeps a swap file on that disk, 1 GiB unless Settings → Resources
-says otherwise (`"swap_mib"` in `~/.kiri/vm.json`, 0 for none) or `HANGAR_SWAP_MIB`
+says otherwise (`"swap_mib"` in `~/.hangar/vm.json`, 0 for none) or `HANGAR_SWAP_MIB`
 overrides it. The guest makes, resizes or removes `/var/lib/hangar/swapfile` at
 boot; freed swap is discarded, so it too uses space on the Mac only while in use.
 
@@ -97,7 +97,7 @@ link back after a restart. A socket another engine owns is never replaced.
 
 ```
 docker CLI ─┐
-compose ────┼─ ~/.kiri/run/docker.sock ─► hangar daemon ── vsock ──► guest agent (PID 1)
+compose ────┼─ ~/.hangar/run/docker.sock ─► hangar daemon ── vsock ──► guest agent (PID 1)
 buildx ─────┤     Docker Engine API          owns the VM            clone3 → container
 hangar UI ────┘
 ```
@@ -125,7 +125,7 @@ hangar UI ────┘
 
 | Path | What |
 |------|------|
-| `crates/hangar` | the `hangar` binary: daemon, Docker API, CLI, UI, bench |
+| `crates/kiri` | the `hangar` binary: daemon, Docker API, CLI, UI, bench |
 | `crates/kiri-vmm` | Virtualization.framework VM |
 | `crates/kiri-init` | guest PID 1, agent and container runtime |
 | `crates/kiri-proto` | host ↔ guest wire protocol (no_std, no allocation per message) |
@@ -144,7 +144,7 @@ hangar UI ────┘
 ## Unexpected VM stops
 
 The daemon keeps the guest's serial console, kernel oopses included, in
-`~/.kiri/logs/guest-console.log` (Hangar Dev: in its own state folder). The file and two
+`~/.hangar/logs/guest-console.log` (Hangar Dev: in its own state folder). The file and two
 rotations (`.1`, `.2`) hold at most 1 MiB each. Files are private, credential
 patterns are redacted, and lines over 16 KiB are omitted. The unexpected-stop
 log line names this file. The console stays local; crash reports do not send it.

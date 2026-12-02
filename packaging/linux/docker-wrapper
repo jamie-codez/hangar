@@ -3,7 +3,7 @@
 # Hangar's engine unless you chose otherwise. DOCKER_HOST, DOCKER_CONTEXT or a
 # `docker context use` of your own always win; Compose and buildx are found in
 # /usr/lib/docker/cli-plugins, one of the CLI's standard plugin directories:
-# Hangar's (alternatives links to /usr/libexec/kiri/cli-plugins) or, where
+# Hangar's (alternatives links to /usr/libexec/hangar/cli-plugins) or, where
 # Docker's packages already put theirs there, those.
 if [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ]; then
   cfg=${DOCKER_CONFIG:-$HOME/.docker}/config.json
@@ -13,10 +13,10 @@ if [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ]; then
     # With DOCKER_HOST, `docker build` would ask for the "default" context's
     # builder, the engine's own BuildKit, which Hangar doesn't have: Hangar's
     # builder instead, once it is made (crates/kiri/src/buildwith.rs).
-    if [ -z "${BUILDX_BUILDER:-}" ] && [ -f "${BUILDX_CONFIG:-${DOCKER_CONFIG:-$HOME/.docker}/buildx}/instances/kiri-build" ]; then
-      BUILDX_BUILDER=kiri-build
+    if [ -z "${BUILDX_BUILDER:-}" ] && [ -f "${BUILDX_CONFIG:-${DOCKER_CONFIG:-$HOME/.docker}/buildx}/instances/hangar-build" ]; then
+      BUILDX_BUILDER=hangar-build
       export BUILDX_BUILDER
     fi
   fi
 fi
-exec /usr/libexec/kiri/bin/docker "$@"
+exec /usr/libexec/hangar/bin/docker "$@"

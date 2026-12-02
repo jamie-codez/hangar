@@ -33,9 +33,9 @@ link_plugins() {
   mkdir -p /usr/lib/docker/cli-plugins
   for p in docker-compose docker-buildx; do
     if plugin_slot_free "$p"; then
-      update-alternatives --install "/usr/lib/docker/cli-plugins/$p" "$p" "/usr/libexec/kiri/cli-plugins/$p" 10 || true
-    elif update-alternatives --list "$p" 2>/dev/null | grep -qx "/usr/libexec/kiri/cli-plugins/$p"; then
-      update-alternatives --remove "$p" "/usr/libexec/kiri/cli-plugins/$p" || true
+      update-alternatives --install "/usr/lib/docker/cli-plugins/$p" "$p" "/usr/libexec/hangar/cli-plugins/$p" 10 || true
+    elif update-alternatives --list "$p" 2>/dev/null | grep -qx "/usr/libexec/hangar/cli-plugins/$p"; then
+      update-alternatives --remove "$p" "/usr/libexec/hangar/cli-plugins/$p" || true
       echo "Docker's own $p is installed; Hangar's docker uses it."
     fi
   done
@@ -52,12 +52,12 @@ stale_kiri() {
 }
 case "$1" in
   triggered)
-    [ -x /usr/libexec/kiri/docker ] && link_plugins
+    [ -x /usr/libexec/hangar/docker ] && link_plugins
     ;;
   configure)
     getent group hangar >/dev/null || groupadd --system hangar
     # NetworkManager reads conf.d when it starts or is told to: without this,
-    # kiri.conf there would wait for the next boot. Guarded so chroots and
+    # hangar.conf there would wait for the next boot. Guarded so chroots and
     # containers without a live NetworkManager don't block on D-Bus.
     if [ -d /run/systemd/system ] && systemctl is-active -q NetworkManager.service; then
       nmcli general reload conf >/dev/null 2>&1 || true
@@ -76,12 +76,12 @@ case "$1" in
       fi
     fi
     stale_kiri
-    if [ -x /usr/libexec/kiri/docker ]; then
+    if [ -x /usr/libexec/hangar/docker ]; then
       if docker_slot_free; then
-        update-alternatives --install /usr/bin/docker docker /usr/libexec/kiri/docker 10 || true
+        update-alternatives --install /usr/bin/docker docker /usr/libexec/hangar/docker 10 || true
         echo "Hangar is installed with its own docker CLI (docker, docker compose, docker buildx)."
       else
-        echo "Hangar is installed; /usr/bin/docker belongs to something else and stays. Hangar's CLI: /usr/libexec/kiri/docker"
+        echo "Hangar is installed; /usr/bin/docker belongs to something else and stays. Hangar's CLI: /usr/libexec/hangar/docker"
       fi
       link_plugins
     else

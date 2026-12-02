@@ -3,7 +3,7 @@
 the words in use.
 
 English is the key: the pages' tr("…") and trn(n, "…", "…") (index.html, langstep.js and
-kiri-win's setup.html), index.html's data-i18n* attributes, and the Rust's
+hangar-win's setup.html), index.html's data-i18n* attributes, and the Rust's
 tr("…") and trf("…") (the Mac's menus, the Windows tray, setup steps and the
 notices the app sends the page). Each language file must have every key, no
 key nothing uses, the same {placeholders} and tags as its key, and no ASCII

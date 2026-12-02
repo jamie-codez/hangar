@@ -32,14 +32,14 @@ build() {
 package() {
   cd "kiri-${pkgver}"
 
-  install -Dm755 target/release/hangar "$pkgdir/usr/lib/kiri/kiri-window"
+  install -Dm755 target/release/hangar "$pkgdir/usr/lib/hangar/hangar-window"
   install -Dm644 contrib/linux/hangar.desktop "$pkgdir/usr/share/applications/hangar.desktop"
   install -Dm644 brand/icon/hangar-app-icon.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/kiri.svg"
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/hangar.svg"
 
   for size in 16 32 64 128 256 512; do
     install -Dm644 "brand/icon/png/hangar-app-icon-${size}.png" \
-      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/kiri.png"
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/hangar.png"
   done
 
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/${pkgname}/LICENSE"

@@ -126,7 +126,7 @@ fn last() {}
     "crates/kiri/src/ui/index.html": "<html>\n",
     "crates/kiri/src/ui/icon.png": "png\n",
     "crates/kiri/src/orphan.rs": "fn nobody_declares_me() {}\n",
-    "crates/kiri-win/Cargo.toml": crate("kiri-win"),
+    "crates/kiri-win/Cargo.toml": crate("hangar-win"),
     "crates/kiri-win/src/main.rs": """\
 #[cfg(windows)]
 mod app;
@@ -141,7 +141,7 @@ fn main() {}
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("kiri-win runs on Windows");
+    eprintln!("hangar-win runs on Windows");
 }
 """,
     "crates/kiri-win/src/app.rs": "pub fn app() {}\n",
@@ -153,7 +153,7 @@ fn main() {
     "crates/kiri-vmm/src/lib.rs": "pub fn vmm() {}\n",
     "brand/kiri.ico": "ico\n",
     "README.md": "# Hangar\n",
-    "guest/kernel/kiri.config": "CONFIG_X=y\n",
+    "guest/kernel/hangar.config": "CONFIG_X=y\n",
     "contrib/windows/hangar.ps1": "Write-Host hi\n",
     "tests/e2e.sh": "#!/bin/bash\nt hello\n",
     "tests/regressions.tsv": "hello\t#1\tbroke\n",
@@ -255,7 +255,7 @@ class FileLevel(unittest.TestCase):
         self.assertEqual(systems({"crates/kiri/src/main.rs": main, "crates/kiri/src/apple_container.rs": "pub fn run() {}\n"}), {M})
 
     def test_path_include_makes_a_file_windows_too(self):
-        # lang.rs is hangar's (all three) and kiri-win's under cfg(windows).
+        # lang.rs is hangar's (all three) and hangar-win's under cfg(windows).
         self.assertEqual(systems({"crates/kiri/src/ui/lang.rs": BASE["crates/kiri/src/ui/lang.rs"].replace("l() {}", "l() { 1; }")}), {L, M, W})
         base = dict(BASE)
         base["crates/kiri/src/ui/mod.rs"] = '#[cfg(target_os = "macos")]\nmod mac;\n#[cfg(target_os = "macos")]\nmod lang;\n'
@@ -264,7 +264,7 @@ class FileLevel(unittest.TestCase):
     def test_kiri_win_stub_and_test_modules(self):
         self.assertEqual(systems({"crates/kiri-win/src/app.rs": "pub fn app() { 1; }\n"}), {W})
         self.assertEqual(systems({"crates/kiri-win/src/page.rs": "pub fn page() { 1; }\n"}), {L, M, W})
-        self.assertEqual(systems(edit("crates/kiri-win/src/main.rs", 'eprintln!("kiri-win runs on Windows");', 'eprintln!("Windows only");')), {L, M})
+        self.assertEqual(systems(edit("crates/kiri-win/src/main.rs", 'eprintln!("hangar-win runs on Windows");', 'eprintln!("Windows only");')), {L, M})
 
     def test_crate_built_for_one_system(self):
         self.assertEqual(systems({"crates/kiri-init/src/linux/mod.rs": "pub fn main() { 1; }\n"}), {L})
@@ -378,7 +378,7 @@ class WhenInDoubt(unittest.TestCase):
 
 class NotRust(unittest.TestCase):
     def test_words_and_kernel(self):
-        self.assertEqual(systems({"README.md": "# K\n", "guest/kernel/kiri.config": "CONFIG_Y=y\n"}), set())
+        self.assertEqual(systems({"README.md": "# K\n", "guest/kernel/hangar.config": "CONFIG_Y=y\n"}), set())
 
     def test_packaging(self):
         self.assertEqual(systems({"contrib/windows/hangar.ps1": "x\n"}), {W})

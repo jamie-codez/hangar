@@ -30,9 +30,9 @@ UNIT
 else
   # No systemd in this distro: start Hangar when WSL boots it.
   if ! grep -q 'hangar daemon' /etc/wsl.conf 2>/dev/null; then
-    printf '\n[boot]\ncommand = HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >/var/log/kiri.log 2>&1 &\n' >> /etc/wsl.conf
+    printf '\n[boot]\ncommand = HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >/var/log/hangar.log 2>&1 &\n' >> /etc/wsl.conf
   fi
   pkill -f '/usr/local/bin/hangar daemon' 2>/dev/null || true
-  HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >/var/log/kiri.log 2>&1 &
+  HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >/var/log/hangar.log 2>&1 &
 fi
-echo "Hangar runs in WSL on /var/lib/hangar-daemon/.kiri/run/docker.sock"
+echo "Hangar runs in WSL on /var/lib/hangar-daemon/.hangar/run/docker.sock"

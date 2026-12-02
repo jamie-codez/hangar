@@ -127,7 +127,7 @@ A log of every merged bug fix in Hangar, newest first, together with any later b
 - Caused by: -
 - Check: `mac-gpg-ssh-agent-mount`, `crates/kiri/src/daemon/ports.rs`, `crates/kiri/src/daemon/api.rs`
 
-### #816 Kubernetes: support custom k3s version, extra `k3s server` arguments, and `~/.kiri/k8s-manifests` auto-deploy manifests in `hangar k8s` (unreleased)
+### #816 Kubernetes: support custom k3s version, extra `k3s server` arguments, and `~/.hangar/k8s-manifests` auto-deploy manifests in `hangar k8s` (unreleased)
 - Fixes: #816 Hangar Kubernetes - support more k3s arguments
 - Caused: none known
 - Caused by: -
@@ -325,7 +325,7 @@ A log of every merged bug fix in Hangar, newest first, together with any later b
 - Caused by: -
 - Check: none
 
-### #652 Tests: kiri-win's tests pass on Windows (unreleased)
+### #652 Tests: hangar-win's tests pass on Windows (unreleased)
 - Fixes: no issue
 - Caused: none known
 - Caused by: -
@@ -856,8 +856,8 @@ A log of every merged bug fix in Hangar, newest first, together with any later b
 - Caused by: -
 - Check: `after-trim-run`, `after-trim-user`, `after-trim-exec`
 
-### #504 Mac: ~/.kiri/daemon.log stays under 5 MiB (unreleased)
-- Fixes: #441 macOS: ~/.kiri/daemon.log has no size limit and keeps growing
+### #504 Mac: ~/.hangar/daemon.log stays under 5 MiB (unreleased)
+- Fixes: #441 macOS: ~/.hangar/daemon.log has no size limit and keeps growing
 - Caused: none known
 - Caused by: -
 - Check: none
@@ -1278,7 +1278,7 @@ A log of every merged bug fix in Hangar, newest first, together with any later b
 
 ### #307 Opening Hangar from Finder no longer quits silently when a shell profile is a link to nothing (0.2.2)
 - Fixes: #250 macOS: launching Hangar from Finder/Dock exits silently (open returns 0), and the log records command="" instead of what failed; #457 App exits with "Permission denied (os error 13)" when ~/.zshrc / ~/.zprofile are read-only
-- Caused: #313, some setup steps still failed without naming the step, and unit tests wrote into ~/.kiri/logs (found reviewing the 0.2.2 merges)
+- Caused: #313, some setup steps still failed without naming the step, and unit tests wrote into ~/.hangar/logs (found reviewing the 0.2.2 merges)
 - Caused by: -
 - Check: none
 

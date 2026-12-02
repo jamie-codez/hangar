@@ -10,7 +10,7 @@ const reset = () => {
   document.querySelectorAll(".scrim").forEach((x) => x.remove());
   hangar.on({ type: "importsources", sources: [] });
   hangar.on({ type: "status", version: "0.1.4", dev: false, share: true, app: "Hangar", ours: "hangar", context: "hangar", pinned: null });
-  hangar.on({ type: "dockersock", path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock", owner: "hangar", engine: null, target: null, hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock", take: false });
+  hangar.on({ type: "dockersock", path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock", owner: "hangar", engine: null, target: null, hint: WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.hangar/run/docker.sock", take: false });
   sent.length = 0;
 };
 
@@ -48,7 +48,7 @@ t("Docker socket and CLI rows render above loading or stopped engine error", () 
 t("Another engine owning the socket shows its name, DOCKER_HOST hint and copy button", () => {
   reset();
   ui.proxy = { error: "Hangar is not running" };
-  const hint = WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
+  const hint = WIN ? "DOCKER_HOST=npipe:////./pipe/hangar" : "DOCKER_HOST=unix:///Users/me/.hangar/run/docker.sock";
   hangar.on({
     type: "dockersock",
     path: WIN ? "\\\\.\\pipe\\docker_engine" : "/var/run/docker.sock",
@@ -76,7 +76,7 @@ t("Free socket shows Use Hangar when take is true and Free badge when take is fa
   reset();
   ui.proxy = { error: "stopped" };
   const path = "/var/run/docker.sock";
-  const hint = "DOCKER_HOST=unix:///Users/me/.kiri/run/docker.sock";
+  const hint = "DOCKER_HOST=unix:///Users/me/.hangar/run/docker.sock";
   hangar.on({ type: "dockersock", path, owner: "free", engine: null, target: null, hint, take: true });
   sent.length = 0;
   click("#content [data-takesock]");

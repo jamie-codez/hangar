@@ -1,12 +1,12 @@
 #!/bin/sh
 # Starts Hangar's engine: when WSL boots the distro (wsl.conf), after setup,
-# when kiri-win starts, and when `hangar bridge` finds no daemon on its socket.
-# The daemon serves its unix socket; kiri-win carries the Windows docker CLI
-# to it over `hangar bridge`. `--restart` (kiri-win's Restart engine) stops the
+# when hangar-win starts, and when `hangar bridge` finds no daemon on its socket.
+# The daemon serves its unix socket; hangar-win carries the Windows docker CLI
+# to it over `hangar bridge`. `--restart` (hangar-win's Restart engine) stops the
 # daemon first. Exit 0: it runs; 1: no socket in time (it may still come
 # up), or the old one did not stop; 2: it exited as it started.
 export HOME=/var/lib/hangar-daemon
-sock=$HOME/.kiri/run/docker.sock
+sock=$HOME/.hangar/run/docker.sock
 mounts=${HANGAR_PROC_MOUNTS:-/proc/mounts}
 ro_state=$(awk '
   BEGIN { l1 = 0; l2 = 0; k1 = 0; k2 = 0 }
@@ -38,7 +38,7 @@ mkdir -p "$HOME" /var/log
 # `-v` bind mounts before the daemon starts and restores valid files (#938).
 [ -d /etc/localtime ] && [ ! -L /etc/localtime ] && rmdir /etc/localtime 2>/dev/null || true
 [ -d /etc/timezone ] && [ ! -L /etc/timezone ] && rmdir /etc/timezone 2>/dev/null || true
-# One at a time: the boot command, the bridge, kiri-win and `hangar`
+# One at a time: the boot command, the bridge, hangar-win and `hangar`
 # (crates/kiri/src/wsl.rs) can each start it at once, and two would each
 # remove the socket and start a daemon. busybox flock has no time limit of
 # its own: -n, tried for 25 s. A plain hangar-start holds it at most 20 s, so
@@ -62,7 +62,7 @@ if [ "${1:-}" = --restart ] && running; then
   pkill -f '/usr/local/bin/hangar daemon'
   i=0
   while running; do
-    [ "$i" -ge 1400 ] && { echo "the hangar daemon did not stop in 140 s; see /var/log/kiri.log" >&2; exit 1; }
+    [ "$i" -ge 1400 ] && { echo "the hangar daemon did not stop in 140 s; see /var/log/hangar.log" >&2; exit 1; }
     sleep 0.1
     i=$((i + 1))
   done
@@ -72,24 +72,24 @@ fi
 i=0
 while running; do
   [ -S "$sock" ] && exit 0
-  [ "$i" -ge 150 ] && { echo "a hangar daemon runs without its socket for 15 s; see /var/log/kiri.log" >&2; exit 1; }
+  [ "$i" -ge 150 ] && { echo "a hangar daemon runs without its socket for 15 s; see /var/log/hangar.log" >&2; exit 1; }
   sleep 0.1
   i=$((i + 1))
 done
 rm -f "$sock"
 # The daemon does not keep the lock (fd 9).
-nohup /usr/local/bin/hangar daemon >>/var/log/kiri.log 2>&1 9>&- &
+nohup /usr/local/bin/hangar daemon >>/var/log/hangar.log 2>&1 9>&- &
 pid=$!
 i=0
 while [ "$i" -lt 50 ]; do
-  # Exit 2: it cannot start, and kiri-win need not wait for it. Checked
+  # Exit 2: it cannot start, and hangar-win need not wait for it. Checked
   # before the socket so a daemon that binds its socket and exits is not
   # treated as running.
-  kill -0 "$pid" 2>/dev/null || { rm -f "$sock"; echo "hangar daemon exited as it started; see /var/log/kiri.log" >&2; exit 2; }
+  kill -0 "$pid" 2>/dev/null || { rm -f "$sock"; echo "hangar daemon exited as it started; see /var/log/hangar.log" >&2; exit 2; }
   [ -S "$sock" ] && exit 0
   sleep 0.1
   i=$((i + 1))
 done
 # Exit 1: it may still come up (a slow disk).
-echo "hangar daemon did not create its socket in 5 s; see /var/log/kiri.log" >&2
+echo "hangar daemon did not create its socket in 5 s; see /var/log/hangar.log" >&2
 exit 1

@@ -15,9 +15,9 @@ ARCH=${1:-x86_64}
 case $ARCH in x86_64) PLATFORM=linux/amd64 ;; aarch64) PLATFORM=linux/arm64 ;; *) echo "usage: $0 [x86_64|aarch64]"; exit 2 ;; esac
 DIR=$(cd "$(dirname "$0")/.." && pwd)/target/kiri-windows-$ARCH
 [ -x "$DIR/hangar" ] || { echo "build first: cargo xtask windows (--arch arm64 for aarch64)"; exit 1; }
-SOCK=/var/lib/hangar-daemon/.kiri/run
+SOCK=/var/lib/hangar-daemon/.hangar/run
 # The containers' and volumes' name prefix: another runs a second copy beside this one.
-W=${W:-kiri-wsl}
+W=${W:-hangar-wsl}
 $D rm -f $W $W-cli >/dev/null 2>&1
 $D volume rm $W-run $W-lib $W-store >/dev/null 2>&1
 # Images come from HANGAR_TEST_REGISTRY (tests/lib/images.sh), never from Docker
@@ -106,7 +106,7 @@ t crash-cleanup "cr-always" "docker rm -f cr-always cr-unless-stopped cr-user"
 ST=/var/lib/hangar-daemon/.local/share/hangar
 stop_engine() { $D exec "$W" sh -c 'pkill -TERM -x hangar; for i in $(seq 100); do pgrep -x hangar >/dev/null || break; sleep 0.2; done'; }
 start_engine() {
-  $D exec -d "$W" sh -c 'HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >>/var/log/kiri.log 2>&1'
+  $D exec -d "$W" sh -c 'HOME=/var/lib/hangar-daemon nohup /usr/local/bin/hangar daemon >>/var/log/hangar.log 2>&1'
   for _ in $(seq 60); do $D exec "$W-cli" docker -H unix:///kiri/docker.sock version >/dev/null 2>&1 && break; sleep 1; done
 }
 in_wsl() { $D exec "$W" sh -c "$1" 2>&1; }
@@ -146,7 +146,7 @@ cj cj-next-start-deletes-nothing "kept 2" "$CJ_KEPT"
 t cj-cleanup "done" "docker rm -f cj1 cj2 >/dev/null 2>&1; docker volume rm -f cjv1 cjv2 >/dev/null 2>&1; echo done"
 in_wsl "for id in $CJ_IDS; do rm -rf $ST/containers/\$id /var/lib/hangar/containers/\$id; done; rm -f $ST/containers.json.corrupt-*" >/dev/null
 # Docker's insecure-registries and registry-mirrors in the engine's own
-# ~/.kiri/daemon.json (#329, #611, #118), set through `hangar registry` in the
+# ~/.hangar/daemon.json (#329, #611, #118), set through `hangar registry` in the
 # distro, where hangar-win.exe runs the CLI: a plain-HTTP registry at this
 # distro's address (not loopback) is refused until listed, then pulled from
 # and pushed to; a Docker Hub image only a plain-HTTP mirror has pulls
@@ -163,7 +163,7 @@ t insecure-removed-refused "refused" "docker rmi $RIP:5055/team/alp:1 >/dev/null
 cj mirror-cli-add "http://$RIP:5055" "$KR insecure add $RIP:5055 >/dev/null; $KR mirror add http://$RIP:5055"
 t mirror-http-pull "Downloaded newer image" "docker pull kiri-mirror-only:1 2>&1"
 t mirror-docker-info "http://$RIP:5055/" "docker info 2>/dev/null | sed -n '/Registry Mirrors/,/^ [A-Z]/p'"
-cj insecure-cleanup "no registry mirrors" "$KR mirror remove http://$RIP:5055; rm -f /var/lib/hangar-daemon/.kiri/daemon.json"
+cj insecure-cleanup "no registry mirrors" "$KR mirror remove http://$RIP:5055; rm -f /var/lib/hangar-daemon/.hangar/daemon.json"
 t insecure-cleanup-reg "done" "docker rm -f kiri-reg >/dev/null 2>&1; echo done"
 $D rm -f $W $W-cli >/dev/null
 $D volume rm $W-run $W-lib $W-store >/dev/null 2>&1

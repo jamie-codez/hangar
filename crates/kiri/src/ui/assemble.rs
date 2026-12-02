@@ -1,6 +1,6 @@
 //! The window's page as every system loads it: index.html with its icons
 //! and the terminal emulator (xterm.js, vendored unmodified in `xterm/`)
-//! spliced into their placeholders. The Mac and Linux window (crates/hangar)
+//! spliced into their placeholders. The Mac and Linux window (crates/kiri)
 //! and Windows (kiri-win includes this file) load the same string, and
 //! scripts/ui-test.py builds it the same way.
 //!

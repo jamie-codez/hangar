@@ -34,7 +34,7 @@ if pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
   [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
   # In ~/.cache, as the engine's is (scripts/windows-engine.sh): under WSL a
   # checkout on C: is slow for cargo's many small files.
-  wtarget=$HOME/.cache/kiri-window-target/$(printf %s "$PWD" | sha256sum | cut -c1-12)
+  wtarget=$HOME/.cache/hangar-window-target/$(printf %s "$PWD" | sha256sum | cut -c1-12)
   CARGO_TARGET_DIR=$wtarget cargo build --release -p kiri --features window
   window=$wtarget/release/hangar
 else

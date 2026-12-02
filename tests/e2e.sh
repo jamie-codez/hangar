@@ -238,7 +238,7 @@ IMAGES_SH="$(cd "$(dirname "$0")" && pwd)/lib/images.sh"
 . "$IMAGES_SH"
 HUB_LEFT0=$(kiri_hub_left)
 kiri_seed_images $HANGAR_IMAGES_E2E || echo "e2e: an image could not be fetched; the checks that run it will fail"
-# Each Hangar's own builder: <context>-build (kiri-build for context hangar, and so on),
+# Each Hangar's own builder: <context>-build (hangar-build for context hangar, and so on),
 # so builds go to the Hangar under test and not to another one on this Mac.
 BX=${HANGAR_BUILDER:-$DOCKER_CONTEXT-build}
 # buildx pulls its BuildKit image every time it makes the builder's
@@ -995,7 +995,7 @@ dport() { curl -s --unix-socket "$SOCK" http://d/kiri/domains | python3 -c "impo
 OLD_HTTP=$(dport http) OLD_HTTPS=$(dport https)
 # A test copy (Hangar Repro, Hangar Dev) starts with no routers unless given
 # ports of its own (domains.json): then OLD_HTTP is 80, the installed Hangar's.
-OWN_PORTS=; [ -n "$FEATURE" ] && [ -f "$HOME/.kiri-$FEATURE/domains.json" ] && OWN_PORTS=1
+OWN_PORTS=; [ -n "$FEATURE" ] && [ -f "$HOME/.hangar-$FEATURE/domains.json" ] && OWN_PORTS=1
 $D run -d --name dmv nginx:alpine >/dev/null
 $D run -d --name dhold -p 18799:80 nginx:alpine >/dev/null
 t domain-ports-same "different ports" curl -s --unix-socket "$SOCK" -X POST -d '{"http":18780,"https":18780}' http://d/kiri/domains
@@ -1240,7 +1240,7 @@ t inspect-mounts-tmpfs 'ok {"/t2":"size=1m"} {"/anon":{}}' bash -c "m=\$($D insp
 t inspect-recreate-mounts "code=201 kept|rokept|from the mac|bro=ro|vro=ro|t1=ok|t2=ok|ds=ok|ss=ok anon=fresh" bash -c "a1=\$($D inspect -f '{{range .Mounts}}{{if eq .Destination \"/anon\"}}{{.Name}}{{end}}{{end}}' hcm); b=\$(curl -s --unix-socket '$SOCK' http://d/v1.47/containers/hcm/json | python3 -c 'import json, sys; c = json.load(sys.stdin); print(json.dumps(dict(c[\"Config\"], HostConfig=c[\"HostConfig\"])))'); code=\$(curl -s -o /dev/null -w '%{http_code}' --unix-socket '$SOCK' -X POST -H 'Content-Type: application/json' -d \"\$b\" 'http://d/v1.47/containers/create?name=hcm2'); out=\$($D start -a hcm2); a2=\$($D inspect -f '{{range .Mounts}}{{if eq .Destination \"/anon\"}}{{.Name}}{{end}}{{end}}' hcm2); [ -n \"\$a1\" ] && [ -n \"\$a2\" ] && [ \"\$a1\" != \"\$a2\" ] && an=fresh || an=\"same:\$a1:\$a2\"; echo \"code=\$code \$out anon=\$an\""
 $D rm -f -v hcm hcm2 >/dev/null 2>&1; $D volume rm thcm thcmro >/dev/null 2>&1
 # The macOS guest kernel builds in the NFSv3/v4 client (#494) and dm-crypt/LUKS
-# device-mapper (#755) in guest/kernel/kiri.config.
+# device-mapper (#755) in guest/kernel/hangar.config.
 only mac t guest-kernel-nfs-dmcrypt "nfs dm" $D run --rm --privileged alpine sh -c 'grep -qw nfs /proc/filesystems && grep -qw device-mapper /proc/devices && test -c /dev/mapper/control && echo "nfs dm"'
 t anon-from-image "volume:/var/lib/postgresql/data" bash -c "$D run -d --name pgv -e POSTGRES_PASSWORD=x postgres:17-alpine >/dev/null; $D inspect -f '{{range .Mounts}}{{.Type}}:{{.Destination}}{{end}}' pgv"
 # Waits for the entrypoint's "init process complete" and then a working query,
@@ -2493,7 +2493,7 @@ t machine-user "$(whoami) $(id -u)" bash -c "$KQ machine shell e2e-m -- sh -c 'e
 # Machines see the homes folder (/Users on a Mac, /home on Linux: machine.rs
 # HOMES), not /private/tmp, so these use a folder under it: under $HOME, or
 # under /home itself for root, whose home (/root) is not shared.
-case $SYS:$HOME in mac:/Users/* | linux:/home/* | wsl:/home/*) MD=$(mktemp -d "$HOME/.kiri-e2e-machine.XXXXXX") ;; mac:*) MD= ;; *) MD=$(mktemp -d /home/.kiri-e2e-machine.XXXXXX 2>/dev/null) ;; esac
+case $SYS:$HOME in mac:/Users/* | linux:/home/* | wsl:/home/*) MD=$(mktemp -d "$HOME/.hangar-e2e-machine.XXXXXX") ;; mac:*) MD= ;; *) MD=$(mktemp -d /home/.hangar-e2e-machine.XXXXXX 2>/dev/null) ;; esac
 # shellcheck disable=SC2034 # read through `missing`
 [ -n "$MD" ] && touch "$MD/kiri-e2e-marker" || NO_HOMES_DIR="no folder of this user's under the homes folder machines share"
 needs homes-dir t machine-mac-files "kiri-e2e-marker" bash -c "$KQ machine shell e2e-m -- ls $MD < /dev/null"

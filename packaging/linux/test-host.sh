@@ -36,7 +36,7 @@ host_test() { # name full(0|1)
   # postinst offers Hangar's docker through update-alternatives only when
   # /usr/bin/docker is absent or already an alternatives link; one that
   # belongs to something else (Docker Desktop's symlink in WSL, a docker-ce
-  # file) must be left alone, and Hangar's CLI is then /usr/libexec/kiri/docker.
+  # file) must be left alone, and Hangar's CLI is then /usr/libexec/hangar/docker.
   if [ -e /usr/bin/docker ] || [ -L /usr/bin/docker ]; then
     case "$(readlink /usr/bin/docker 2>/dev/null)" in /etc/alternatives/*) ;; *) slot_free=0 ;; esac
   fi
@@ -53,7 +53,7 @@ host_test() { # name full(0|1)
   # access list, without it signing in again. Checked as that user with no
   # groups at all, as a session started before the change would be.
   check "polkit action for the password prompt" "test -f /usr/share/polkit-1/actions/dev.hangar.host-access.policy"
-  check "NetworkManager leaves Hangar's interfaces alone" "grep -Fqx '[device-kiri]' /usr/lib/NetworkManager/conf.d/kiri.conf && grep -Fqx 'match-device=interface-name:hangar*,interface-name:kv?????????????,interface-name:kx??????????*' /usr/lib/NetworkManager/conf.d/kiri.conf && grep -Fqx 'managed=0' /usr/lib/NetworkManager/conf.d/kiri.conf && ! grep -Fqx '[keyfile]' /usr/lib/NetworkManager/conf.d/kiri.conf"
+  check "NetworkManager leaves Hangar's interfaces alone" "grep -Fqx '[device-hangar]' /usr/lib/NetworkManager/conf.d/hangar.conf && grep -Fqx 'match-device=interface-name:hangar*,interface-name:kv?????????????,interface-name:kx??????????*' /usr/lib/NetworkManager/conf.d/hangar.conf && grep -Fqx 'managed=0' /usr/lib/NetworkManager/conf.d/hangar.conf && ! grep -Fqx '[keyfile]' /usr/lib/NetworkManager/conf.d/hangar.conf"
   userdel kiri-acl-test >/dev/null 2>&1; useradd --system --no-create-home kiri-acl-test
   userdel kiri-acl-other >/dev/null 2>&1; useradd --system --no-create-home kiri-acl-other
   check "hangar host-access starts the engine and adds the account to the hangar group" "/usr/bin/hangar host-access kiri-acl-test && systemctl is-enabled -q hangar && systemctl is-active -q hangar && id -nG kiri-acl-test | grep -qw hangar"
@@ -74,17 +74,17 @@ host_test() { # name full(0|1)
   fi
   if [ "$full" = 1 ]; then
     if [ "$slot_free" = 1 ]; then
-      check "/usr/bin/docker is Hangar's (update-alternatives)" "readlink -f /usr/bin/docker | grep -q /usr/libexec/kiri/docker"
+      check "/usr/bin/docker is Hangar's (update-alternatives)" "readlink -f /usr/bin/docker | grep -q /usr/libexec/hangar/docker"
       cli=docker
     else
-      check "/usr/bin/docker ($(readlink /usr/bin/docker 2>/dev/null || echo a file)) left to its owner" "! readlink -f /usr/bin/docker | grep -q /usr/libexec/kiri/docker"
-      cli=/usr/libexec/kiri/docker
+      check "/usr/bin/docker ($(readlink /usr/bin/docker 2>/dev/null || echo a file)) left to its owner" "! readlink -f /usr/bin/docker | grep -q /usr/libexec/hangar/docker"
+      cli=/usr/libexec/hangar/docker
     fi
     check "$cli version, no DOCKER_HOST needed" "for i in \$(seq 30); do $cli version >/dev/null 2>&1 && break; sleep 1; done; $cli version --format '{{.Server.Os}}' | grep -q linux"
     # The plugins as laid down; found through the CLI only when nothing else
     # shadows them (a docker in /usr/local/lib/docker/cli-plugins, Docker
     # Desktop's WSL integration for one, is searched first).
-    check "compose and buildx plugins run (/usr/libexec/kiri/cli-plugins)" "/usr/libexec/kiri/cli-plugins/docker-compose version | grep -q v5 && /usr/libexec/kiri/cli-plugins/docker-buildx version | grep -q v0.38"
+    check "compose and buildx plugins run (/usr/libexec/hangar/cli-plugins)" "/usr/libexec/hangar/cli-plugins/docker-compose version | grep -q v5 && /usr/libexec/hangar/cli-plugins/docker-buildx version | grep -q v0.38"
     [ "$slot_free" = 1 ] && check "docker compose and buildx found through the CLI" "$cli compose version | grep -q v5 && $cli buildx version | grep -q v0.38"
   elif [ -n "$clidir" ]; then
     cli="$clidir/docker -H unix:///run/hangar/docker.sock"
@@ -114,7 +114,7 @@ host_test() { # name full(0|1)
     echo "  [skip] docker run (pass a static docker CLI dir as the 2nd argument)"
   fi
   check "$remove" "$remove"
-  check "service stopped, binaries gone, data kept" "! systemctl is-active hangar && test ! -e /usr/bin/hangar && test ! -e /usr/lib/NetworkManager/conf.d/kiri.conf && test -d /var/lib/hangar"
+  check "service stopped, binaries gone, data kept" "! systemctl is-active hangar && test ! -e /usr/bin/hangar && test ! -e /usr/lib/NetworkManager/conf.d/hangar.conf && test -d /var/lib/hangar"
   [ "$sock_free" = 1 ] && check "/var/run/docker.sock link gone with the service" "test ! -L /var/run/docker.sock"
   [ "$full" = 1 ] && check "docker alternative withdrawn" "test ! -e /usr/bin/docker || ! readlink -f /usr/bin/docker | grep -q libexec/hangar"
 }

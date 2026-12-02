@@ -272,14 +272,14 @@ cp-ro-volume-refused	#245	PUT /containers/{id}/archive into a read-only (:ro) vo
 cp-ro-rootfs-refused	#245	PUT /containers/{id}/archive onto a --read-only container rootfs must fail with 403 Forbidden and "container rootfs is marked read-only" while allowing writes into :rw volumes
 cp-created-symlink-confined	#245	mount target lookup and docker cp path resolution on a non-running container must confine symlinks inside the container rootfs without escaping onto the host or VM filesystem
 rosetta-vdso-dt-hash	#344	the arm64 guest kernel vDSO was linked with DT_GNU_HASH only, so macOS 14's Rosetta aborted every linux/amd64 container with "Failed to find vdso DT_HASH"
-layer-gc-rmi-df	#722	removing an image left its unpacked layers in /var/lib/kiri/layers and in docker system df until the next VM boot
-layer-gc-rmi-disk	#722	docker rmi left the removed image's unpacked layer directory and .done marker on disk in /var/lib/kiri/layers
+layer-gc-rmi-df	#722	removing an image left its unpacked layers in /var/lib/hangar/layers and in docker system df until the next VM boot
+layer-gc-rmi-disk	#722	docker rmi left the removed image's unpacked layer directory and .done marker on disk in /var/lib/hangar/layers
 layer-gc-container-keeps-layer	#722	layer GC after overwriting a tag must keep layers still used by an existing container and reclaim them once that container is removed
 bind-recreate	#402	deleting or replacing a bind-mounted file on the Mac left a stale guest dentry until Apple's cache timeout, causing ENOENT or truncated reads (#399)
 hostnet-published-loopback	#732	a port published on 127.0.0.1 was unreachable from a --network host container at 127.0.0.1 (Mac): connection refused
 hostnet-published-every-address	#732	the same for a port published on every address
 hostnet-dns-kiri	#732	a --network host container asked the Mac's resolver for the VM network directly, with no fallback when it refused
-socket-container-uid-group	#127	a standalone root-run Linux daemon put its 0600 socket under /root/.kiri/run/docker.sock instead of a 0660 /run/kiri/docker.sock, locking out containerized SDK clients whose numeric uid has no host account
+socket-container-uid-group	#127	a standalone root-run Linux daemon put its 0600 socket under /root/.kiri/run/docker.sock instead of a 0660 /run/hangar/docker.sock, locking out containerized SDK clients whose numeric uid has no host account
 tests/disk-grow.py	#384	the macOS VM data disk stayed fixed at 64 GiB instead of growing via KIRI_DISK_GB / vm.json and online ext4 resize
 tests/ui/resources-disk.js	#384	Settings -> Resources had no Disk image size control for macOS VM disk growth without shrinking
 tests/ui/storage-location.js	#355	Settings → Storage had no way to move images, containers, volumes and the VM disk to another folder or external drive, or recover when an external drive is unplugged
@@ -344,7 +344,7 @@ tls-company-root-login	#303	docker login to a registry signed by a root the syst
 tls-unknown-root-refused	#303	a root the system does not trust must still be refused
 crates/kiri-image/src/roots.rs	#303	root store merge, system distrust filtering (macOS Never Trust, Windows Disallowed and disabled Server Auth EKU), cross-cert preservation, caps, and KIRI_TLS_ROOTS=webpki escape hatch
 crates/kiri/src/daemon/hostroots.rs	#303	Windows host roots persistence in WSL must enforce Caller::Host, 0600 atomic writes, non-symlink/non-FIFO reads, and bounded sizes
-crates/kiri/src/setup.rs	#556	opening Kiri.app re-appended the ~/.kiri/bin PATH block on every launch, and modified shell profiles or replaced /usr/local/bin/kiri even when Homebrew's cask binary stanza already linked kiri directly to the running app (#733)
+crates/kiri/src/setup.rs	#556	opening Kiri.app re-appended the ~/.kiri/bin PATH block on every launch, and modified shell profiles or replaced /usr/local/bin/hangar even when Homebrew's cask binary stanza already linked kiri directly to the running app (#733)
 crates/kiri/src/k8s.rs	#816	kiri k8s set had no --version or --k3s-arg/--clear-k3s-args options to pin a k3s image tag or pass custom k3s server flags, and kiri k8s start did not sync ~/.kiri/k8s-manifests into k3s
 crates/kiri-win/src/k8s.rs	#816	Windows k8s.json config and container creation did not preserve or apply custom k3s version tags and extra k3s server arguments
 k8s-set-keeps-malformed-config	#926	kiri k8s set replaced a k8s.json it could not parse with defaults, losing every other setting, and reported success

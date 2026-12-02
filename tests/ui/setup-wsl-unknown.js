@@ -1,6 +1,6 @@
 // page: setup
 // window: 1024x700
-// Windows' first start: the setup window opens before kiri-win has said
+// Windows' first start: the setup window opens before hangar-win has said
 // whether WSL is on this PC (that check runs wsl.exe and can take a while).
 // Until it says, the window is the frame only: no "Welcome to Hangar / Install
 // WSL" flashing by on a PC that has WSL. Then WSL there: the language, then

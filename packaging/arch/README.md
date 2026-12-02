@@ -2,7 +2,7 @@
 
 `kiri-ui` packages the Linux desktop window (`hangar --features window`) for Arch
 Linux (`x86_64` and `aarch64`, including Omarchy and Asahi). It installs the
-executable at `/usr/lib/kiri/kiri-window`, where `hangar ui` launches it, along
+executable at `/usr/lib/hangar/hangar-window`, where `hangar ui` launches it, along
 with the desktop entry and icons.
 
 The package intentionally leaves the Hangar engine, CLI, Docker context, and

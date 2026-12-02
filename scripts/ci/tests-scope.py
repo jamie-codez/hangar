@@ -19,7 +19,7 @@ skipped. For Rust the code's own markers decide, not a list of files:
 
 - File level: the module tree, from each crate's roots through `mod x;`
   (x.rs or x/mod.rs, or its #[path]), with the #[cfg(...)] on each `mod` and
-  on every module above it. A file reached from several places (kiri-win's
+  on every module above it. A file reached from several places (hangar-win's
   #[path] includes of crates/kiri/src files) takes the union. A crate counts
   for the jobs that build it (JOBS below, from the workflow's commands).
 - Line level: a changed line inside an item, statement or block that
@@ -71,12 +71,12 @@ TARGET = {
 # The crates each job builds, as the workflow's commands build them:
 #   unit           cargo test --workspace --exclude kiri-init; cargo test -p kiri-init
 #   mac-build      cargo test --workspace --exclude kiri-init
-#   windows-build  cargo check --target x86_64-pc-windows-msvc -p kiri-win -p kiri
+#   windows-build  cargo check --target x86_64-pc-windows-msvc -p hangar-win -p kiri
 # with the path dependencies each needs on that system. Change this with them.
 JOBS = {
     "linux": {"workspace": True, "exclude": ()},
     "mac": {"workspace": True, "exclude": ("kiri-init",)},
-    "windows": {"workspace": False, "packages": ("kiri-win", "hangar")},
+    "windows": {"workspace": False, "packages": ("hangar-win", "hangar")},
 }
 
 # Files that are not Rust: the first pattern that matches gives the jobs.

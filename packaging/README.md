@@ -51,8 +51,8 @@ distro). What the packages do:
   root on this machine; treat it like the docker group. State in
   `/var/lib/hangar-daemon` (0700), images and containers in `/var/lib/hangar`
   (0710); removal keeps them, `apt purge` deletes them.
-- The full package adds `/usr/libexec/kiri/bin/docker` with Compose and buildx
-  in `/usr/libexec/kiri/cli-plugins`, and offers `docker` on PATH through
+- The full package adds `/usr/libexec/hangar/bin/docker` with Compose and buildx
+  in `/usr/libexec/hangar/cli-plugins`, and offers `docker` on PATH through
   `update-alternatives` at priority 10, only when `/usr/bin/docker` is absent
   or already an alternatives link: a docker CLI another package owns keeps
   winning, as on Windows. Compose and buildx go into
@@ -65,7 +65,7 @@ distro). What the packages do:
   `%filetriggerpostun`) checks again whenever another package changes those
   folders, so Docker's plugins installed or removed after Hangar still win. Its `docker` talks to Hangar's socket unless
   `DOCKER_HOST`, `DOCKER_CONTEXT` or a context of your own says otherwise.
-- The x86-64 full package also has the window: `/usr/lib/kiri/kiri-window`
+- The x86-64 full package also has the window: `/usr/lib/hangar/hangar-window`
   (hangar built with `--features window`, linking GTK 3 and WebKitGTK 4.1, so
   the package depends on them and on the build machine's glibc, Ubuntu
   24.04's in CI), its launcher in the app menu and the icons. `hangar ui`
@@ -90,7 +90,7 @@ a repository is what gives `apt upgrade`), and signing.
 
 `arch/PKGBUILD` builds `kiri-ui`, the desktop window (`hangar --features window`),
 for Arch Linux (`x86_64` and `aarch64`, including Omarchy and Asahi). It
-installs `/usr/lib/kiri/kiri-window` where `hangar ui` expects it, plus the
+installs `/usr/lib/hangar/hangar-window` where `hangar ui` expects it, plus the
 application-menu launcher and icons, without replacing an installed Hangar engine,
 CLI, systemd service, Docker context, or container store. See `arch/README.md`
 for build and install steps.
@@ -114,7 +114,7 @@ people who live in the terminal. Plan:
    homebrew-core wants a stable, notable, open project with no vendored
    binaries, so that comes later, if at all.
 2. **Formula = Hangar Lite from source or binary.** Simplest and most Homebrew-like:
-   build from the release tarball with `cargo install --path crates/hangar`
+   build from the release tarball with `cargo install --path crates/kiri`
    (`depends_on "rust" => :build`), install `hangar` to `bin`, and let
    `brew services start hangar` run `hangar daemon` as a user LaunchAgent (a
    `service do` block with `run [opt_bin/"hangar", "daemon"]`, `keep_alive true`,
@@ -122,7 +122,7 @@ people who live in the terminal. Plan:
    `depends_on "docker"` and `"docker-compose"`, `"docker-buildx"` as
    recommended deps, which is exactly the Lite split.
 3. **A cask for the app**: `Casks/kiri.rb` pointing at the dmg with its
-   SHA-256, `app "Hangar.app"`, `zap` listing `~/.kiri` and the LaunchAgent, for
+   SHA-256, `app "Hangar.app"`, `zap` listing `~/.hangar` and the LaunchAgent, for
    people who want the window. `brew install --cask libracoder/kiri/hangar`.
 4. **Automate the bump**: Hangar CI's release step opens a PR on the tap with
    the new version and checksums (formula from the source tarball, cask from

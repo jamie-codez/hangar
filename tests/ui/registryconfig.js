@@ -6,7 +6,7 @@
 // reached says to start Hangar.
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
-const cfg = (insecure, mirrors, problems = []) => ({ type: "registryconfig", "insecure-registries": insecure, "registry-mirrors": mirrors, path: "/home/me/.kiri/daemon.json", problems });
+const cfg = (insecure, mirrors, problems = []) => ({ type: "registryconfig", "insecure-registries": insecure, "registry-mirrors": mirrors, path: "/home/me/.hangar/daemon.json", problems });
 // The answer to a save: the file as read after it, and whether it saved.
 const saved = (ok, insecure, mirrors) => ({ ...cfg(insecure, mirrors), saved: ok });
 const pane = () => document.querySelector("#content .settings");
@@ -31,7 +31,7 @@ t("with nothing listed, both lists say what that means", () => {
   if (!s.includes("every registry is checked over HTTPS")) throw new Error("insecure: " + s);
   if (!s.includes("No mirrors yet")) throw new Error("mirrors: " + s);
   if (!save("insecure").disabled || !save("mirrors").disabled) throw new Error("save enabled with nothing changed");
-  if (!s.includes("/home/me/.kiri/daemon.json")) throw new Error("no path");
+  if (!s.includes("/home/me/.hangar/daemon.json")) throw new Error("no path");
 });
 t("opening Settings asks for the lists", () => {
   sent.length = 0;

@@ -35,7 +35,7 @@ function ArpEntry {
 }
 
 $script:failed = $false
-Get-Process kiri-win -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process hangar-win -ErrorAction SilentlyContinue | Stop-Process -Force
 $p = Start-Process msiexec -ArgumentList "/i `"$Msi`" /qn /norestart /l*v `"$logs\install.log`"" -Wait -PassThru
 Check "msiexec /i exit code $($p.ExitCode)" ($p.ExitCode -eq 0)
 foreach ($f in $files) { Check "installed $f" (Test-Path (Join-Path $dir $f)) }

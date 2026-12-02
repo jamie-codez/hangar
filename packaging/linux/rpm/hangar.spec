@@ -27,7 +27,7 @@ Source7:        docker-buildx
 Source8:        docker-wrapper
 Conflicts:      hangar-lite
 %if 0%{?with_window}
-Source9:        kiri-window
+Source9:        hangar-window
 Source10:       hangar.desktop
 Source11:       hangar-app-icon.svg
 Source12:       hangar-app-icon-16.png
@@ -84,20 +84,20 @@ install -D -m 644 %{SOURCE2} %{buildroot}%{_unitdir}/hangar.service
 install -D -m 644 %{SOURCE3} %{buildroot}%{_licensedir}/%{name}/LICENSE
 install -D -m 644 %{SOURCE4} %{buildroot}%{_licensedir}/%{name}/NOTICE
 install -D -m 644 %{SOURCE18} %{buildroot}%{_datadir}/polkit-1/actions/dev.hangar.host-access.policy
-install -D -m 644 %{SOURCE20} %{buildroot}%{_prefix}/lib/NetworkManager/conf.d/kiri.conf
+install -D -m 644 %{SOURCE20} %{buildroot}%{_prefix}/lib/NetworkManager/conf.d/hangar.conf
 %if 0%{?with_cli}
-install -D -m 755 %{SOURCE5} %{buildroot}/usr/libexec/kiri/bin/docker
-install -D -m 755 %{SOURCE8} %{buildroot}/usr/libexec/kiri/docker
-install -D -m 755 %{SOURCE6} %{buildroot}/usr/libexec/kiri/cli-plugins/docker-compose
-install -D -m 755 %{SOURCE7} %{buildroot}/usr/libexec/kiri/cli-plugins/docker-buildx
+install -D -m 755 %{SOURCE5} %{buildroot}/usr/libexec/hangar/bin/docker
+install -D -m 755 %{SOURCE8} %{buildroot}/usr/libexec/hangar/docker
+install -D -m 755 %{SOURCE6} %{buildroot}/usr/libexec/hangar/cli-plugins/docker-compose
+install -D -m 755 %{SOURCE7} %{buildroot}/usr/libexec/hangar/cli-plugins/docker-buildx
 %endif
 %if 0%{?with_window}
-install -D -m 755 %{SOURCE9} %{buildroot}/usr/lib/kiri/kiri-window
+install -D -m 755 %{SOURCE9} %{buildroot}/usr/lib/hangar/hangar-window
 install -D -m 644 %{SOURCE10} %{buildroot}%{_datadir}/applications/hangar.desktop
 install -D -m 644 %{SOURCE19} %{buildroot}%{_datadir}/metainfo/dev.hangar.Hangar.metainfo.xml
-install -D -m 644 %{SOURCE11} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/kiri.svg
+install -D -m 644 %{SOURCE11} %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/hangar.svg
 for s in 16 32 64 128 256 512; do
-  install -D -m 644 %{_sourcedir}/hangar-app-icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/kiri.png
+  install -D -m 644 %{_sourcedir}/hangar-app-icon-$s.png %{buildroot}%{_datadir}/icons/hicolor/${s}x${s}/apps/hangar.png
 done
 %endif
 
@@ -107,7 +107,7 @@ exit 0
 
 %post
 # NetworkManager reads conf.d when it starts or is told to: without this,
-# kiri.conf there would wait for the next boot. Guarded so installroots and
+# hangar.conf there would wait for the next boot. Guarded so installroots and
 # containers without a live NetworkManager don't block on D-Bus.
 if [ -d /run/systemd/system ] && systemctl is-active -q NetworkManager.service; then
   nmcli general reload conf >/dev/null 2>&1 || :
@@ -139,10 +139,10 @@ if [ -e /usr/bin/docker ] || [ -L /usr/bin/docker ]; then
   case "$(readlink /usr/bin/docker 2>/dev/null)" in /etc/alternatives/*) ;; *) free=0 ;; esac
 fi
 if [ "$free" = 1 ]; then
-  %{_sbindir}/update-alternatives --install /usr/bin/docker docker /usr/libexec/kiri/docker 10 || :
+  %{_sbindir}/update-alternatives --install /usr/bin/docker docker /usr/libexec/hangar/docker 10 || :
   echo "Hangar is installed with its own docker CLI (docker, docker compose, docker buildx)."
 else
-  echo "Hangar is installed; /usr/bin/docker belongs to something else and stays. Hangar's CLI: /usr/libexec/kiri/docker"
+  echo "Hangar is installed; /usr/bin/docker belongs to something else and stays. Hangar's CLI: /usr/libexec/hangar/docker"
 fi
 %else
 echo "Hangar is installed (engine only). Point a docker CLI at it:"
@@ -160,14 +160,14 @@ if [ "$1" -eq 0 ]; then
   fi
   # Everything else it runs: a window or hangar command still open.
   for sig in TERM KILL; do
-    pkill -$sig -f '^/usr/lib/kiri/kiri-window( |$)' >/dev/null 2>&1 || :
-    pkill -$sig -f '^(/usr)?/bin/kiri( |$)' >/dev/null 2>&1 || :
+    pkill -$sig -f '^/usr/lib/hangar/hangar-window( |$)' >/dev/null 2>&1 || :
+    pkill -$sig -f '^(/usr)?/bin/hangar( |$)' >/dev/null 2>&1 || :
     [ "$sig" = KILL ] || sleep 1
   done
 %if 0%{?with_cli}
-  %{_sbindir}/update-alternatives --remove docker /usr/libexec/kiri/docker || :
+  %{_sbindir}/update-alternatives --remove docker /usr/libexec/hangar/docker || :
   for p in docker-compose docker-buildx; do
-    %{_sbindir}/update-alternatives --remove $p /usr/libexec/kiri/cli-plugins/$p || :
+    %{_sbindir}/update-alternatives --remove $p /usr/libexec/hangar/cli-plugins/$p || :
   done
 %endif
 fi
@@ -188,9 +188,9 @@ for p in docker-compose docker-buildx; do
     [ -e $d/$p ] && theirs=1
   done
   if [ -z "$theirs" ] && { [ ! -e $l ] && [ ! -L $l ] || readlink $l 2>/dev/null | grep -q '^/etc/alternatives/'; }; then
-    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/kiri/cli-plugins/$p 10 || :
-  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/kiri/cli-plugins/$p "; then
-    %{_sbindir}/update-alternatives --remove $p /usr/libexec/kiri/cli-plugins/$p || :
+    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/hangar/cli-plugins/$p 10 || :
+  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/hangar/cli-plugins/$p "; then
+    %{_sbindir}/update-alternatives --remove $p /usr/libexec/hangar/cli-plugins/$p || :
   fi
 done
 exit 0
@@ -204,9 +204,9 @@ for p in docker-compose docker-buildx; do
     [ -e $d/$p ] && theirs=1
   done
   if [ -z "$theirs" ] && { [ ! -e $l ] && [ ! -L $l ] || readlink $l 2>/dev/null | grep -q '^/etc/alternatives/'; }; then
-    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/kiri/cli-plugins/$p 10 || :
-  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/kiri/cli-plugins/$p "; then
-    %{_sbindir}/update-alternatives --remove $p /usr/libexec/kiri/cli-plugins/$p || :
+    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/hangar/cli-plugins/$p 10 || :
+  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/hangar/cli-plugins/$p "; then
+    %{_sbindir}/update-alternatives --remove $p /usr/libexec/hangar/cli-plugins/$p || :
   fi
 done
 exit 0
@@ -220,9 +220,9 @@ for p in docker-compose docker-buildx; do
     [ -e $d/$p ] && theirs=1
   done
   if [ -z "$theirs" ] && { [ ! -e $l ] && [ ! -L $l ] || readlink $l 2>/dev/null | grep -q '^/etc/alternatives/'; }; then
-    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/kiri/cli-plugins/$p 10 || :
-  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/kiri/cli-plugins/$p "; then
-    %{_sbindir}/update-alternatives --remove $p /usr/libexec/kiri/cli-plugins/$p || :
+    %{_sbindir}/update-alternatives --install $l $p /usr/libexec/hangar/cli-plugins/$p 10 || :
+  elif %{_sbindir}/update-alternatives --display $p 2>/dev/null | grep -q "^/usr/libexec/hangar/cli-plugins/$p "; then
+    %{_sbindir}/update-alternatives --remove $p /usr/libexec/hangar/cli-plugins/$p || :
   fi
 done
 exit 0
@@ -232,7 +232,7 @@ exit 0
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload >/dev/null 2>&1 || :
 fi
-# On removal, NetworkManager forgets kiri.conf now rather than at the next boot.
+# On removal, NetworkManager forgets hangar.conf now rather than at the next boot.
 if [ "$1" -eq 0 ]; then
   if [ -d /run/systemd/system ] && systemctl is-active -q NetworkManager.service; then
     nmcli general reload conf >/dev/null 2>&1 || :
@@ -250,21 +250,21 @@ exit 0
 %{_bindir}/kiri-init
 %{_unitdir}/hangar.service
 %{_datadir}/polkit-1/actions/dev.hangar.host-access.policy
-%{_prefix}/lib/NetworkManager/conf.d/kiri.conf
+%{_prefix}/lib/NetworkManager/conf.d/hangar.conf
 %if 0%{?with_cli}
 %dir /usr/libexec/hangar
-%dir /usr/libexec/kiri/bin
-/usr/libexec/kiri/bin/docker
-/usr/libexec/kiri/docker
-%dir /usr/libexec/kiri/cli-plugins
-/usr/libexec/kiri/cli-plugins/docker-compose
-/usr/libexec/kiri/cli-plugins/docker-buildx
+%dir /usr/libexec/hangar/bin
+/usr/libexec/hangar/bin/docker
+/usr/libexec/hangar/docker
+%dir /usr/libexec/hangar/cli-plugins
+/usr/libexec/hangar/cli-plugins/docker-compose
+/usr/libexec/hangar/cli-plugins/docker-buildx
 %endif
 %if 0%{?with_window}
 %dir /usr/lib/hangar
-/usr/lib/kiri/kiri-window
+/usr/lib/hangar/hangar-window
 %{_datadir}/applications/hangar.desktop
-%{_datadir}/icons/hicolor/*/apps/kiri.*
+%{_datadir}/icons/hicolor/*/apps/hangar.*
 %{_datadir}/metainfo/dev.hangar.Hangar.metainfo.xml
 %endif
 

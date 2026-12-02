@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds target/kiri_<version>_<arch>.deb on a Debian or Ubuntu machine:
 # the engine and CLI (/usr/bin/kiri, kiri-init), the hangar system service,
-# and the window (/usr/lib/kiri/kiri-window) with its launcher and icon.
+# and the window (/usr/lib/hangar/hangar-window) with its launcher and icon.
 #
 # Needs: Rust, dpkg-deb, and libwebkit2gtk-4.1-dev for the window. Run it
 # on the oldest release the package should install on: the window links
@@ -21,13 +21,13 @@ pkg=target/deb/kiri_${version}_${arch}
 rm -rf "$pkg"
 install -d "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/lib/hangar" "$pkg/usr/lib/systemd/system" "$pkg/usr/share/applications"
 install -m 755 target/release/hangar target/release/kiri-init "$pkg/usr/bin/"
-install -m 755 target/window/release/hangar "$pkg/usr/lib/kiri/kiri-window"
+install -m 755 target/window/release/hangar "$pkg/usr/lib/hangar/hangar-window"
 sed 's|^ExecStart=/usr/local/bin/hangar daemon|ExecStart=/usr/bin/hangar daemon|' contrib/linux/hangar.service >"$pkg/usr/lib/systemd/system/hangar.service"
 install -m 644 contrib/linux/hangar.desktop "$pkg/usr/share/applications/hangar.desktop"
 for s in 16 32 64 128 256 512; do
-    install -D -m 644 "brand/icon/png/hangar-app-icon-$s.png" "$pkg/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
+    install -D -m 644 "brand/icon/png/hangar-app-icon-$s.png" "$pkg/usr/share/icons/hicolor/${s}x${s}/apps/hangar.png"
 done
-install -D -m 644 brand/icon/hangar-app-icon.svg "$pkg/usr/share/icons/hicolor/scalable/apps/kiri.svg"
+install -D -m 644 brand/icon/hangar-app-icon.svg "$pkg/usr/share/icons/hicolor/scalable/apps/hangar.svg"
 install -m 755 contrib/linux/deb/postinst contrib/linux/deb/prerm contrib/linux/deb/postrm "$pkg/DEBIAN/"
 
 size=$(du -sk "$pkg/usr" | cut -f1)

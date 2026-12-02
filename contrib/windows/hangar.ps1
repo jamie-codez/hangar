@@ -28,7 +28,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-# -Update: waits for the kiri-win that downloaded the MSI to quit (its files
+# -Update: waits for the hangar-win that downloaded the MSI to quit (its files
 # are in use until then), upgrades silently (per user, no prompt; 3010 is
 # "done, restart Windows later"), clears the stage when that went through,
 # and opens the new Hangar. Each step goes to helper.log beside the MSI, which
@@ -39,7 +39,7 @@ if ($Update) {
   $helperLog = Join-Path $stage "helper.log"
   function Say($m) { Add-Content -LiteralPath $helperLog -Value "$(Get-Date -Format s) $m" }
   try {
-    Say "waiting for kiri-win $WaitFor"
+    Say "waiting for hangar-win $WaitFor"
     while ($WaitFor -and (Get-Process -Id $WaitFor -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 200 }
     Say "installing $Msi"
     $p = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\msiexec.exe") -ArgumentList "/i", "`"$Msi`"", "/qn", "/norestart", "/L*V", "`"$(Join-Path $stage 'install.log')`"" -Wait -PassThru
@@ -126,11 +126,11 @@ function Get-WslBasePath([string]$Name) {
   }
 }
 
-Get-Process kiri-win -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process hangar-win -ErrorAction SilentlyContinue | Stop-Process -Force
 if ($Uninstall) {
   if ($IfSetUp) {
     # From the MSI: %LOCALAPPDATA%\Hangar is about to go, so the log lives in %TEMP%.
-    Start-Transcript -Path (Join-Path $env:TEMP "kiri-uninstall.log") -Force | Out-Null
+    Start-Transcript -Path (Join-Path $env:TEMP "hangar-uninstall.log") -Force | Out-Null
     "PowerShell $PSHOME ($([IntPtr]::Size * 8)-bit), elevated: $elevated, interactive: $([Environment]::UserInteractive), distro: $Distro"
     if ($elevated) {
       Write-Host "Hangar: not undoing setup from an elevated session (it would act on the administrator's WSL and docker settings, not yours): uninstall from a non-elevated session"
@@ -145,7 +145,7 @@ if ($Uninstall) {
   function Step([string]$What, [scriptblock]$Do) {
     try { & $Do; Write-Host "- $What" } catch { Write-Host "- $What : FAILED: $_"; $script:problems += $What }
   }
-  # Uninstalling stops everything Hangar runs: kiri-win is gone (above); any
+  # Uninstalling stops everything Hangar runs: hangar-win is gone (above); any
   # hangar or docker command still running from Hangar's folder (`hangar share`, a
   # docker compose up) goes too, before the engine in WSL stops (below).
   Step "Hangar commands still running stopped" {
@@ -154,24 +154,24 @@ if ($Uninstall) {
       Stop-Process -Force
   }
   # Before the builder goes: docker build's own builder back as it was
-  # before Hangar changed it (crates/kiri/src/buildwith.rs), from kiri-win.
+  # before Hangar changed it (crates/kiri/src/buildwith.rs), from hangar-win.
   Step "docker build given back its own builder" {
-    if (Test-Path $exe) { $p = Start-Process $exe -ArgumentList "--uninstall-builds" -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "kiri-win exited $($p.ExitCode)" } }
+    if (Test-Path $exe) { $p = Start-Process $exe -ArgumentList "--uninstall-builds" -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "hangar-win exited $($p.ExitCode)" } }
   }
   # The cluster's `hangar` kubectl context out of ~\.kube\config, the rest
-  # of the file kept (crates/kiri/src/kubeconfig.rs), from kiri-win.
+  # of the file kept (crates/kiri/src/kubeconfig.rs), from hangar-win.
   Step "kubectl context removed" {
-    if (Test-Path $exe) { $p = Start-Process $exe -ArgumentList "--uninstall-kubeconfig" -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "kiri-win exited $($p.ExitCode)" } }
+    if (Test-Path $exe) { $p = Start-Process $exe -ArgumentList "--uninstall-kubeconfig" -Wait -PassThru; if ($p.ExitCode -ne 0) { throw "hangar-win exited $($p.ExitCode)" } }
   }
   Step "docker context and builder removed" {
     $docker = Join-Path $bin "docker.exe"
     if (-not (Test-Path $docker)) { $docker = (Get-Command docker.exe -ErrorAction SilentlyContinue).Source }
     if ($docker) {
       if ((& $docker context show 2>$null) -eq "hangar") { & $docker context use default 2>$null | Out-Null }
-      & $docker buildx rm kiri-build 2>$null | Out-Null
+      & $docker buildx rm hangar-build 2>$null | Out-Null
       & $docker context rm -f hangar 2>$null | Out-Null
     }
-    if ([Environment]::GetEnvironmentVariable("BUILDX_BUILDER", "User") -eq "kiri-build") { [Environment]::SetEnvironmentVariable("BUILDX_BUILDER", $null, "User") }
+    if ([Environment]::GetEnvironmentVariable("BUILDX_BUILDER", "User") -eq "hangar-build") { [Environment]::SetEnvironmentVariable("BUILDX_BUILDER", $null, "User") }
   }
   Step "Compose and buildx taken out of $dockerConfig" { Set-KiriPlugins $false }
   Step "$bin taken off PATH" { Set-KiriPath $false }
@@ -198,7 +198,7 @@ if ($Uninstall) {
     }
   } else {
     Step "engine removed from $Distro (systemd unit and /usr/local/bin/kiri*)" {
-      wsl.exe -d $Distro -u root sh -c "systemctl disable --now hangar 2>/dev/null; rm -f /etc/systemd/system/hangar.service /usr/local/bin/hangar /usr/local/bin/kiri-init"
+      wsl.exe -d $Distro -u root sh -c "systemctl disable --now hangar 2>/dev/null; rm -f /etc/systemd/system/hangar.service /usr/local/bin/hangar /usr/local/bin/hangar-init"
       if ($LASTEXITCODE -ne 0) { throw "wsl exited $LASTEXITCODE" }
     }
     Write-Host "Its images, containers and volumes stay in /var/lib/hangar and /var/lib/hangar-daemon in $Distro."
@@ -251,12 +251,12 @@ $docker = (Get-Command docker.exe).Source
 & $docker context rm -f hangar 2>$null | Out-Null
 & $docker context create hangar --description "Hangar (WSL2)" --docker "host=npipe:////./pipe/hangar" | Out-Null
 # docker build: BuildKit in a Hangar container, loading what it builds into
-# Hangar (kiri-win makes it too, if this finds the engine not up yet).
-& $docker buildx inspect kiri-build 2>$null | Out-Null
-if ($LASTEXITCODE -ne 0) { & $docker buildx create --name kiri-build --driver docker-container --driver-opt default-load=true hangar 2>$null | Out-Null }
+# Hangar (hangar-win makes it too, if this finds the engine not up yet).
+& $docker buildx inspect hangar-build 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) { & $docker buildx create --name hangar-build --driver docker-container --driver-opt default-load=true hangar 2>$null | Out-Null }
 
 # The default engine. `docker build` picks its builder by context name:
-# kiri-win makes the `hangar` one a copy of Hangar's, and which builder plain
+# hangar-win makes the `hangar` one a copy of Hangar's, and which builder plain
 # `docker build` uses beside Docker Desktop is asked in its window
 # (crates/kiri/src/buildwith.rs).
 $desktop = Test-Path (Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe")
@@ -265,6 +265,6 @@ if ($Default -or -not $desktop) {
   Write-Host "Hangar is docker's default engine: docker run --rm alpine echo hello"
 } else {
   Write-Host "Docker Desktop is installed and stays the default: docker --context hangar run --rm alpine echo hello"
-  Write-Host "(to make Hangar the default, run hangar.ps1 -Default; docker buildx build --builder kiri-build builds on Hangar)"
+  Write-Host "(to make Hangar the default, run hangar.ps1 -Default; docker buildx build --builder hangar-build builds on Hangar)"
 }
 Write-Host "(docker: $docker; open a new terminal for PATH to apply)"

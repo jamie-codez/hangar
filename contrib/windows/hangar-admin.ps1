@@ -30,15 +30,15 @@ if (@(@($Wsl.IsPresent, $Components.IsPresent, $Dns.IsPresent) -eq $true).Count 
 $featureArgs = '/online', '/enable-feature', '/featurename:Microsoft-Windows-Subsystem-Linux', '/featurename:VirtualMachinePlatform', '/all', '/norestart'
 # dism.exe's own exit code when it fails, so setup can show it. The codes
 # this script gives a meaning of its own (1 a PowerShell error, 21-24, 1223
-# which kiri-win reads as a declined approval) and no code at all read as 24.
+# which hangar-win reads as a declined approval) and no code at all read as 24.
 function DismFailed($code) {
   if ($null -eq $code -or $code -in 1, 21, 22, 23, 24, 1223) { 24 } else { $code }
 }
 
 # -Wsl: setup step 1, in one elevated run: both optional components on, and
-# WSL installed from the MSI kiri-win downloaded. That MSI lives in a
+# WSL installed from the MSI hangar-win downloaded. That MSI lives in a
 # user-writable folder, so a process at the user's own integrity could swap
-# it between kiri-win's SHA-256 check and this run: it is checked again
+# it between hangar-win's SHA-256 check and this run: it is checked again
 # here, as admin, on a copy the user cannot touch, and must be signed by
 # Microsoft. setup.rs reads the exit code: 22 the copy does not match
 # -Sha256, 23 not validly signed by Microsoft, 21 the WSL installer failed,
@@ -46,7 +46,7 @@ function DismFailed($code) {
 # turned on, dism.exe's own code (DismFailed).
 if ($Wsl) {
   if (-not $Msi -or -not $Sha256) { throw "-Wsl needs -Msi and -Sha256" }
-  $dst = Join-Path $env:windir ('Temp\kiri-wsl-' + [guid]::NewGuid().ToString('N') + '.msi')
+  $dst = Join-Path $env:windir ('Temp\hangar-wsl-' + [guid]::NewGuid().ToString('N') + '.msi')
   Copy-Item -LiteralPath $Msi -Destination $dst -Force
   if ((Get-FileHash -Algorithm SHA256 -LiteralPath $dst).Hash.ToLower() -ne $Sha256.ToLower()) { Remove-Item -LiteralPath $dst -Force; exit 22 }
   $sig = Get-AuthenticodeSignature -LiteralPath $dst
@@ -69,7 +69,7 @@ if ($Components) {
 }
 
 # -Dns: the name-resolution policy (NRPT) rule that sends `.<suffix>`
-# lookups to kiri-win's DNS answerer on 127.0.0.1 (dns.rs), added, or
+# lookups to hangar-win's DNS answerer on 127.0.0.1 (dns.rs), added, or
 # removed with -Off. Any rule already there for the suffix goes first, so
 # adding twice leaves one. A failure exits 1, which dns.rs reports.
 if ($Dns) {

@@ -26,8 +26,8 @@ for e in base head; do
   $SUDO rm -rf "$WORK/$e-run"; mkdir -p "$WORK/$e-run"
   docker run -d --name kiri-perf-$e --privileged --tmpfs /run \
     -v kiri-perf-$e-lib:/var/lib/hangar -v kiri-perf-$e-store:/root/.local/share/hangar \
-    -v "$bin:/opt/hangar:ro" -v "$WORK/$e-run:/root/.kiri/run" \
-    alpine:3.21 sh -c 'exec /opt/kiri/hangar daemon' >/dev/null
+    -v "$bin:/opt/hangar:ro" -v "$WORK/$e-run:/root/.hangar/run" \
+    alpine:3.21 sh -c 'exec /opt/hangar/hangar daemon' >/dev/null
 done
 pid() { docker inspect -f '{{.State.Pid}}' kiri-perf-$1; }
 for e in base head; do

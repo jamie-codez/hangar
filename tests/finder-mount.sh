@@ -15,12 +15,12 @@ BIN=${1:-target/release/kiri}
 pass=0; fail=0
 ok() { echo "  PASS $*"; pass=$((pass+1)); }
 no() { echo "  FAIL $*"; fail=$((fail+1)); }
-ours() { mount | grep -F "<$H/.kiri/files/nfs.sock>:/ on $H/Hangar " >/dev/null; }
+ours() { mount | grep -F "<$H/.hangar/files/nfs.sock>:/ on $H/Hangar " >/dev/null; }
 start() { HOME="$H" HANGAR_DATA_DIR="$H/data" "$BIN" daemon >"$H/out.log" 2>&1 & PID=$!
-  for i in $(seq 1 60); do grep -qE "container files in Finder|Finder mount failed" "$H/out.log" "$H"/.kiri/*.log 2>/dev/null && return; sleep 0.25; done; echo "  (no Finder line in log)"; }
+  for i in $(seq 1 60); do grep -qE "container files in Finder|Finder mount failed" "$H/out.log" "$H"/.hangar/*.log 2>/dev/null && return; sleep 0.25; done; echo "  (no Finder line in log)"; }
 stop() { kill ${1:-} $PID 2>/dev/null; wait $PID 2>/dev/null; sleep 0.5; }
-logline() { grep -hE "container files in Finder|Finder mount failed" "$H/out.log" "$H"/.kiri/*.log 2>/dev/null | tail -1; }
-fresh() { H=$(mktemp -d "$HOME/.kiri-e2e-XXXX"); echo "== $1"; }
+logline() { grep -hE "container files in Finder|Finder mount failed" "$H/out.log" "$H"/.hangar/*.log 2>/dev/null | tail -1; }
+fresh() { H=$(mktemp -d "$HOME/.hangar-e2e-XXXX"); echo "== $1"; }
 done_() { mount | grep -F "$H" | awk '{print $3}' | while read m; do umount -f "$m" 2>/dev/null || diskutil unmount force "$m" >/dev/null 2>&1; done; rm -rf "$H"; }
 
 fresh "folder with files"; mkdir "$H/Hangar"; echo keep > "$H/Hangar/keep.txt"; start

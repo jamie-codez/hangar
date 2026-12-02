@@ -26,7 +26,10 @@ step() { # container name command
 
 test_package() { # name full(0|1)
   local name=$1 full=$2
-  local deb rpm; deb=$(ls "$out"/${name}_*.deb) rpm=$(ls "$out"/${name}-[0-9]*.rpm)
+  # The host's architecture: amd64 or arm64 for the .deb, x86_64 or aarch64 for the .rpm.
+  local deb_arch rpm_arch deb rpm
+  case $(uname -m) in arm64|aarch64) deb_arch=arm64 rpm_arch=aarch64 ;; *) deb_arch=amd64 rpm_arch=x86_64 ;; esac
+  deb=$(ls "$out"/${name}_*_$deb_arch.deb | head -1) rpm=$(ls "$out"/${name}-[0-9]*.$rpm_arch.rpm | head -1)
   echo
   echo "#### $name"
   echo "== packages"
@@ -34,7 +37,7 @@ test_package() { # name full(0|1)
   check "deb lists hangar, kiri-init, unit, copyright" "dpkg-deb -c '$deb' | grep -q 'usr/bin/hangar$' && dpkg-deb -c '$deb' | grep -q usr/bin/kiri-init && dpkg-deb -c '$deb' | grep -q lib/systemd/system/hangar.service && dpkg-deb -c '$deb' | grep -q usr/share/doc/$name/copyright"
   check "deb carries LICENSE and NOTICE" "dpkg-deb -c '$deb' | grep -q usr/share/doc/$name/LICENSE && dpkg-deb -c '$deb' | grep -q usr/share/doc/$name/NOTICE"
   if [ "$full" = 1 ]; then
-    check "deb carries docker, compose, buildx" "dpkg-deb -c '$deb' | grep -q usr/libexec/kiri/bin/docker && dpkg-deb -c '$deb' | grep -q usr/libexec/kiri/cli-plugins/docker-compose && dpkg-deb -c '$deb' | grep -q usr/libexec/kiri/cli-plugins/docker-buildx && ! dpkg-deb -c '$deb' | grep -q usr/lib/docker/"
+    check "deb carries docker, compose, buildx" "dpkg-deb -c '$deb' | grep -q usr/libexec/hangar/bin/docker && dpkg-deb -c '$deb' | grep -q usr/libexec/hangar/cli-plugins/docker-compose && dpkg-deb -c '$deb' | grep -q usr/libexec/hangar/cli-plugins/docker-buildx && ! dpkg-deb -c '$deb' | grep -q usr/lib/docker/"
   else
     check "deb carries no docker CLI" "! dpkg-deb -c '$deb' | grep -q libexec/hangar"
   fi
@@ -53,12 +56,12 @@ test_package() { # name full(0|1)
   step "$c" "dpkg -i" "dpkg -i /pkg/$debname"
   step "$c" "/usr/bin/kiri, kiri-init, unit, copyright" "test -x /usr/bin/hangar -a -x /usr/bin/kiri-init -a -f /lib/systemd/system/hangar.service -a -f /usr/share/doc/$name/copyright"
   step "$c" "group hangar made by postinst" "getent group hangar"
-  step "$c" "engine starts as the unit would" "mkdir -p /run/hangar /var/lib/hangar-daemon && chmod 755 /run/hangar && (HANGAR_SOCKET=/run/hangar/docker.sock HANGAR_SOCKET_GROUP=hangar HOME=/var/lib/hangar-daemon nohup /usr/bin/hangar daemon >/var/log/kiri.log 2>&1 &) && for i in \$(seq 30); do [ -S /run/hangar/docker.sock ] && exit 0; sleep 1; done; cat /var/log/kiri.log; exit 1"
+  step "$c" "engine starts as the unit would" "mkdir -p /run/hangar /var/lib/hangar-daemon && chmod 755 /run/hangar && (HANGAR_SOCKET=/run/hangar/docker.sock HANGAR_SOCKET_GROUP=hangar HOME=/var/lib/hangar-daemon nohup /usr/bin/hangar daemon >/var/log/hangar.log 2>&1 &) && for i in \$(seq 30); do [ -S /run/hangar/docker.sock ] && exit 0; sleep 1; done; cat /var/log/hangar.log; exit 1"
   step "$c" "socket owned by group hangar, mode 660" "stat -c '%G %a' /run/hangar/docker.sock | grep -q '^hangar 660'"
   step "$c" "/var/lib/hangar is 710, not world-readable" "test \"\$(stat -c %a /var/lib/hangar)\" = 710"
   local cli
   if [ "$full" = 1 ]; then
-    step "$c" "/usr/bin/docker is Hangar's, through update-alternatives" "readlink -f /usr/bin/docker | grep -q /usr/libexec/kiri/docker"
+    step "$c" "/usr/bin/docker is Hangar's, through update-alternatives" "readlink -f /usr/bin/docker | grep -q /usr/libexec/hangar/docker"
     step "$c" "docker version, no DOCKER_HOST needed" "for i in \$(seq 30); do docker version >/dev/null 2>&1 && break; sleep 1; done; docker version --format '{{.Server.Os}}' | grep -q linux"
     step "$c" "docker compose and buildx plugins found" "docker compose version | grep -q 'v5' && docker buildx version | grep -q 'v0.38'"
     step "$c" "DOCKER_HOST set by the user wins over Hangar's default" "DOCKER_HOST=unix:///nonexistent docker version 2>&1 | grep -q nonexistent"
@@ -87,7 +90,7 @@ test_package() { # name full(0|1)
     $docker rm -f "$c22" >/dev/null 2>&1
     $docker run -d --name "$c22" --privileged --tmpfs /run --tmpfs /tmp -v "$out:/pkg:ro" ubuntu:22.04 sleep infinity >/dev/null
     step "$c22" "apt installs the .deb on 22.04" "apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y /pkg/$debname22"
-    step "$c22" "window binary loads on glibc 2.35" "ldd /usr/lib/kiri/kiri-window >/dev/null 2>&1"
+    step "$c22" "window binary loads on glibc 2.35" "ldd /usr/lib/hangar/hangar-window >/dev/null 2>&1"
     step "$c22" "dpkg -r removes the package" "dpkg -r $name && test ! -e /usr/bin/hangar"
     $docker rm -f "$c22" >/dev/null 2>&1
   fi
@@ -100,7 +103,7 @@ test_package() { # name full(0|1)
     getent group hangar >/dev/null || exit 3
     rpm -q $name >/dev/null || exit 4
     rpm -V $name || exit 7
-    if [ $full = 1 ]; then readlink -f /usr/bin/docker | grep -q /usr/libexec/kiri/docker || exit 8; docker --version | grep -q 'version 29' || exit 9; fi
+    if [ $full = 1 ]; then readlink -f /usr/bin/docker | grep -q /usr/libexec/hangar/docker || exit 8; docker --version | grep -q 'version 29' || exit 9; fi
     rpm -e $name >/tmp/e.log 2>&1 || { cat /tmp/e.log; exit 5; }
     test ! -e /usr/bin/hangar && test ! -e /usr/lib/systemd/system/hangar.service && test ! -e /usr/bin/docker || exit 6
     echo RPM-OK" >"$tmp/rpm-test.log" 2>&1

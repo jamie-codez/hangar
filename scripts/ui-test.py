@@ -71,7 +71,7 @@ def lang_of(test):
 
 
 def setup_page(test):
-    """kiri-win's setup window (crates/kiri-win/src/setup.html), for a test whose
+    """hangar-win's setup window (crates/kiri-win/src/setup.html), for a test whose
     first lines say `// page: setup`: as assemble.rs's words() builds it, with
     the language step and the words for the language it opens in. `sent`
     records what the page asks the host; host() answers langwords."""

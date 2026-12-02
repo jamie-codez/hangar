@@ -17,7 +17,7 @@ case "$arch" in
   *) echo "arch is arm64 or x86_64, not $arch" >&2; exit 2 ;;
 esac
 mkdir -p "$kout"
-kernel_key=$(cat guest/kernel/build.sh guest/kernel/kiri.config $extra guest/kernel/patches/*.patch 2>/dev/null | shasum -a 256 | cut -c1-16)
+kernel_key=$(cat guest/kernel/build.sh guest/kernel/hangar.config $extra guest/kernel/patches/*.patch 2>/dev/null | shasum -a 256 | cut -c1-16)
 if [ -f "$cache/$kfile-$kernel_key" ]; then
   echo "kernel: cached ($kfile, $kernel_key)"
 else

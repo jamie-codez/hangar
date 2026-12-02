@@ -9,7 +9,7 @@
 #              the full `hangar` package is built too, else only `hangar-lite`
 #     window   hangar built with --features window for this arch (glibc, GTK 3,
 #              WebKitGTK 4.1); with it the full package gets the window as
-#              /usr/lib/kiri/kiri-window, its launcher and icons, and depends
+#              /usr/lib/hangar/hangar-window, its launcher and icons, and depends
 #              on GTK and WebKitGTK. Without it, `hangar ui` says there's none.
 # Packages:
 #   hangar-lite  the engine: hangar, kiri-init, the systemd unit        (~2 MB)
@@ -72,18 +72,18 @@ stage_engine() { # root unitdir
   # The password prompt for `hangar host-access` (the window's setup checklist).
   install -D -m 644 "$here/dev.hangar.host-access.policy" "$1/usr/share/polkit-1/actions/dev.hangar.host-access.policy"
   # NetworkManager leaves Hangar's bridges and veths alone.
-  install -D -m 644 "$here/hangar-nm.conf" "$1/usr/lib/NetworkManager/conf.d/kiri.conf"
+  install -D -m 644 "$here/hangar-nm.conf" "$1/usr/lib/NetworkManager/conf.d/hangar.conf"
 }
 stage_cli() { # root
   # The plugins stay in Hangar's own directory: /usr/lib/docker/cli-plugins
   # belongs to Docker's packages (docker-compose-plugin, docker-desktop), and
   # dpkg/rpm refuse to install over their files. postinst links them there
   # through update-alternatives when the slot is free, as with /usr/bin/docker.
-  mkdir -p "$1/usr/libexec/kiri/bin" "$1/usr/libexec/kiri/cli-plugins"
-  install -m 755 "$clidir/docker" "$1/usr/libexec/kiri/bin/docker"
-  install -m 755 "$here/docker-wrapper" "$1/usr/libexec/kiri/docker"
-  install -m 755 "$clidir/docker-compose" "$1/usr/libexec/kiri/cli-plugins/docker-compose"
-  install -m 755 "$clidir/docker-buildx" "$1/usr/libexec/kiri/cli-plugins/docker-buildx"
+  mkdir -p "$1/usr/libexec/hangar/bin" "$1/usr/libexec/hangar/cli-plugins"
+  install -m 755 "$clidir/docker" "$1/usr/libexec/hangar/bin/docker"
+  install -m 755 "$here/docker-wrapper" "$1/usr/libexec/hangar/docker"
+  install -m 755 "$clidir/docker-compose" "$1/usr/libexec/hangar/cli-plugins/docker-compose"
+  install -m 755 "$clidir/docker-buildx" "$1/usr/libexec/hangar/cli-plugins/docker-buildx"
 }
 # The AppStream entry software centers list Hangar by, with this version.
 metainfo() { # destination
@@ -94,13 +94,13 @@ metainfo() { # destination
 # The window, its launcher, the app icon and the AppStream entry.
 stage_window() { # root
   mkdir -p "$1/usr/lib/hangar" "$1/usr/share/applications"
-  install -m 755 "$window" "$1/usr/lib/kiri/kiri-window"
+  install -m 755 "$window" "$1/usr/lib/hangar/hangar-window"
   install -m 644 "$root/contrib/linux/hangar.desktop" "$1/usr/share/applications/hangar.desktop"
   metainfo "$1/usr/share/metainfo/dev.hangar.Hangar.metainfo.xml"
   for s in 16 32 64 128 256 512; do
-    install -D -m 644 "$root/brand/icon/png/hangar-app-icon-$s.png" "$1/usr/share/icons/hicolor/${s}x${s}/apps/kiri.png"
+    install -D -m 644 "$root/brand/icon/png/hangar-app-icon-$s.png" "$1/usr/share/icons/hicolor/${s}x${s}/apps/hangar.png"
   done
-  install -D -m 644 "$root/brand/icon/hangar-app-icon.svg" "$1/usr/share/icons/hicolor/scalable/apps/kiri.svg"
+  install -D -m 644 "$root/brand/icon/hangar-app-icon.svg" "$1/usr/share/icons/hicolor/scalable/apps/hangar.svg"
 }
 
 # ---- .deb (plain dpkg-deb: no debhelper, no build dependencies) ----
@@ -125,7 +125,7 @@ EOF
   if [ "$full" = 1 ]; then
     cat >> "$pkg/usr/share/doc/$name/copyright" <<EOF
 
-Files: usr/libexec/kiri/bin/docker usr/libexec/kiri/cli-plugins/*
+Files: usr/libexec/hangar/bin/docker usr/libexec/hangar/cli-plugins/*
 Copyright: Docker, Inc.
 License: Apache-2.0
  The docker CLI, Docker Compose and Docker Buildx, unmodified, from
@@ -181,7 +181,7 @@ build_rpm() { # name full(0|1)
     cp "$clidir/docker-compose" "$clidir/docker-buildx" "$here/docker-wrapper" "$top/SOURCES/"
     with=(--define "with_cli 1")
     if [ -n "$window" ]; then
-      cp "$window" "$top/SOURCES/kiri-window"
+      cp "$window" "$top/SOURCES/hangar-window"
       cp "$root/contrib/linux/hangar.desktop" "$root/brand/icon/hangar-app-icon.svg" "$top/SOURCES/"
       metainfo "$top/SOURCES/dev.hangar.Hangar.metainfo.xml"
       for s in 16 32 64 128 256 512; do cp "$root/brand/icon/png/hangar-app-icon-$s.png" "$top/SOURCES/"; done

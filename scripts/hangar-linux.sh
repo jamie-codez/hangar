@@ -14,7 +14,7 @@ case "$arch" in
 esac
 ALPINE=alpine-minirootfs-3.24.3-$arch.tar.gz
 ALPINE_URL=https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/$arch/$ALPINE
-cache=${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/hangar-build
 mkdir -p "$cache"
 # The .part is this process's own: CI jobs on one machine share the cache.
 [ -f "$cache/$ALPINE" ] || { curl -fsSL --retry 3 -o "$cache/$ALPINE.$$.part" "$ALPINE_URL" && mv -f "$cache/$ALPINE.$$.part" "$cache/$ALPINE"; } || rm -f "$cache/$ALPINE.$$.part"

@@ -7,7 +7,7 @@
 //! build` fails on it. The daemon (daemon/mod.rs) and kiri-win both watch,
 //! hand the builder back and stop.
 //!
-//! The same file serves the Mac and Linux (crates/hangar) and Windows
+//! The same file serves the Mac and Linux (crates/kiri) and Windows
 //! (kiri-win includes it).
 
 use std::path::{Path, PathBuf};

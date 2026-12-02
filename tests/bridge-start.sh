@@ -3,13 +3,13 @@
 # Hangar Linux is: the Linux build (cargo xtask linux, or BIN=) as the bridge
 # and the daemon, and contrib/wsl/hangar-linux/hangar-start, in a privileged
 # container standing in for the distro after a WSL restart (no daemon, its
-# socket file left behind). A stand-in kiri-win sends three connections at
+# socket file left behind). A stand-in hangar-win sends three connections at
 # once: hangar-start runs once, one daemon starts, and all three get the
 # engine's answer. Then, the daemon gone and hangar-start failing: the
 # connection is closed with hangar-start's reason, and the next one within
 # 5 s gets it too without another start. Last, a daemon that creates its
 # socket and exits as it boots (Engine::boot failing): four connections
-# 1 s apart, as kiri-win's panel polls, start it once, not four times.
+# 1 s apart, as hangar-win's panel polls, start it once, not four times.
 # Usage: tests/bridge-start.sh
 set -u
 D=${D:-docker}
@@ -27,7 +27,7 @@ $D run --rm --privileged --tmpfs /run -v "$BIN/hangar:/opt/hangar:ro" \
   apk add -q python3 >/dev/null 2>&1 || { echo "FAIL: no python3"; exit 1; }
   install -m 755 /opt/hangar /usr/local/bin/hangar
   install -m 755 /opt/hangar-start /usr/local/bin/hangar-start
-  S=/var/lib/hangar-daemon/.kiri/run/docker.sock
+  S=/var/lib/hangar-daemon/.hangar/run/docker.sock
   mkdir -p "$(dirname $S)"
   # A socket file nobody listens on, as a daemon that died leaves it.
   python3 -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" $S
@@ -72,19 +72,19 @@ PY
   fail=0
   out=$(python3 /tmp/kiriwin.py 3 $S 2>&1)
   [ "$(echo "$out" | grep -c "^reply: HTTP/1.1 200 OK / OK$")" = 3 ] || { echo "FAIL: not all three served:"; echo "$out"; fail=1; }
-  [ "$(grep -c "hangar bridge: engine not answering on its socket; starting it" /var/log/kiri.log)" = 1 ] || { echo "FAIL: not one start:"; grep "hangar bridge" /var/log/kiri.log; fail=1; }
-  grep -q "hangar bridge: engine started" /var/log/kiri.log || { echo "FAIL: the start was not logged"; fail=1; }
+  [ "$(grep -c "hangar bridge: engine not answering on its socket; starting it" /var/log/hangar.log)" = 1 ] || { echo "FAIL: not one start:"; grep "hangar bridge" /var/log/hangar.log; fail=1; }
+  grep -q "hangar bridge: engine started" /var/log/hangar.log || { echo "FAIL: the start was not logged"; fail=1; }
   [ "$(pgrep -f "/usr/local/bin/[k]iri daemon" | wc -l)" = 1 ] || { echo "FAIL: $(pgrep -f "/usr/local/bin/[k]iri daemon" | wc -l) daemons"; fail=1; }
-  # Up now: a new bridge (kiri-win after a WSL restart) starts nothing.
+  # Up now: a new bridge (hangar-win after a WSL restart) starts nothing.
   python3 /tmp/kiriwin.py 1 $S | grep -q "^reply: HTTP/1.1 200 OK" || { echo "FAIL: not served once up"; fail=1; }
-  [ "$(grep -c "starting it" /var/log/kiri.log)" = 1 ] || { echo "FAIL: started again while up"; fail=1; }
+  [ "$(grep -c "starting it" /var/log/hangar.log)" = 1 ] || { echo "FAIL: started again while up"; fail=1; }
   # The daemon crashes, and hangar-start cannot start it.
   pkill -9 -f "/usr/local/bin/[k]iri daemon"; sleep 0.5
-  printf "#!/bin/sh\necho x >>/tmp/starts\necho \"hangar daemon exited as it started; see /var/log/kiri.log\" >&2\nexit 2\n" >/usr/local/bin/hangar-start
+  printf "#!/bin/sh\necho x >>/tmp/starts\necho \"hangar daemon exited as it started; see /var/log/hangar.log\" >&2\nexit 2\n" >/usr/local/bin/hangar-start
   out=$(python3 /tmp/kiriwin.py 2 $S 2>&1)
-  [ "$(echo "$out" | grep -c "^close: hangar daemon exited as it started; see /var/log/kiri.log$")" = 2 ] || { echo "FAIL: no reason:"; echo "$out"; fail=1; }
+  [ "$(echo "$out" | grep -c "^close: hangar daemon exited as it started; see /var/log/hangar.log$")" = 2 ] || { echo "FAIL: no reason:"; echo "$out"; fail=1; }
   [ "$(wc -l </tmp/starts)" = 1 ] || { echo "FAIL: $(wc -l </tmp/starts) failing starts for two connections"; fail=1; }
-  grep -q "hangar bridge: engine did not start: hangar daemon exited as it started" /var/log/kiri.log || { echo "FAIL: the failure was not logged"; fail=1; }
+  grep -q "hangar bridge: engine did not start: hangar daemon exited as it started" /var/log/hangar.log || { echo "FAIL: the failure was not logged"; fail=1; }
   # A daemon that creates its socket, then exits as it boots: the kernel
   # queues the connection of the start, which then closes unanswered.
   cat >/tmp/dies.py <<PY

@@ -2399,7 +2399,7 @@ mod tests {
 
     // #377: an image pinned by digest gets its reference in the archive's
     // manifest, so Hangar knows it by that name; the rest passes unchanged.
-    // (The tar crate is a test dependency of crates/hangar only.)
+    // (The tar crate is a test dependency of crates/kiri only.)
     #[cfg(not(windows))]
     #[test]
     fn names_an_image_pinned_by_digest() {
