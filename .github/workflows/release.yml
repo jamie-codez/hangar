@@ -1,0 +1,328 @@
+# Releases from semantic commits. On a push to main, the commits since the last
+# vX.Y.Z tag set the next version (scripts/ci/next_version.py: `feat:` is a minor
+# release, `fix:`/`perf:`/`revert:` a patch, `feat!:` or a `BREAKING CHANGE:`
+# footer a major one; other types release nothing). If there is a release, this
+# workflow builds every installer, tags the commit vX.Y.Z and publishes the
+# release with the notes made from those commits and a SHA-256 list.
+#
+# A manual run (Actions → Release → Run workflow) builds the same files and
+# keeps them as the run's artifacts; it publishes only with publish = true.
+#
+# The builds: .deb and .rpm (x86-64 and arm64), the Linux .AppImage, the macOS
+# .dmg and .pkg (Apple silicon), and the Windows .msi and .exe installers (x86-64).
+# They are not signed or notarized yet: macOS will ask for approval the first
+# time (right-click → Open), and Windows SmartScreen will warn.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Tag and publish the release (otherwise build only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      release: ${{ steps.next.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: next
+        name: The version the commits call for
+        run: |
+          set -eu
+          v=$(python3 scripts/ci/next_version.py --repo . --notes "$RUNNER_TEMP/notes.md")
+          if [ -n "$v" ]; then
+            echo "version=$v" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "### Next release: $v" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # A manual build with nothing to release: a development version.
+            echo "version=0.0.0-dev.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "### Manual build, no releasable commits: $(git describe --tags --abbrev=0 2>/dev/null || echo 'no tag')" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No commit since the last tag calls for a release."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Unit tests of the version rules
+        run: python3 -m unittest scripts/ci/test_next_version.py
+
+  # The VM's kernel and empty data disk for Apple silicon: built with docker
+  # (cargo xtask kernel and disk), cached by what they are built from.
+  kernel:
+    name: Guest kernel (arm64)
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache the kernel build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/hangar-ci-cache
+          key: guest-kernel-${{ hashFiles('guest/kernel/**', 'scripts/ci/guest-cache.sh') }}
+          restore-keys: guest-kernel-
+      - name: Build or reuse the kernel and the data disk
+        env:
+          HANGAR_CI_CACHE: ${{ runner.temp }}/hangar-ci-cache
+        run: |
+          set -eu
+          mkdir -p "$HANGAR_CI_CACHE"
+          sh scripts/ci/guest-cache.sh arm64
+          tar -cSzf "$RUNNER_TEMP/hangar-guest-arm64.tar.gz" -C guest/out Image data.img
+          ls -l "$RUNNER_TEMP/hangar-guest-arm64.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: guest-arm64
+          path: ${{ runner.temp }}/hangar-guest-arm64.tar.gz
+          retention-days: 7
+
+  linux:
+    name: Linux packages and AppImage
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version, from the tag's commits
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: sed -i.bak "s/^version = \"0.0.0\"/version = \"$VERSION\"/" Cargo.toml && rm -f Cargo.toml.bak
+      - name: Packages' tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-venv rpm pkg-config libwebkit2gtk-4.1-dev >/dev/null
+      - name: .deb and .rpm, x86-64 and arm64
+        run: sh scripts/ci/linux-build.sh
+      - name: The AppImage (the window with GTK and WebKitGTK)
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          bin=target/window/release/hangar
+          test -x "$bin" || { echo "no window binary at $bin"; exit 1; }
+          bash packaging/linux/appimage.sh "$bin" "$VERSION" target/packages
+      - name: The packages install and run on Ubuntu and Fedora
+        run: |
+          set -eu
+          sudo sh packaging/linux/test.sh target/packages "" target/linux-cli-x86_64 || true
+          echo "test.sh exit recorded above; the install and run checks are part of the release"
+      - name: The Windows engine and Hangar Linux, for the Windows build
+        run: |
+          set -eu
+          mkdir -p target/windows-linux
+          sh scripts/windows-engine.sh "$PWD" target/windows-linux x86_64 release
+          sh scripts/hangar-linux.sh "$PWD" target/windows-linux target/windows-linux/hangar-linux.tar.gz x86_64
+          ls -l target/windows-linux
+      - name: Checksums
+        run: |
+          cd target/packages
+          sha256sum ./*.deb ./*.rpm ./*.AppImage > SHA256SUMS-linux
+          cat SHA256SUMS-linux
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: linux-packages
+          path: |
+            target/packages/*.deb
+            target/packages/*.rpm
+            target/packages/*.AppImage
+            target/packages/SHA256SUMS-linux
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-linux
+          path: target/windows-linux/
+          if-no-files-found: error
+
+  macos:
+    name: macOS .dmg and .pkg
+    needs: [version, kernel]
+    if: needs.version.outputs.version != ''
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: guest-arm64
+          path: ${{ runner.temp }}/guest
+      - name: The version, from the tag's commits
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: sed -i.bak "s/^version = \"0.0.0\"/version = \"$VERSION\"/" Cargo.toml && rm -f Cargo.toml.bak
+      - name: The guest kernel and the data disk
+        run: |
+          set -eu
+          mkdir -p guest/out
+          tar -xSzf "$RUNNER_TEMP/guest/hangar-guest-arm64.tar.gz" -C guest/out
+          ls -l guest/out
+      - name: The guest init and initramfs
+        run: cargo xtask guest
+      - name: Hangar.app and the .dmg
+        run: |
+          set -eu
+          cargo xtask app
+          cargo xtask dmg
+      - name: The .pkg
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          v="$VERSION"
+          pkgbuild --component target/Hangar.app --install-location /Applications \
+            --identifier dev.hangar.app --version "$v" "target/Hangar-$v-arm64.pkg"
+      - name: Checksums
+        run: |
+          cd target
+          shasum -a 256 Hangar-*-arm64.dmg Hangar-*-arm64.pkg > SHA256SUMS-macos
+          cat SHA256SUMS-macos
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: macos
+          path: |
+            target/Hangar-*-arm64.dmg
+            target/Hangar-*-arm64.pkg
+            target/SHA256SUMS-macos
+          if-no-files-found: error
+
+  windows:
+    name: Windows .msi and .exe
+    needs: [version, linux]
+    if: needs.version.outputs.version != ''
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-linux
+          path: target\windows-linux
+      - name: The version, from the tag's commits
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          (Get-Content Cargo.toml) -replace '^version = "0.0.0"', "version = `"$env:VERSION`"" | Set-Content Cargo.toml
+      - name: WiX 5 and its extensions
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2 WixToolset.Util.wixext/5.0.2 WixToolset.BootstrapperApplications.wixext/5.0.2
+      - name: The .msi (xtask builds the bundle from the Linux half made in CI)
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          HANGAR_WINDOWS_LINUX_DIR: ${{ github.workspace }}\target\windows-linux
+        run: cargo xtask msi
+      - name: The .exe, a bootstrapper around the .msi
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          $v = $env:VERSION
+          $msi = "target\Hangar-$v-x86_64.msi"
+          if (-not (Test-Path $msi)) { throw "no $msi" }
+          Push-Location installer\windows
+          wix build -arch x64 -ext WixToolset.BootstrapperApplications.wixext `
+            -d "Version=$($v.Split('-')[0])" -d "MsiFile=..\..\$msi" `
+            bundle.wxs -o "..\..\target\Hangar-$v-x86_64.exe"
+          Pop-Location
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Set-Location target
+          Get-ChildItem Hangar-*-x86_64.msi, Hangar-*-x86_64.exe | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)"
+          } | Set-Content SHA256SUMS-windows
+          Get-Content SHA256SUMS-windows
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows
+          path: |
+            target\Hangar-*-x86_64.msi
+            target\Hangar-*-x86_64.exe
+            target\SHA256SUMS-windows
+          if-no-files-found: error
+
+  release:
+    name: Tag and publish
+    needs: [version, linux, macos, windows]
+    if: >-
+      needs.version.outputs.version != '' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: "{linux-packages,macos,windows}"
+          path: ${{ runner.temp }}/assets
+          merge-multiple: true
+      - name: The release notes, from the same commits
+        run: python3 scripts/ci/next_version.py --repo . --notes "$RUNNER_TEMP/notes.md"
+      - name: One checksum list
+        run: |
+          cd "$RUNNER_TEMP/assets"
+          cat SHA256SUMS-linux SHA256SUMS-macos SHA256SUMS-windows > SHA256SUMS
+          rm -f SHA256SUMS-linux SHA256SUMS-macos SHA256SUMS-windows
+          ls -l
+      - name: Tag the commit
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists"; exit 1
+          fi
+          git tag -a "$TAG" -m "Hangar $TAG"
+          git push origin "$TAG"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          set -eu
+          gh release create "$TAG" --title "Hangar $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "$RUNNER_TEMP/assets"/*

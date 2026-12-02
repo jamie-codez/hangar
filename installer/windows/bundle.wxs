@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hangar for Windows, as one .exe: a WiX bundle that runs the per-user MSI
+  built from hangar.wxs (the MSI does the install itself; see that file).
+  The bundle shows the standard install page with the license link and the
+  Install button, then installs the MSI without asking for administrator
+  rights.
+
+  Build (after the MSI, with the WiX 5 extensions added):
+    wix build -arch x64 -ext WixToolset.BootstrapperApplications.wixext ^
+      -d Version=0.1.0 -d MsiFile=..\..\target\Hangar-0.1.0-x86_64.msi ^
+      bundle.wxs -o ..\..\target\Hangar-0.1.0-x86_64.exe
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <?ifndef Version ?><?define Version = "0.0.0" ?><?endif?>
+  <?ifndef MsiFile ?><?define MsiFile = "..\..\target\Hangar-0.0.0-x86_64.msi" ?><?endif?>
+
+  <Bundle Name="Hangar"
+          Version="$(Version)"
+          Manufacturer="Hangar"
+          UpgradeCode="6B1F3C2A-8D4E-4F7A-9C21-3E5B7A9D0F14"
+          IconSourceFile="..\..\brand\icon\windows\hangar.ico"
+          AboutUrl="https://github.com/jamie-codez/hangar"
+          HelpUrl="https://github.com/jamie-codez/hangar/issues">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication
+        Theme="hyperlinkLicense"
+        LicenseUrl="https://github.com/jamie-codez/hangar/blob/main/LICENSE"
+        ShowVersion="yes" />
+    </BootstrapperApplication>
+
+    <Chain>
+      <MsiPackage SourceFile="$(MsiFile)"
+                  DisplayName="Hangar"
+                  Compressed="yes"
+                  InstallCondition="VersionNT64">
+        <MsiProperty Name="ALLUSERS" Value="" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>

@@ -424,6 +424,18 @@ fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
         return Err(io::Error::other("the Windows bundle is built on Windows, in WSL"));
     }
     fs::create_dir_all(&linux)?;
+    // A release builds the Linux half on a Linux runner (scripts/windows-engine.sh
+    // and scripts/hangar-linux.sh, which are plain shell) and hands it over here
+    // with HANGAR_WINDOWS_LINUX_DIR, so the Windows runner needs no WSL.
+    if let Some(prebuilt) = std::env::var_os("HANGAR_WINDOWS_LINUX_DIR") {
+        let prebuilt = PathBuf::from(prebuilt);
+        for b in ["hangar", "kiri-init", "hangar-linux.tar.gz"] {
+            if !prebuilt.join(b).is_file() {
+                return Err(io::Error::other(format!("{} is missing from HANGAR_WINDOWS_LINUX_DIR", prebuilt.join(b).display())));
+            }
+        }
+        return windows_bundle(root, debug, arch, &prebuilt);
+    }
     let wsl = |path: &Path| -> io::Result<String> {
         let out = Command::new("wsl.exe").args(["wslpath", "-a"]).arg(path.to_string_lossy().replace('\\', "/")).output()?;
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -437,6 +449,11 @@ fn windows(root: &Path, debug: bool, arch: WinArch) -> io::Result<()> {
     // install scripts. kiri-win is built last, with the SHA-256 of each of
     // these embedded, so setup can refuse a bundle file that was tampered
     // with in the unzipped folder.
+    windows_bundle(root, debug, arch, &linux)
+}
+
+/// The bundle from the Linux half in `linux`, and kiri-win built last.
+fn windows_bundle(root: &Path, debug: bool, arch: WinArch, linux: &Path) -> io::Result<()> {
     let out = root.join(format!("target/kiri-windows-{}", arch.linux()));
     fs::create_dir_all(out.join("bin/cli-plugins"))?;
     for b in ["hangar", "kiri-init", "hangar-linux.tar.gz"] {
