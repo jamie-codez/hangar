@@ -227,7 +227,7 @@ fn engine_line(version: &Answer, info: &Answer, socket: &str) -> Check {
             format!("answers /_ping, but /version failed: {m}"),
         ),
         // A Docker engine of another kind behind KIRI_SOCKET.
-        Some(Ok(v)) if v["Platform"]["Name"].as_str().is_some_and(|n| n != "Kiri") => check(
+        Some(Ok(v)) if v["Platform"]["Name"].as_str().is_some_and(|n| n != "Hangar") => check(
             "engine",
             Status::Warn,
             format!(
@@ -452,7 +452,7 @@ fn docker(ours: &dyn Fn(&str) -> Option<bool>, create: &str) -> Check {
     let fix = match pinned {
         Some(var) => format!("unset {var}, or point it at Hangar"),
         // At this Kiri already: nothing to say, and no time spent asking.
-        None if ours != Some(false) && matches!(reached, Reached::Server(ref n) if n == "Kiri") => {
+        None if ours != Some(false) && matches!(reached, Reached::Server(ref n) if n == "Hangar") => {
             String::new()
         }
         None if have_ours() => format!("docker context use {}", CONTEXT.get()),
@@ -478,7 +478,7 @@ fn docker_verdict(
     // Already pointed at Kiri: no answer then is the engine's trouble, not docker's.
     let at_kiri = ours == Some(true) || (pinned.is_none() && context == Some(CONTEXT.get()));
     match reached {
-        Reached::Server(n) if n == "Kiri" && ours == Some(false) => check(
+        Reached::Server(n) if n == "Hangar" && ours == Some(false) => check(
             "docker",
             Status::Warn,
             format!(
@@ -486,7 +486,7 @@ fn docker_verdict(
                 host.unwrap_or("?")
             ),
         ),
-        Reached::Server(n) if n == "Kiri" => check(
+        Reached::Server(n) if n == "Hangar" => check(
             "docker",
             Status::Ok,
             format!("`docker` reaches Hangar ({how})"),
@@ -762,7 +762,7 @@ mod tests {
     fn healthy() -> [Answer; 4] {
         [
             ok(Value::Null),
-            ok(json!({"KiriVersion": "0.2.3", "Platform": {"Name": "Kiri"}})),
+            ok(json!({"KiriVersion": "0.2.3", "Platform": {"Name": "Hangar"}})),
             ok(json!({"KiriStorageReadOnly": null, "KiriStopped": false})),
             ok(
                 json!({"http": {"port": 80, "running": true, "serving": true, "env": null}, "https": {"port": 443, "running": true, "serving": true, "env": null}}),
@@ -927,7 +927,7 @@ mod tests {
     #[test]
     fn docker_is_ok_only_at_this_kiri_and_its_advice_fits_the_case() {
         let ctx = CONTEXT.get();
-        let kiri = Reached::Server("Kiri".into());
+        let kiri = Reached::Server("Hangar".into());
         assert_eq!(
             docker_verdict(
                 &kiri,

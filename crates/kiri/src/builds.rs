@@ -531,7 +531,7 @@ fn ensure_context(docker: impl AsRef<std::ffi::OsStr>) -> io::Result<()> {
         return Ok(());
     }
     let host = format!("host=unix://{}", crate::client::socket()?.display());
-    let out = Command::new(docker).args(["context", "create", CONTEXT.get(), "--description", "Kiri", "--docker", &host]).stdout(quiet()).output()?;
+    let out = Command::new(docker).args(["context", "create", CONTEXT.get(), "--description", "Hangar", "--docker", &host]).stdout(quiet()).output()?;
     if out.status.success() { Ok(()) } else { Err(io::Error::other(failure("docker context create failed", &out.stderr))) }
 }
 

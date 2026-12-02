@@ -609,7 +609,7 @@ mod tests {
         let home = scratch_home("broken");
         let dir = dir_in(Some(home.join("docker-config").into()), None).unwrap();
         let meta = dir.join("contexts/meta").join("abc123");
-        use_ours(&dir, &meta, "kiri", "Kiri", KIRI_HOST).unwrap();
+        use_ours(&dir, &meta, "kiri", "Hangar", KIRI_HOST).unwrap();
         assert_eq!(read_json(&dir.join("config.json")).unwrap(), json!({"currentContext": "kiri"}));
         for broken in ["{\"auths\": {", "[1, 2]"] {
             std::fs::write(dir.join("config.json"), broken).unwrap();
@@ -625,15 +625,15 @@ mod tests {
         let home = scratch_home("switch-ctx");
         let dir = dir_in(Some(home.join("cfg").into()), None).unwrap();
         let meta = |n: &str| dir.join("contexts/meta").join(n);
-        assert!(switch(&dir, &meta(""), "", "kiri", "Kiri", KIRI_HOST).is_err());
-        assert!(switch(&dir, &meta(".."), "../etc", "kiri", "Kiri", KIRI_HOST).is_err());
-        assert!(switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Kiri", KIRI_HOST).is_err());
+        assert!(switch(&dir, &meta(""), "", "kiri", "Hangar", KIRI_HOST).is_err());
+        assert!(switch(&dir, &meta(".."), "../etc", "kiri", "Hangar", KIRI_HOST).is_err());
+        assert!(switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Hangar", KIRI_HOST).is_err());
         write_context(&meta("orbstack"), "orbstack", "OrbStack", "unix:///tmp/orb.sock").unwrap();
-        switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Kiri", KIRI_HOST).unwrap();
+        switch(&dir, &meta("orbstack"), "orbstack", "kiri", "Hangar", KIRI_HOST).unwrap();
         assert_eq!(read_json(&dir.join("config.json")).unwrap()["currentContext"], "orbstack");
-        switch(&dir, &meta("kiri"), "kiri", "kiri", "Kiri", KIRI_HOST).unwrap();
+        switch(&dir, &meta("kiri"), "kiri", "kiri", "Hangar", KIRI_HOST).unwrap();
         assert_eq!(read_json(&dir.join("config.json")).unwrap()["currentContext"], "kiri");
-        switch(&dir, &meta("default"), "default", "kiri", "Kiri", KIRI_HOST).unwrap();
+        switch(&dir, &meta("default"), "default", "kiri", "Hangar", KIRI_HOST).unwrap();
         assert!(read_json(&dir.join("config.json")).unwrap().get("currentContext").is_none());
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -641,10 +641,10 @@ mod tests {
     #[test]
     fn status_event_reports_pinned_only_when_not_kiri() {
         let c = cli(&Env { host: Some("unix:///tmp/other.sock"), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Free);
-        let s = status_event("0.1.4", false, "Kiri", OURS, &c);
+        let s = status_event("0.1.4", false, "Hangar", OURS, &c);
         assert_eq!((s["context"].as_str(), s["pinned"].as_str()), (Some("default"), Some("DOCKER_HOST")));
         let k = cli(&Env { host: Some(KIRI_HOST), ..Env::default() }, OURS, &[KIRI_HOST], &Endpoint::Free);
-        let sk = status_event("0.1.4", false, "Kiri", OURS, &k);
+        let sk = status_event("0.1.4", false, "Hangar", OURS, &k);
         assert_eq!((sk["context"].as_str(), sk["pinned"].is_null()), (Some("kiri"), true));
     }
 

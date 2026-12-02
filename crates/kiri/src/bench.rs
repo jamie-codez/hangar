@@ -96,14 +96,14 @@ pub fn run(args: &[String]) -> io::Result<()> {
     let path_of = |n: &str| if n.contains("CLI") { "CLI" } else { "API" };
     let kiri_on = |path: &str| {
         rows.iter()
-            .filter(|(n, _)| n.starts_with("Kiri") && (path_of(n) == path || n.contains("engine")))
+            .filter(|(n, _)| n.starts_with("Hangar") && (path_of(n) == path || n.contains("engine")))
             .map(|(_, v)| pct(v, 50))
             .next()
     };
     for (name, v) in &rows {
         let mean = v.iter().sum::<Duration>() / v.len().max(1) as u32;
         let ratio = match kiri_on(path_of(name)) {
-            Some(b) if !b.is_zero() && !name.starts_with("Kiri") => format!("   {:.0}× Hangar", pct(v, 50).as_secs_f64() / b.as_secs_f64()),
+            Some(b) if !b.is_zero() && !name.starts_with("Hangar") => format!("   {:.0}× Hangar", pct(v, 50).as_secs_f64() / b.as_secs_f64()),
             _ => String::new(),
         };
         println!("{name:44} {:>6.2} ms {:>6.2} ms {:>6.2} ms{ratio}", ms(pct(v, 50)), ms(pct(v, 99)), ms(mean));

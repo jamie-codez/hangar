@@ -501,7 +501,7 @@ pub const ENGINE_VERSION: &str = "27.5.1";
 pub(super) fn version() -> Value {
     let kiri = env!("CARGO_PKG_VERSION");
     json!({
-        "Platform": {"Name": "Kiri"},
+        "Platform": {"Name": "Hangar"},
         "Components": [
             {"Name": "Engine", "Version": ENGINE_VERSION, "Details": {"ApiVersion": http::API_VERSION, "MinAPIVersion": "1.24", "Arch": go_arch(), "Os": "linux", "KernelVersion": kernel_version(), "GoVersion": "n/a (Rust)", "GitCommit": ""}},
             {"Name": "Kiri", "Version": kiri, "Details": {}},

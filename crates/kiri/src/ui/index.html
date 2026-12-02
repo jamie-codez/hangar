@@ -1962,7 +1962,8 @@ tr[data-vnet-open] { cursor: pointer; }
 .ws-out { margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono-font); font-size: var(--fs-mono); white-space: pre-wrap; max-height: 260px; overflow: auto; }
 /* The sidebar's brand: a mark and the app's name, above the groups (shadcn's sidebar header). */
 .side-brand { display: flex; align-items: center; gap: 9px; padding: 4px 6px 10px; }
-.side-mark { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; background: var(--blue); color: #fff; font-size: var(--fs-head); }
+.side-mark { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: #0F1419; }
+.side-mark svg { width: 20px; height: 20px; }
 .side-brand b { font-weight: 600; }
 /* The topology: networks in a column, what is on them either side, the links between. */
 .topo-svg { display: block; width: 100%; max-height: 62vh; }
@@ -2741,7 +2742,7 @@ tr.usb-more > td { padding: 0; background: var(--panel); }
 </header>
 
 <aside>
-  <div class="side-brand"><span class="side-mark">K</span><b>Hangar</b></div>
+  <div class="side-brand"><span class="side-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/></svg></span><b>Hangar</b></div>
   <div class="navscroll">
 
   <section class="navgrp" data-navgrp="kiri">
@@ -4261,14 +4262,8 @@ function localUrl(c, name) {
 }
 
 /* The tiny Hangar: the mark's body, lid and eyes. */
-const KIRI_MARK = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(6 0) skewX(-10)">
-  <clipPath id="lid-cloud"><rect x="22" y="12" width="34" height="40" rx="10"/></clipPath><rect x="22" y="12" width="34" height="40" rx="10" fill="#E0B420"/>
-  <g clip-path="url(#lid-cloud)"><rect x="10" y="0" width="60" height="21.5" fill="#F2CF5B"/></g>
-  <g fill="#0F1419"><ellipse cx="41.5" cy="29" rx="3.1" ry="3.6"/><ellipse cx="50.5" cy="29" rx="3.1" ry="3.6"/></g></g>
-  <g fill="currentColor"><rect x="5" y="21.5" width="13" height="5" rx="2.5"/><rect x="1" y="32" width="15" height="5" rx="2.5"/><rect x="7" y="42.5" width="7" height="5" rx="2.5"/></g></svg>`;
-const KDOT = `<svg class="kdot" viewBox="0 0 30 32" aria-hidden="true"><g transform="skewX(-10) translate(5 0)"><rect x="2" y="1" width="26" height="30" rx="8" fill="#E0B420"/>
-  <path d="M2 9a8 8 0 0 1 8-8h10a8 8 0 0 1 8 8v-.5H2z" fill="#F2CF5B"/>
-  <ellipse cx="12" cy="15" rx="2.6" ry="3" fill="#0F1419"/><ellipse cx="20" cy="15" rx="2.6" ry="3" fill="#0F1419"/></g></svg>`;
+const KIRI_MARK = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/><rect x="4" y="56" width="56" height="4" rx="2" fill="currentColor"/></svg>`;
+const KDOT = `<svg class="kdot" viewBox="0 0 30 32" aria-hidden="true"><path d="M2 31V15a13 13 0 0 1 26 0v16z" fill="#E0B420"/><path d="M7 31V15a8 8 0 0 1 16 0v16z" fill="#0F1419"/><rect x="9" y="17.5" width="12" height="2.6" rx="1.3" fill="#F2CF5B"/><rect x="10" y="22" width="10" height="2.6" rx="1.3" fill="#F2CF5B"/><rect x="11" y="26.4" width="8" height="2.4" rx="1.2" fill="#F2CF5B"/></svg>`;
 const rspin = (cls = "") => `<span class="rspin${cls ? ` ${cls}` : ""}" aria-hidden="true">${cls.includes("plain") ? "" : KDOT}</span>`;
 function drawRestartOverlay() {
   const el = $("rscrim"), r = ui.restarting;
@@ -4335,7 +4330,41 @@ const ONB = [
   tr("Your account can use Hangar"), tr("Checked once the engine runs"), tr("Applies after you log out and back in"), tr("Allow access"),
   tr("docker uses Hangar"), tr("docker, Compose and Docker-socket tools reach Hangar"), tr("docker talks to another engine now"), tr("Checked once your account can use Hangar"), tr("Use Hangar"),
   tr("Builds"), tr("docker build runs on Hangar's builder"), tr("Set up Hangar's builder so docker build runs here. Nothing downloads until your first build"), tr("Set up")];
-const ONB_LOGO = `<svg class="logo" viewBox="100 100 824 824" aria-hidden="true"><defs><linearGradient id="onb-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B232C"/><stop offset="1" stop-color="#0F1419"/></linearGradient><radialGradient id="onb-gl" cx="0.62" cy="0.46" r="0.55"><stop offset="0" stop-color="#E0B420" stop-opacity="0.28"/><stop offset="1" stop-color="#E0B420" stop-opacity="0"/></radialGradient><linearGradient id="onb-bx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDC23A"/><stop offset="1" stop-color="#CC9A0C"/></linearGradient><clipPath id="onb-ic"><rect x="22" y="12" width="34" height="40" rx="10"/></clipPath></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#onb-bg)"/><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#onb-gl)"/><g transform="translate(154.2 136.6) scale(11.732)"><g transform="translate(6 0) skewX(-10)"><rect x="22" y="12" width="34" height="40" rx="10" fill="url(#onb-bx)"/><g clip-path="url(#onb-ic)" fill="#F2CF5B"><rect x="10" y="0" width="60" height="21.5"/></g><g fill="#0F1419"><ellipse cx="41.5" cy="29" rx="3.1" ry="3.6"/><ellipse cx="50.5" cy="29" rx="3.1" ry="3.6"/></g></g><g fill="#F6F2EA"><rect x="5" y="21.5" width="13" height="5" rx="2.5"/><rect x="1" y="32" width="15" height="5" rx="2.5"/><rect x="7" y="42.5" width="7" height="5" rx="2.5"/></g></g></svg>`;
+const ONB_LOGO = `<svg class="logo" viewBox="100 100 824 824" aria-hidden="true"><defs>
+    <linearGradient id="onb-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B232C"/>
+      <stop offset="1" stop-color="#0F1419"/>
+    </linearGradient>
+    <radialGradient id="onb-gl" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#E0B420" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#E0B420" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="onb-rf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2CF5B"/>
+      <stop offset="1" stop-color="#CC9A0C"/>
+    </linearGradient>
+    <linearGradient id="onb-bx" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EDC23A"/>
+      <stop offset="1" stop-color="#B98308"/>
+    </linearGradient>
+  </defs><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#onb-bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#onb-gl)"/>
+  <rect x="101" y="101" width="822" height="822" rx="184" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2"/>
+  <!-- the hangar: an arched roof over a bay, with containers stacked inside -->
+  <path d="M254 752 V482 A258 258 0 0 1 770 482 V752 Z" fill="url(#onb-rf)"/>
+  <path d="M322 752 V482 A190 190 0 0 1 702 482 V752 Z" fill="#0F1419" opacity="0.9"/>
+  <g fill="url(#onb-bx)">
+    <rect x="352" y="560" width="320" height="50" rx="14"/>
+    <rect x="382" y="624" width="260" height="50" rx="14"/>
+    <rect x="412" y="688" width="200" height="50" rx="14"/>
+  </g>
+  <g fill="#FFFFFF" opacity="0.85">
+    <circle cx="646" cy="585" r="8"/>
+    <circle cx="616" cy="649" r="8"/>
+    <circle cx="586" cy="713" r="8"/>
+  </g>
+  <rect x="226" y="744" width="572" height="16" rx="8" fill="#F6F2EA" opacity="0.9"/>
+</svg>`;
 /* The Mac: the first launch's steps that failed (crates/kiri/src/ui/macsetup.rs), each with Try again and its
    error as the log has it. Skip, for the ones Hangar works without, lasts until Hangar next opens (#250). */
 const ONB_MAC_SKIP = { commands: "Skipped until Hangar next opens", login: "Skipped until Hangar next opens" };
@@ -5400,10 +5429,7 @@ function renderSettings() {
     const mib = (b) => (b ? `${(b / 1073741824).toFixed(1)} GB` : "—");
     const canUninstall = a?.can_uninstall ?? (!WIN && !LINUX);
     return `<div class="pane about"><div class="about-head">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(6 0) skewX(-10)"><clipPath id="lid2"><rect x="22" y="12" width="34" height="40" rx="10"/></clipPath>
-        <rect x="22" y="12" width="34" height="40" rx="10" fill="#E0B420"/><g clip-path="url(#lid2)"><rect x="10" y="0" width="60" height="21.5" fill="#F2CF5B"/></g>
-        <g fill="#0F1419"><ellipse cx="41.5" cy="29" rx="3.1" ry="3.6"/><ellipse cx="50.5" cy="29" rx="3.1" ry="3.6"/></g></g>
-        <g fill="currentColor" opacity=".55"><rect x="5" y="21.5" width="13" height="5" rx="2.5"/><rect x="1" y="32" width="15" height="5" rx="2.5"/><rect x="7" y="42.5" width="7" height="5" rx="2.5"/></g></svg>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 56V30a22 22 0 0 1 44 0v26z" fill="#E0B420"/><path d="M18 56V30a14 14 0 0 1 28 0v26z" fill="#0F1419"/><rect x="22" y="33" width="20" height="5" rx="2.5" fill="#F2CF5B"/><rect x="24" y="41" width="16" height="5" rx="2.5" fill="#F2CF5B"/><rect x="26" y="49" width="12" height="4.5" rx="2.2" fill="#F2CF5B"/><rect x="4" y="56" width="56" height="4" rx="2" fill="currentColor" opacity=".55"/></svg>
       <div><div class="n">Hangar <span class="devband">DEV</span></div><div class="muted">${tr("A small, fast container runtime.")}</div></div></div>
     ${aboutUpdate(a?.app)}
     <dl>
@@ -5415,7 +5441,6 @@ function renderSettings() {
       <dt>${tr("Made by")}</dt><dd><a data-open-site="https://canestack.com">Canestack Labs</a></dd>
       <dt>${tr("Community")}</dt><dd><a data-open-site="https://discord.gg/K5A8wuqcC"><svg class="soc-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.11 13.11 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.06.06 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/></svg>Discord</a> <span class="muted">·</span> <a data-open-site="https://x.com/runkiri"><svg class="soc-i" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@runkiri</a></dd>
     </dl>
-    <p class="muted">${tr("The name comes from the Igbo word ntakịrị, “small”.")}</p>
     ${canUninstall ? `<div class="pref"><span class="t">${tr("Uninstall Hangar")}</span>
       <span class="d">${tr("Stops the engine, removes Hangar's background service, CLI links and shell profile entries, and restores your previous Docker context ({cmd}).", { cmd: '<span class="mono">kiri setup --uninstall</span>' })}</span>
       <span class="pact"><button class="btn danger" data-uninstall>${tr("Uninstall Hangar…")}</button></span></div>` : ""}</div>`;
@@ -9069,7 +9094,7 @@ function pulledToast(e) {
    crash's report; an error toast's Details shows its action's log lines. */
 const DG_PART = { ui: "Window", daemon: "Engine", cli: "CLI" };
 const DG_WHO = { ui: "The window", daemon: "The engine", cli: "A kiri command" };
-/* i18n */ void [tr("Window"), tr("Engine"), tr("CLI"), tr("The window"), tr("The engine"), tr("A kiri command")];
+/* i18n */ void [tr("Window"), tr("Engine"), tr("CLI"), tr("The window"), tr("The engine"), tr("A Hangar command")];
 const dg = { part: "", level: "", find: "", op: "", follow: true, lines: null, shown: "", crashes: null, open: new Set(), sending: new Set(), sent: "", copyOp: "" };
 const dgIcon = (name) => `<svg viewBox="0 0 256 256" aria-hidden="true"><path d="${PH[name]}"/></svg>`;
 // Today 14:02, Yesterday 22:14, 26 Oct 09:41: when a crash or an error was.
@@ -9232,7 +9257,7 @@ function drawReport() {
   scrim.innerHTML = `<div class="dialog rp-dialog" role="dialog" aria-modal="true" aria-labelledby="rp-t">
     <h3 id="rp-t">${send_ ? tr("Send a report to Hangar") : tr("Create a diagnostics report")}</h3>
     <p>${send_ ? tr("We get the file below, redacted, and you get an ID to quote when you write to us. If you're signed in to Hangar Cloud, it says it's from you, so we can reply.") : WIN || LINUX ? tr("One text file, redacted, saved to your Desktop. Read it before you share it.") : tr("One text file, redacted, saved to your Desktop and shown in Finder. Read it before you share it.")}</p>
-    <div class="rp-list">${item(tr("Hangar's logs"), tr("The last 300 lines from the window, the engine and kiri commands, and the engine's own output"))}
+    <div class="rp-list">${item(tr("Hangar's logs"), tr("The last 300 lines from the window, the engine and the Hangar commands, and the engine's own output"))}
       ${item(tr("Crash reports"), WIN || LINUX ? tr("The 5 newest crash reports for Hangar") : tr("The 5 newest, and macOS's own crash reports for Hangar from the last 30 days"))}
       ${item(WIN ? tr("Hangar and this PC") : LINUX ? tr("Hangar and this computer") : tr("Hangar and this Mac"), WIN || LINUX ? tr("Versions, {os}, whether the engine runs, how many containers and images", { os: OS }) : tr("Versions, macOS, whether the engine runs, how many containers and images"))}
       <label class="rp-item opt"><input type="checkbox" data-rpopt${rp.containers ? " checked" : ""}${rp.state ? " disabled" : ""}><span class="t">${tr("Container list")}</span><span class="d">${tr("Names, images and status. Not their files, logs or environment.")}</span></label></div>
@@ -9249,7 +9274,7 @@ function crashCard() {
   const c = ui.crash;
   if (!c || c.hidden) return "";
   const who = DG_WHO[c.part] ? tr(DG_WHO[c.part]) : tr("Part of Hangar"), when = dgWhen(c.time, true);
-  const title = c.part === "cli" ? tr("A kiri command crashed") : tr("Hangar quit unexpectedly last time");
+  const title = c.part === "cli" ? tr("A Hangar command crashed") : tr("Hangar quit unexpectedly last time");
   const more = c.count > 1 ? tr(" That's {count} crashes since Hangar last opened.", { count: c.count }) : "";
   const head = (ic, h, sub) => `<div class="updcard" role="dialog" aria-label="${esc(h)}">
     <div class="head"><div class="ic ${ic}">${dgIcon(ic === "ok" ? "checkcircle" : "warning")}</div><div class="txt"><h4>${esc(h)}</h4><div class="sub">${sub}</div></div>
