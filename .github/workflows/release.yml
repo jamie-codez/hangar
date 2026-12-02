@@ -186,7 +186,9 @@ jobs:
           tar -xSzf "$RUNNER_TEMP/guest/hangar-guest-arm64.tar.gz" -C guest/out
           ls -l guest/out
       - name: The guest init and initramfs
-        run: cargo xtask guest
+        run: |
+          rustup target add aarch64-unknown-linux-musl
+          cargo xtask guest
       - name: Hangar.app and the .dmg
         run: |
           set -eu

@@ -63,10 +63,18 @@ cat > "$appdir/apprun-hooks/hangar-webkit.sh" <<'HOOK'
 export WEBKIT_EXEC_PATH="$APPDIR/usr/lib/webkit2gtk-4.1"
 HOOK
 
+# AppStream metadata, which appimagetool wants beside the desktop entry.
+mkdir -p "$appdir/usr/share/metainfo"
+sed -e "s|@VERSION@|$version|" -e "s|@DATE@|$(date -u +%Y-%m-%d)|" \
+  "$root/contrib/linux/dev.hangar.Hangar.metainfo.xml" > "$appdir/usr/share/metainfo/dev.hangar.Hangar.metainfo.xml"
+
+# appimagetool runs in the AppDir's parent: the output path must be absolute.
+out_abs=$(cd "$out" && pwd)/Hangar-$version-x86_64.AppImage
 cd "$work"
 ARCH=x86_64 \
 DEPLOY_GTK_VERSION=3 \
-OUTPUT="$out/Hangar-$version-x86_64.AppImage" \
+LDAI_OUTPUT="$out_abs" \
+LINUXDEPLOY_OUTPUT_VERSION="$version" \
   linuxdeploy --appdir "$appdir" \
     --executable "$appdir/usr/bin/hangar" \
     --desktop-file "$work/hangar.desktop" \
@@ -74,5 +82,5 @@ OUTPUT="$out/Hangar-$version-x86_64.AppImage" \
     --plugin gtk \
     --output appimage
 
-ls -l "$out"
-echo "$out/Hangar-$version-x86_64.AppImage"
+ls -l "$out_abs"
+echo "$out_abs"
