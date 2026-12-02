@@ -37,6 +37,8 @@ if pkg-config --exists webkit2gtk-4.1 2>/dev/null; then
   wtarget=$HOME/.cache/hangar-window-target/$(printf %s "$PWD" | sha256sum | cut -c1-12)
   CARGO_TARGET_DIR=$wtarget cargo build --release -p kiri --features window
   window=$wtarget/release/hangar
+  # Where the AppImage and the CI find it: a fixed place, not the cache.
+  mkdir -p target/window-bin && cp "$window" target/window-bin/hangar && window=target/window-bin/hangar
 else
   echo "no libwebkit2gtk-4.1-dev: the packages have no window" >&2
 fi

@@ -127,14 +127,13 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -eu
-          bin=target/window/release/hangar
+          bin=target/window-bin/hangar
           test -x "$bin" || { echo "no window binary at $bin"; exit 1; }
           bash packaging/linux/appimage.sh "$bin" "$VERSION" target/packages
       - name: The packages install and run on Ubuntu and Fedora
         run: |
           set -eu
-          sudo sh packaging/linux/test.sh target/packages "" target/linux-cli-x86_64 || true
-          echo "test.sh exit recorded above; the install and run checks are part of the release"
+          sudo sh packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
       - name: The Windows engine and Hangar Linux, for the Windows build
         run: |
           set -eu
