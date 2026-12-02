@@ -47,6 +47,7 @@ mod detail;
 mod hub;
 mod k8s;
 mod kres;
+#[cfg(unix)]
 mod lab;
 mod workspace;
 mod lastlogs;
@@ -2775,6 +2776,7 @@ fn handle(text: &str, tx: &Sender<Cmd>, autostart: bool, view: Option<&str>) {
             Ok(())
         }
         // Virtual networks and devices: the lab's actions, run off the window's thread.
+        #[cfg(unix)]
         "lab" => {
             let (action, value) = (msg.action.clone(), msg.value.clone());
             std::thread::spawn(move || emit(lab::event(&action, &value)));

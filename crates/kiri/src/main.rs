@@ -74,6 +74,7 @@ mod import;
 #[cfg(unix)]
 mod k8s;
 mod kube_api;
+#[cfg(unix)]
 mod lab;
 // kubectl's own file, which `hangar k8s` puts its context in.
 #[cfg(unix)]
@@ -254,6 +255,7 @@ enum Command<'a> {
     K8s(&'a [String]),
     #[cfg(unix)]
     Machine(&'a [String]),
+    #[cfg(unix)]
     Network(&'a [String]),
     #[cfg(unix)]
     Usb(&'a [String]),
@@ -329,6 +331,7 @@ impl<'a> Command<'a> {
             Some("k8s") => Some(Command::K8s(&args[1..])),
             #[cfg(unix)]
             Some("machine") => Some(Command::Machine(&args[1..])),
+            #[cfg(unix)]
             #[cfg(unix)]
             Some("network") => Some(Command::Network(&args[1..])),
             #[cfg(unix)]
@@ -486,6 +489,7 @@ fn main() -> ExitCode {
         Some(Command::K8s(rest)) => k8s::run(rest),
         #[cfg(unix)]
         Some(Command::Machine(rest)) => machine::run(rest),
+        #[cfg(unix)]
         Some(Command::Network(rest)) => lab::run(rest),
         #[cfg(unix)]
         Some(Command::Usb(rest)) => usb::run(rest),
