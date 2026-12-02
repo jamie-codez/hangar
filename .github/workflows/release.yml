@@ -137,7 +137,7 @@ jobs:
           HANGAR_NESTED_RUN: "0"
         run: |
           set -eu
-          sudo bash packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
+          sudo HANGAR_NESTED_RUN="$HANGAR_NESTED_RUN" bash packaging/linux/test.sh target/packages "" target/linux-cli-x86_64
       - name: The Windows engine and Hangar Linux, for the Windows build
         run: |
           set -eu
