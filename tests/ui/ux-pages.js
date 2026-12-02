@@ -13,7 +13,7 @@ const labNets = { type: "lab", ok: true, action: "list", networks: [{ name: "lab
   devices: [{ name: "edge", container: "d1", template: "router", state: "running", status: "Up", networks: ["lab"] }] };
 kiri.on(labNets);
 
-t("the overview shows a card for each part of Kiri, and Open goes there", () => {
+t("the overview shows a card for each part of Docstack, and Open goes there", () => {
   show("overview");
   eq(document.querySelectorAll(".ov-card").length >= 7, true, "cards");
   document.querySelector('.ov-card [data-goview="containers"]').click();

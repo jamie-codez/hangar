@@ -1,4 +1,4 @@
-// The overview's parts: Compose projects, simulated devices, USB devices in Kiri, the Kubernetes workloads
+// The overview's parts: Compose projects, simulated devices, USB devices in Docstack, the Kubernetes workloads
 // (CronJobs among them), and the newest containers, each one click from its page.
 const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
@@ -13,7 +13,7 @@ const card = (title) => cards().find((c) => c.querySelector(".ov-h span")?.textC
 t("the overview has a card for Compose, with projects running out of all", () => {
   eq([card("Compose")?.querySelector(".ov-v").textContent.replace(/\s+/g, " ").trim()], ["2 / 2"], "compose");
 });
-t("a card for simulated devices, and one for USB devices in Kiri", () => {
+t("a card for simulated devices, and one for USB devices in Docstack", () => {
   eq([!!card("Simulated devices"), card("USB")?.querySelector(".ov-v").textContent], [true, "1"], "cards");
 });
 t("a card for the Kubernetes workloads, counting the CronJobs", () => {

@@ -817,13 +817,13 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
     let iconset = root.join("target/Kiri.iconset");
     let _ = fs::remove_dir_all(&iconset);
     fs::create_dir_all(&iconset)?;
-    let png = root.join("brand/icon/png");
+    let png = root.join("brand/docstack/png");
     for (size, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
         let px = size * scale;
         let name = if scale == 1 { format!("icon_{size}x{size}.png") } else { format!("icon_{size}x{size}@2x.png") };
-        fs::copy(png.join(format!("kiri-app-icon-{px}.png")), iconset.join(name))?;
+        fs::copy(png.join(format!("docstack-app-icon-{px}.png")), iconset.join(name))?;
     }
-    run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(res.join("Kiri.icns")).arg(&iconset))?;
+    run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(res.join("Docstack.icns")).arg(&iconset))?;
     fs::remove_dir_all(&iconset)?;
 
     fs::write(
@@ -833,23 +833,23 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Kiri</string>
-  <key>CFBundleDisplayName</key><string>Kiri</string>
+  <key>CFBundleName</key><string>Docstack</string>
+  <key>CFBundleDisplayName</key><string>Docstack</string>
   <key>CFBundleIdentifier</key><string>dev.kiri.app</string>
   <key>CFBundleExecutable</key><string>kiri</string>
-  <key>CFBundleIconFile</key><string>Kiri</string>
+  <key>CFBundleIconFile</key><string>Docstack</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{plain}</string>
   <key>CFBundleVersion</key><string>{plain}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>Kiri lets containers reach devices and services on your network, and serves the ports they publish.</string>
-  <key>NSDesktopFolderUsageDescription</key><string>Kiri shares this folder with containers you mount it into.</string>
-  <key>NSDocumentsFolderUsageDescription</key><string>Kiri shares this folder with containers you mount it into.</string>
-  <key>NSDownloadsFolderUsageDescription</key><string>Kiri saves files you download from containers here, and shares the folder with containers you mount it into.</string>
-  <key>NSRemovableVolumesUsageDescription</key><string>Kiri shares this drive with containers you mount it into.</string>
-  <key>NSNetworkVolumesUsageDescription</key><string>Kiri shares this network drive with containers you mount it into.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Docstack lets containers reach devices and services on your network, and serves the ports they publish.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Docstack shares this folder with containers you mount it into.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Docstack shares this folder with containers you mount it into.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Docstack saves files you download from containers here, and shares the folder with containers you mount it into.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Docstack shares this drive with containers you mount it into.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Docstack shares this network drive with containers you mount it into.</string>
 </dict>
 </plist>
 "#
@@ -869,8 +869,8 @@ fn app(root: &Path, arch: Arch, lite: bool, profile: Profile) -> io::Result<Path
 /// a BUILDS band, and its own engine beside Kiri's and Kiri Dev's.
 fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     let (name, id, band, state) = match feature {
-        None => ("Kiri Dev".to_owned(), "dev.kiri.app.dev".to_owned(), "DEV".to_owned(), "kiri-dev".to_owned()),
-        Some(f) => (format!("Kiri {}{}", f[..1].to_ascii_uppercase(), &f[1..]), format!("dev.kiri.app.{f}"), f.to_ascii_uppercase(), format!("kiri-{f}")),
+        None => ("Docstack Dev".to_owned(), "dev.kiri.app.dev".to_owned(), "DEV".to_owned(), "kiri-dev".to_owned()),
+        Some(f) => (format!("Docstack {}{}", f[..1].to_ascii_uppercase(), &f[1..]), format!("dev.kiri.app.{f}"), f.to_ascii_uppercase(), format!("kiri-{f}")),
     };
     let dir = root.join("target/dev");
     let app = dir.join(format!("{name}.app"));
@@ -879,15 +879,15 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
     run(Command::new("ditto").arg(built).arg(&app))?;
     let contents = app.join("Contents");
     let plist = fs::read_to_string(contents.join("Info.plist"))?
-        .replace("<key>CFBundleName</key><string>Kiri</string>", &format!("<key>CFBundleName</key><string>{name}</string>"))
-        .replace("<key>CFBundleDisplayName</key><string>Kiri</string>", &format!("<key>CFBundleDisplayName</key><string>{name}</string>"))
+        .replace("<key>CFBundleName</key><string>Docstack</string>", &format!("<key>CFBundleName</key><string>{name}</string>"))
+        .replace("<key>CFBundleDisplayName</key><string>Docstack</string>", &format!("<key>CFBundleDisplayName</key><string>{name}</string>"))
         .replace("<string>dev.kiri.app</string>", &format!("<string>{id}</string>"));
     fs::write(contents.join("Info.plist"), plist)?;
 
     // The banded icon is drawn once per band and kept: the Swift script and
     // ten resizes take seconds, and the icon only changes with its inputs.
     let icns = root.join(format!("target/dev-icon-{band}.icns"));
-    let (script, source) = (root.join("xtask/dev-icon.swift"), root.join("brand/icon/png/kiri-app-icon-1024.png"));
+    let (script, source) = (root.join("xtask/dev-icon.swift"), root.join("brand/docstack/png/docstack-app-icon-1024.png"));
     let modified = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
     if modified(&icns).is_none_or(|i| [&script, &source].iter().any(|p| modified(p).is_none_or(|m| m > i))) {
         let png = root.join("target/dev-icon.png");
@@ -903,7 +903,7 @@ fn app_dev(root: &Path, built: &Path, feature: Option<&str>) -> io::Result<()> {
         run(Command::new("iconutil").args(["-c", "icns", "-o"]).arg(&icns).arg(&iconset))?;
         fs::remove_dir_all(&iconset)?;
     }
-    fs::copy(&icns, contents.join("Resources/Kiri.icns"))?;
+    fs::copy(&icns, contents.join("Resources/Docstack.icns"))?;
 
     // An executable UUID of its own (macho.rs): macOS's Local Network
     // permission follows it, and the copies of one build would share it.
@@ -1012,9 +1012,9 @@ fn dmg(root: &Path, app: &Path, arch: Arch, lite: bool) -> io::Result<PathBuf> {
         .arg(format!("background={}", bg.join("background.png").display()))
         .arg(match (lite, arch) {
             (false, Arch::Arm64) => "Kiri",
-            (true, Arch::Arm64) => "Kiri Lite",
-            (false, Arch::X86_64) => "Kiri for Intel",
-            (true, Arch::X86_64) => "Kiri Lite for Intel",
+            (true, Arch::Arm64) => "Docstack Lite",
+            (false, Arch::X86_64) => "Docstack for Intel",
+            (true, Arch::X86_64) => "Docstack Lite for Intel",
         })
         .arg(&dmg))?;
     run(sign(&signing_identity(), None).arg(&dmg))?;

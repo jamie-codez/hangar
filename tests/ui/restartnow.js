@@ -5,7 +5,7 @@ const R = [];
 const t = (name, fn) => { try { fn(); R.push("PASS " + name); } catch (e) { R.push("FAIL " + name + ": " + e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ": got " + JSON.stringify(a) + " want " + JSON.stringify(b)); };
 
-kiri.on({ type: "status", version: "0.2.3", dev: false, share: true, app: "Kiri", ours: "kiri", context: "kiri" });
+kiri.on({ type: "status", version: "0.2.3", dev: false, share: true, app: "Docstack", ours: "kiri", context: "kiri" });
 kiri.on({ type: "state", state: "running" });
 
 t("toast Restart now opens universal Restarting overlay with .rspin and syncs VM card + status bar", () => {
@@ -116,8 +116,8 @@ t("Storage move shows Restarting overlay with progress bar and .rspin in pane", 
   show("settings");
   kiri.on({
     type: "storage",
-    path: "/Users/me/Library/Application Support/Kiri",
-    default: "/Users/me/Library/Application Support/Kiri",
+    path: "/Users/me/Library/Application Support/Docstack",
+    default: "/Users/me/Library/Application Support/Docstack",
     custom: false, env: false, state: "moving",
     used: null, free: 120_000_000_000, fs: "apfs",
     moving: { to: "/Volumes/SSD/kiri", phase: "restarting", done: 3_000_000_000, total: 4_000_000_000 },
@@ -132,7 +132,7 @@ t("Storage move shows Restarting overlay with progress bar and .rspin in pane", 
   kiri.on({
     type: "storage",
     path: "/Volumes/SSD/kiri",
-    default: "/Users/me/Library/Application Support/Kiri",
+    default: "/Users/me/Library/Application Support/Docstack",
     custom: true, env: false, state: "ok",
     used: 4_000_000_000, free: 300_000_000_000, fs: "apfs",
     moving: null, error: null, old: null,
