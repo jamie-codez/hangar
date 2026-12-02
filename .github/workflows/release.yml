@@ -142,7 +142,7 @@ jobs:
         run: |
           set -eu
           mkdir -p target/windows-linux
-          sh scripts/windows-engine.sh "$PWD" target/windows-linux x86_64 release
+          bash scripts/windows-engine.sh "$PWD" target/windows-linux x86_64 release
           sh scripts/hangar-linux.sh "$PWD" target/windows-linux target/windows-linux/hangar-linux.tar.gz x86_64
           ls -l target/windows-linux
       - name: Checksums
