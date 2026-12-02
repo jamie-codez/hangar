@@ -73,6 +73,7 @@ mod hostaccess;
 mod import;
 #[cfg(unix)]
 mod k8s;
+#[cfg(unix)]
 mod kube_api;
 #[cfg(unix)]
 mod lab;
