@@ -34,9 +34,7 @@
       <MsiPackage SourceFile="$(MsiFile)"
                   DisplayName="Hangar"
                   Compressed="yes"
-                  InstallCondition="VersionNT64">
-        <MsiProperty Name="ALLUSERS" Value="" />
-      </MsiPackage>
+                  InstallCondition="VersionNT64" />
     </Chain>
   </Bundle>
 </Wix>
